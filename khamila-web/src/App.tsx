@@ -20,6 +20,7 @@ import {
   Eye, EyeOff, Camera, Wifi, WifiOff, MessageCircle, Printer, Plus, ScanBarcode, Bell, PackageCheck, CheckCircle2, Pencil, Trash2, Lock, Volume2, VolumeX, ChevronRight, ChevronLeft, ClipboardList as OrdersIcon, WalletCards as PayIcon, Shirt,
 } from "lucide-react";
 import abayaImg from "./assets/abaya.jpg";
+import loginAbayaImg from "./assets/login-abaya.jpg";
 import splashVideoUrl from "./assets/splash.mp4";
 import splashPortraitUrl from "./assets/splash-portrait.mp4";
 import { hasOfflineCred, saveOfflineCred, verifyOffline, hasPortalCred, savePortalCred, verifyPortalOffline } from "./offline";
@@ -980,7 +981,7 @@ function Login({ bootstrap, onLogin, onTracking, lockMessage }: Any) {
   return (
     <div className="min-h-dvh grid lg:grid-cols-2">
       <section className="relative hidden lg:block">
-        <img src={abayaImg} alt="عباية سوداء حقيقية من خميلة" className="absolute inset-0 w-full h-full object-cover object-[68%_30%]" />
+        <img src={loginAbayaImg} alt="عباية ساتان سوداء فاخرة بدانتيل ذهبي" className="absolute inset-0 w-full h-full object-cover object-[62%_25%]" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#06231B]/92 via-[#06231B]/35 to-[#06231B]/10" />
         <div className="absolute bottom-10 right-10 text-white">
           <Logo size={76} dark />
@@ -991,7 +992,7 @@ function Login({ bootstrap, onLogin, onTracking, lockMessage }: Any) {
       <section className="relative flex items-center justify-center px-4 py-8 sm:py-10">
         <div className="w-full max-w-md fade-up">
           <div className="lg:hidden relative overflow-hidden rounded-[22px] mb-5 border border-[#B08A4F]/50 shadow-[0_24px_48px_-24px_rgba(6,35,27,.65)]">
-            <img src={abayaImg} alt="عباية سوداء حقيقية من خميلة" className="w-full h-56 object-cover object-[68%_24%]" />
+            <img src={loginAbayaImg} alt="عباية ساتان سوداء فاخرة بدانتيل ذهبي" className="w-full h-56 object-cover object-[62%_20%]" />
             <span className="absolute inset-0 bg-gradient-to-t from-[#06231B]/92 via-[#06231B]/30 to-transparent" />
             <span className="absolute bottom-4 right-5"><Logo size={64} dark /></span>
             <span className="absolute bottom-5 left-5 serif-latin text-[10px] tracking-[.34em] text-[#D8B878]">CRAFTED FOR EXCELLENCE</span>

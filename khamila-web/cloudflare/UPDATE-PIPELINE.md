@@ -171,3 +171,5 @@ Cloudflare واحد بتحديث DIST_SHA/الإصدار.
 - إصلاح تمرير «حسابي والدفع»: `.ink-panel{overflow:hidden}` كان يغلب
   `overflow-y-auto` فيُقصّ المحتوى؛ قاعدة `.ink-panel.overflow-y-auto`
   تفرض التمرير + حشوة سفلية وافرة في كل شاشات البوابة والمودالات.
+- صورة الدخول: عباية ساتان سوداء بدانتيل ذهبي (Pexels 32178223، مرخصة،
+  login-abaya.jpg مجزأة .chunks مصدراً وdist).
