@@ -268,7 +268,8 @@ function applyCachedImages(state: Any): Any {
 }
 const cachingUrls = new Set<string>();
 async function cacheStateImages(state: Any, onDone: () => void) {
-  if (!navigator.onLine) return;
+  /* لا بوابة navigator.onLine: على أندرويد قد يقول «غير متصل» والشبكة تعمل،
+     فتتعطل المزامنة والدخول خطأً. المحاولة الفعلية هي الحكم. */
   const urls = new Set<string>();
   const add = (u: Any) => { if (typeof u === "string" && /^https?:|^\/api\//.test(u) && !imageUrlCache.has(u)) urls.add(u); };
   for (const m of state.models || []) add(m.imageUrl);
@@ -880,7 +881,10 @@ export function scheduleSync(delay = 450) {
   syncTimer = setTimeout(() => { void syncOutbox(); }, delay);
 }
 const isNetworkError = (e: Any) =>
-  !navigator.onLine || /fetch|network|failed to|load failed|offline|تعذّر الاتصال/i.test(String(e?.message || e || ""));
+  /fetch|network|failed to|load failed|offline|تعذّر الاتصال|networkerror|aborted/i.test(String(e?.message || e || ""));
+export function announceNet(ok: boolean) {
+  try { window.dispatchEvent(new CustomEvent("khamila-net", { detail: { ok } })); } catch { /* ignore */ }
+}
 const isAuthError = (msg: string) => /انتهت الجلسة|جلسة غير صالحة|جلسة غير موثّقة|انتهت جلسة البوابة/.test(msg);
 
 let expiredAnnouncedFor = "";
@@ -921,7 +925,7 @@ async function runBatch(batch: OutboxOp[], envelope: Any): Promise<Any[]> {
 }
 
 export async function syncOutbox(): Promise<number> {
-  if (syncing || !navigator.onLine) return 0;
+  if (syncing) return 0;
   await hydrateOutbox();
   const sid = sessionId();
   const uid = currentUserId();
@@ -998,8 +1002,12 @@ export async function syncOutbox(): Promise<number> {
       }
       if (!progressed) break;
     }
-  } catch { /* تبقى العمليات في الصندوق للمحاولة التالية */ }
+  } catch (e: Any) {
+    /* تبقى العمليات في الصندوق للمحاولة التالية، وحالة الاتصال من المحاولة الفعلية */
+    if (isNetworkError(e)) announceNet(false);
+  }
   syncing = false;
+  if (done > 0) announceNet(true);
   persistOpsSoon();
   if (done > 0) {
     try { window.dispatchEvent(new CustomEvent("khamila-synced", { detail: { count: done } })); } catch { /* ignore */ }
@@ -1043,12 +1051,17 @@ export const api = new Proxy(raw, {
       const sid = sessionId();
       if (action === "uploadImage") return localUpload(args);
       if (action in QUEUEABLE) return localExecute(action, { ...args });
-      if (!navigator.onLine && ONLINE_ONLY[action]) throw new Error(ONLINE_ONLY[action]);
       const full = sid ? { ...args, sessionId: sid } : args;
-      try { return await fn(full); }
-      catch (e) { announceSessionExpired(action, e); throw e; }
+      try { const r = await fn(full); announceNet(true); return r; }
+      catch (e: Any) {
+        if (isNetworkError(e)) {
+          announceNet(false);
+          if (ONLINE_ONLY[action]) throw new Error(ONLINE_ONLY[action]);
+        }
+        announceSessionExpired(action, e); throw e;
+      }
     };
   },
 }) as typeof raw;
 
-export type { ApiRequest, ApiResponse } from "./shims/transport";
+export type { ApiRequest, ApiResponse } from "@hatch/space-sdk/client";

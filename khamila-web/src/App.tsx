@@ -303,7 +303,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
   const realToken = !!token && !token.startsWith("offline");
   const q = useQuery({ queryKey: ["storePortal", token], queryFn: () => api.getStoreShare({ token }), retry: false,
     enabled: realToken,
-    refetchInterval: () => (navigator.onLine && !document.hidden ? 30000 : false) });
+    refetchInterval: () => (!document.hidden ? 30000 : false) });
   useEffect(() => { if (q.data && storeName) setPortalServerState(storeName, q.data); }, [q.data, storeName]);
   const d: Any = (storeName ? getPortalState(storeName) : null) || q.data;
   const [modelId, setModelId] = useState<number>(0);
@@ -846,7 +846,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                   {payDone.ordersCount ? ` (${payDone.ordersCount} طلب)` : ""} — {payDone.balanceAfter > 0
                     ? <>المتبقي عليك الآن <span className="num">{fmt(payDone.balanceAfter, d.currency)}</span> ويرحّل للدفعة القادمة</>
                     : "وصُفّر حسابك بالكامل"}،
-                  {navigator.onLine ? "وأُبلغ المشغل لتأكيد الاستلام." : "حُفظت على جهازك وستُرسل للمشغل تلقائياً عند عودة الاتصال."}
+                  {payDone.queued ? "حُفظت على جهازك وستُرسل للمشغل تلقائياً عند عودة الاتصال." : "وأُبلغ المشغل لتأكيد الاستلام."}
                 </p>
               )}
               {(d.account?.balance || 0) > 0 && (() => {
@@ -959,12 +959,8 @@ function Login({ bootstrap, onLogin, onTracking, lockMessage }: Any) {
         if (off) { onLogin(off); return; }
         const portalOff = await verifyPortalOffline(password);
         if (portalOff) { onLogin(portalOff); return; }
-        if (!navigator.onLine) {
-          setError(hasOfflineCred() || hasPortalCred()
-            ? "كلمة المرور غير صحيحة"
-            : "لا اتصال بالإنترنت، وهذا الجهاز لم يُهيَّأ بعد — سجّل الدخول مرة واحدة باتصال ثم يعمل التطبيق كاملاً دون نت.");
-          return;
-        }
+        /* لا نمنع الدخول بحكم navigator.onLine (قد يكذب على أندرويد):
+           نحاول الخادم فعلياً، والفشل الشبكي وحده يعني لا اتصال. */
       }
       const res: Any = bootstrap.needsSetup
         ? await withTimeout(api.setupAdmin({ displayName, password, device }))
@@ -975,7 +971,9 @@ function Login({ bootstrap, onLogin, onTracking, lockMessage }: Any) {
     } catch (err: Any) {
       const m = String(err?.message || "");
       if (m === "__timeout__" || /fetch|network|failed to|load failed/i.test(m)) {
-        setError("تعذّر الاتصال بالخادم — تحقق من الإنترنت وحاول مرة أخرى. (ليست مشكلة كلمة مرور)");
+        setError(hasOfflineCred() || hasPortalCred()
+          ? "تعذّر الاتصال بالخادم وكلمة المرور لا تطابق المحفوظة على هذا الجهاز — تحقق من الإنترنت أو كلمة المرور."
+          : "لا اتصال بالخادم، وهذا الجهاز لم يُهيَّأ بعد — سجّل الدخول مرة واحدة باتصال ثم يعمل التطبيق كاملاً دون نت.");
       } else setError(errMsg(err));
     } finally { setBusy(false); }
   }
@@ -1087,7 +1085,7 @@ const NAV: [string, string, Any, string?][] = [
 ];
 
 const LOCK_AFTER_MS = 15 * 60 * 1000;
-const APP_VERSION = "2026.12.27-4";
+const APP_VERSION = "2026.12.27-5";
 /* المقدمة عند الفتح الجديد فقط: علامة الجلسة تمنع إعادتها عند التحديث داخل
    التطبيق أو زر «تحديث الآن»، ونوع التنقل reload يغطي أول تحديث من نسخة أقدم.
    الإغلاق الكلي يمسح sessionStorage فتظهر المقدمة عند الفتح التالي. */
@@ -1141,7 +1139,7 @@ export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
-  const [online, setOnline] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
+  const [online, setOnline] = useState(true); /* من نجاح/فشل الطلبات الفعلية لا من navigator.onLine */
   const [pendingOps, setPendingOps] = useState(() => listOutbox().length);
   const [, setCacheTick] = useState(0);
   const [autoPrintObj, setAutoPrintObj] = useState<Any>(null);
@@ -1247,7 +1245,7 @@ export function App() {
     if (String(session.sessionId || "").startsWith("offline:")) return;
     let stopped = false;
     const renew = async () => {
-      if (stopped || document.hidden || !navigator.onLine) return;
+      if (stopped || document.hidden) return;
       try {
         const cur = JSON.parse(localStorage.getItem("khamila-session") || "null");
         if (!cur?.user || String(cur.sessionId || "").startsWith("offline:")) return;
@@ -1264,8 +1262,9 @@ export function App() {
   }, [session?.user?.id, locked]);
 
   useEffect(() => {
-    const on = () => { setOnline(true); scheduleSync(300); };
-    const off = () => setOnline(false);
+    const on = () => { scheduleSync(300); };
+    const off = () => { /* حدث المتصفح وحده لا يحكم: المحاولة الفعلية التالية تحسم */ scheduleSync(300); };
+    const onNet = (e: Any) => setOnline(!!e?.detail?.ok);
     const outboxChanged = () => { setPendingOps(listOutbox().length); setCacheTick((t) => t + 1); };
     const onSynced = (e: Any) => {
       setPendingOps(listOutbox().length);
@@ -1279,12 +1278,14 @@ export function App() {
     };
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
+    window.addEventListener("khamila-net", onNet);
     window.addEventListener("khamila-outbox", outboxChanged);
     window.addEventListener("khamila-local-state", outboxChanged);
     window.addEventListener("khamila-synced", onSynced);
     window.addEventListener("khamila-sync-failed", onSyncFailed);
-    if (navigator.onLine) scheduleSync(600);
+    scheduleSync(600);
     return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off);
+      window.removeEventListener("khamila-net", onNet);
       window.removeEventListener("khamila-outbox", outboxChanged);
       window.removeEventListener("khamila-local-state", outboxChanged);
       window.removeEventListener("khamila-synced", onSynced);
@@ -1292,7 +1293,7 @@ export function App() {
   }, []);
 
   const bootstrap = useQuery({ queryKey: ["bootstrap"], queryFn: () => api.bootstrap({}), retry: 1,
-    refetchOnWindowFocus: true, refetchInterval: () => (navigator.onLine && !document.hidden ? 120000 : false) });
+    refetchOnWindowFocus: true, refetchInterval: () => (!document.hidden ? 120000 : false) });
   const updateAvailable = !!bootstrap.data?.appVersion && bootstrap.data.appVersion !== APP_VERSION;
   const user = session?.user;
   const stateQ = useQuery({
@@ -1301,7 +1302,7 @@ export function App() {
     enabled: !!user && !tracking,
     retry: 1,
     // تحديث خلفي هادئ: العمل كله محلي فوري، والخادم للمزامنة بين الأجهزة فقط.
-    refetchInterval: () => (navigator.onLine && !locked ? (document.hidden ? 120000 : 30000) : false),
+    refetchInterval: () => (!locked ? (document.hidden ? 120000 : 30000) : false),
     refetchOnWindowFocus: true,
   });
   useEffect(() => { if (user?.id) void loadLocalState(user.id); }, [user?.id]);
@@ -1324,7 +1325,7 @@ export function App() {
   }
   async function refresh() {
     // لا انتظار أبداً: الحفظ المحلي ظهر فعلاً في الواجهة، وجلب الخادم خلفي صامت
-    if (navigator.onLine) void queryClient.invalidateQueries({ queryKey: ["state"] });
+    void queryClient.invalidateQueries({ queryKey: ["state"] });
   }
   function can(perm: string) {
     return freshUser?.role === "super_admin" || (freshUser?.permissions || []).includes(perm);
@@ -1513,7 +1514,7 @@ export function App() {
   if (portal !== null) return <StorePortalView token={portal.token} storeName={portal.storeName} onExit={() => setPortal(null)} />;
   if (splash) return <Splash onDone={() => setSplash(false)} />;
   if (tracking !== null) return <TrackingView initialToken={tracking} onBack={() => setTracking(null)} />;
-  if (bootstrap.isPending && online && !hasOfflineCred() && !hasPortalCred()) return <div className="min-h-dvh grid place-items-center"><Logo size={72} /></div>;
+  if (bootstrap.isPending && !hasOfflineCred() && !hasPortalCred()) return <div className="min-h-dvh grid place-items-center"><Logo size={72} /></div>;
   const handleLogin = (res: Any) => {
     if (res?.kind === "worker") { setWorker({ token: res.token }); return; }
     if (res?.kind === "store") { setPortal({ token: res.token, storeName: res.storeName || "" }); return; }
@@ -1526,7 +1527,7 @@ export function App() {
     setLocked(null);
     queryClient.invalidateQueries();
     // مزامنة عمليات دون اتصال فور إعادة الدخول باتصال
-    if (navigator.onLine && !String(res.sessionId || "").startsWith("offline:"))
+    if (!String(res.sessionId || "").startsWith("offline:"))
       setTimeout(() => syncOutbox().then(() => { setPendingOps(listOutbox().length); queryClient.invalidateQueries(); }), 300);
   };
   if (!user) {
@@ -1727,7 +1728,7 @@ export function App() {
             <div className="grid grid-cols-2 min-[420px]:grid-cols-3 md:grid-cols-4 gap-2.5 stagger">
               {visibleNav.map(([key, label, Icon]: Any) => (
                 <button key={key} type="button" onClick={() => go(key)}
-                  className={`rounded-[20px] p-3.5 flex flex-col items-center gap-2 font-bold text-[13px] min-h-[92px] transition active:scale-[.97] ${page === key ? "btn-gold" : "card3d"}`}>
+                  className={`rounded-[20px] p-3.5 flex flex-col items-center gap-2 font-bold text-[13px] min-h-[92px] transition active:scale-[.97] ${page === key ? "btn-gold" : "card3d !text-[#141210]"}`}>
                   <Icon size={23} className={page === key ? "text-[#241B0C]" : "text-[#6E5527]"} />{label}
                 </button>
               ))}

@@ -1230,7 +1230,7 @@ function StoreForm({ c, initial, onClose }: Any) {
             const payload = { actorId: c.user.id, id: initial.id, name: f.name, phone: f.phone, manager: f.manager,
               notes: f.notes, status: f.status, logoBlob: f.logoBlob || "", portalCode: code || undefined };
             const saved: Any = await api.saveStore(payload);
-            if (navigator.onLine && !saved?.queued) {
+            if (!saved?.queued) {
               const verify = async () => {
                 const st: Any = await api.getState({ actorId: c.user.id });
                 return (st.stores || []).find((x: Any) => x.id === (saved?.id || initial.id)
@@ -2078,7 +2078,7 @@ export function Closing({ c }: Any) {
         <Err error={error} />
         <div className="flex flex-wrap gap-2 mt-4">
           {!closed && c.can("close_day") && (
-            <button type="button" className="btn btn-ink flex-1" disabled={busy} onClick={() =>
+            <button type="button" className="btn btn-ink flex-1 min-w-[240px]" disabled={busy} onClick={() =>
               run(async () => { await api.saveClosing({ actorId: c.user.id, periodType, periodKey: range.key, summary: s }); await c.refresh(); },
                 "تم اعتماد الإقفال وحفظ ملخصه")}>
               <LockKeyhole size={18} /> اعتماد إقفال الفترة
