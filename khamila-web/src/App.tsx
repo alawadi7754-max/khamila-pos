@@ -1087,7 +1087,7 @@ const NAV: [string, string, Any, string?][] = [
 ];
 
 const LOCK_AFTER_MS = 15 * 60 * 1000;
-const APP_VERSION = "2026.12.27-3";
+const APP_VERSION = "2026.12.27-4";
 /* المقدمة عند الفتح الجديد فقط: علامة الجلسة تمنع إعادتها عند التحديث داخل
    التطبيق أو زر «تحديث الآن»، ونوع التنقل reload يغطي أول تحديث من نسخة أقدم.
    الإغلاق الكلي يمسح sessionStorage فتظهر المقدمة عند الفتح التالي. */
@@ -1609,9 +1609,10 @@ export function App() {
 
   const navButton = ([key, label, Icon]: Any, mobile = false) => (
     <button key={key} type="button" onClick={() => go(key)} aria-current={page === key ? "page" : undefined}
+      aria-label={mobile ? label : undefined}
       className={mobile ? `bottom-nav-btn ${page === key ? "on" : ""}` : `side-nav-btn ${page === key ? "on" : ""}`}>
       {mobile
-        ? <><span className="bn-pill"><Icon size={21} /></span><span>{label}</span></>
+        ? <><span className="bn-pill"><Icon size={21} /></span><span className="whitespace-nowrap">{key === "wallet" ? "المقاسات" : label}</span></>
         : <><Icon size={19} className={page === key ? "text-[#E3D3AC]" : ""} /><span>{label}</span></>}
       {key === "wallet" && !mobile && <span className="mr-auto badge b-gold">{state.customers.length}</span>}
       {key === "orders" && !mobile && (() => {
@@ -1667,10 +1668,12 @@ export function App() {
                 <LogOut size={18} /></button>
             </div>
           </header>}
-          {!online && <p role="alert" className="bg-[#fdf3e3] text-[#8a5a12] rounded-2xl px-4 py-3 font-semibold text-sm mb-4">
-            أنت دون اتصال الآن — التطبيق كامل يعمل على الجهاز: فواتير ومصممات ومحفظة ومخزون ومصروفات وإقفال وطباعة. كل عملية تُحفظ فوراً على الجهاز وتُزامَن تلقائياً عند عودة الإنترنت دون تكرار.{pendingOps > 0 ? ` بانتظار المزامنة: ${pendingOps} عملية.` : ""}</p>}
-          {online && pendingOps > 0 && listFailedOps().length === 0 && <p role="status" className="bg-[#fdf3e3] text-[#8a5a12] rounded-2xl px-4 py-3 font-semibold text-sm mb-4">
-            محفوظ على الجهاز — جارٍ مزامنة {pendingOps} عملية في الخلفية، واصل العمل دون انتظار…</p>}
+          {!online && <p role="alert" className="flex items-center gap-2 bg-[#FDF6E7] border border-[#EAD9A8] text-[#8A5A12] rounded-full px-4 py-2 font-semibold text-[13px] mb-3">
+            <WifiOff size={15} className="shrink-0" />
+            <span>دون اتصال — كل شيء يُحفظ على الجهاز ويُزامَن تلقائياً عند عودة الإنترنت.{pendingOps > 0 ? ` (${pendingOps} بانتظار المزامنة)` : ""}</span></p>}
+          {online && pendingOps > 0 && listFailedOps().length === 0 && <p role="status" className="flex items-center gap-2 bg-[#FDF6E7] border border-[#EAD9A8] text-[#8A5A12] rounded-full px-4 py-2 font-semibold text-[13px] mb-3">
+            <Wifi size={15} className="shrink-0" />
+            <span>محفوظ على الجهاز — جارٍ مزامنة {pendingOps} عملية في الخلفية…</span></p>}
           {listFailedOps().length > 0 && (
             <div role="alert" className="bg-[#fbeae6] border border-[#f0cfc7] rounded-2xl px-4 py-3 mb-4">
               <p className="font-bold text-[#B3402E] text-sm">عمليات محفوظة على الجهاز تعذّرت مزامنتها ({listFailedOps().length}) — لم تُحذف:</p>
@@ -1689,10 +1692,10 @@ export function App() {
             </div>
           )}
           {page !== "dashboard" && (
-            <div className="flex items-center gap-3 mb-4 sticky top-0 z-30 bg-[var(--bg)]/92 backdrop-blur py-2 -mx-1 px-1">
+            <div className="flex items-center gap-2.5 mb-3 sticky top-0 z-30 bg-[var(--bg)]/92 backdrop-blur py-1.5 -mx-1 px-1">
               <button type="button" aria-label="رجوع خطوة للخلف" onClick={() => window.history.back()}
-                className="btn btn-ghost !min-h-[44px] !px-3.5 shrink-0"><ChevronRight size={18} /> رجوع</button>
-              <p className="font-bold text-lg truncate">{NAV.find(([k]) => k === page)?.[1] || ""}</p>
+                className="btn btn-ghost !min-h-[40px] !px-3 shrink-0 !text-sm"><ChevronRight size={17} /> رجوع</button>
+              <p className="font-bold text-[15px] text-[#575046] truncate">{NAV.find(([k]) => k === page)?.[1] || ""}</p>
             </div>
           )}
           <div key={page} className="page-enter">{pageEl}</div>

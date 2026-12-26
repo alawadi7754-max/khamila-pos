@@ -47,8 +47,8 @@
   --ease-out: cubic-bezier(.23, 1, .32, 1);
   --ease-in-out: cubic-bezier(.77, 0, .175, 1);
   --ease-drawer: cubic-bezier(.32, .72, 0, 1);
-  --shadow-card: 0 1px 2px rgba(43,36,24,.06), 0 2px 6px rgba(43,36,24,.05), 0 16px 34px -20px rgba(43,36,24,.28);
-  --shadow-lift: 0 2px 4px rgba(43,36,24,.07), 0 6px 14px rgba(43,36,24,.07), 0 30px 52px -24px rgba(43,36,24,.4);
+  --shadow-card: 0 1px 2px rgba(43,36,24,.05), 0 10px 26px -18px rgba(43,36,24,.22);
+  --shadow-lift: 0 2px 4px rgba(43,36,24,.06), 0 20px 40px -22px rgba(43,36,24,.32);
   --shadow-ink: 0 24px 50px -22px rgba(5,4,4,.75), 0 4px 14px rgba(5,4,4,.3);
   --gold-metal: linear-gradient(160deg, #E8D5A8 0%, #C9A25A 34%, #9A7B3F 58%, #D9BE82 82%, #B08A4F 100%);
   --space-surface: var(--surface);
@@ -62,10 +62,8 @@ html { direction: rtl; }
 body {
   font-family: "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
   background:
-    radial-gradient(1100px 520px at 92% -12%, rgba(201,162,90,.20), transparent 60%),
-    radial-gradient(820px 460px at -12% 18%, rgba(176,138,79,.12), transparent 55%),
-    radial-gradient(900px 600px at 50% 115%, rgba(20,18,16,.07), transparent 60%),
-    repeating-linear-gradient(93deg, rgba(140,109,63,.022) 0 1px, transparent 1px 5px),
+    radial-gradient(900px 420px at 92% -12%, rgba(201,162,90,.13), transparent 60%),
+    repeating-linear-gradient(93deg, rgba(140,109,63,.016) 0 1px, transparent 1px 5px),
     linear-gradient(180deg, #F8F3E8 0%, var(--bg) 340px);
   background-attachment: fixed;
   color: var(--text);
@@ -149,7 +147,7 @@ label { font-size: 13px; font-weight: 600; color: #4E4638; display: block; margi
   display: inline-flex; align-items: center; justify-content: center; gap: .45rem;
   border-radius: 13px; padding: .7rem 1.2rem; font-weight: 600; font-size: 15px;
   min-height: 48px; cursor: pointer; border: 1px solid transparent;
-  white-space: normal; overflow-wrap: normal; word-break: normal;
+  white-space: normal; overflow-wrap: normal; word-break: keep-all;
   flex-shrink: 0; max-width: 100%; text-align: center; line-height: 1.35;
   transition: transform 150ms var(--ease-out), opacity 180ms ease, background 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
 }
@@ -373,7 +371,8 @@ input, select, textarea { min-width: 0; max-width: 100%; }
 .btn, .chip, .badge { max-width: 100%; }
 p, span, label, td, th, li { overflow-wrap: break-word; word-break: normal; }
 h1, h2, h3, h4, button, a { overflow-wrap: normal; word-break: normal; }
-.bottom-nav-btn { overflow-wrap: normal; word-break: normal; padding-inline: 2px; }
+.bottom-nav-btn { overflow-wrap: normal; word-break: keep-all; padding-inline: 2px; }
+.bottom-nav-btn > span:last-child { white-space: nowrap; }
 table { max-width: 100%; }
 @media (max-width: 480px) {
   .card3d { border-radius: 16px; }

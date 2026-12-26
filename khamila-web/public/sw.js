@@ -5,7 +5,7 @@
    ويُفعَّل فوراً (skipWaiting + clients.claim) ثم تعيد الصفحة تحميل نفسها
    مرة واحدة — دون أي تدخل من المستخدم ودون فقد بيانات (الشغل المحلي
    وصندوق المزامنة في IndexedDB لا يمسهما التحديث). */
-/* khamila-sw-version: 2026.12.27-3 */
+/* khamila-sw-version: 2026.12.27-4 */
 const CACHE = "khamila-shell-v5";
 const CORE = [
   "/",
