@@ -31,7 +31,7 @@ function ItemsEditor({ items, setItems, cur }: Any) {
   return (
     <div className="space-y-3">
       {items.map((it: Item, i: number) => (
-        <div key={i} className="rounded-2xl border border-[#DCE4DE] bg-white p-3">
+        <div key={i} className="rounded-2xl border border-[#E4DCCB] bg-white p-3">
           <div className="flex items-center justify-between mb-2">
             <p className="font-bold text-sm">قطعة {fmtN(i + 1)}</p>
             {items.length > 1 && (
@@ -53,7 +53,7 @@ function ItemsEditor({ items, setItems, cur }: Any) {
                 value={it.price} onChange={(e) => upd(i, "price", normalizeDigits(e.target.value))} placeholder="45" />
             </Field>
             <Field label="إجمالي البند">
-              <div className="rounded-xl bg-[#EFF3F0] border border-[#DCE4DE] px-2 py-2.5 text-center font-bold num" aria-label={`إجمالي البند ${i + 1}`}>
+              <div className="rounded-xl bg-[#F3EEE3] border border-[#E4DCCB] px-2 py-2.5 text-center font-bold num" aria-label={`إجمالي البند ${i + 1}`}>
                 {fmt(r2(num(it.qty) * num(it.price)), cur)}
               </div>
             </Field>
@@ -92,7 +92,7 @@ function DocPrint({ c, doc, paper }: Any) {
   const items: Any[] = Array.isArray(doc.items) ? doc.items : [];
   const title = KIND_AR[doc.kind] || "مستند جملة";
   return (
-    <div id="kh-print" className="bg-white text-[#0E1F18] rounded-2xl border border-[#DCE4DE] p-5 sm:p-8 mx-auto"
+    <div id="kh-print" className="bg-white text-[#141210] rounded-2xl border border-[#E4DCCB] p-5 sm:p-8 mx-auto"
       style={{ maxWidth: paper === "A5" ? 560 : 820 }}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -101,36 +101,36 @@ function DocPrint({ c, doc, paper }: Any) {
             : <Logo size={52} />}
           <div>
             <p className="font-bold text-xl">{s.businessName}</p>
-            <p className="serif-latin text-xs text-[#68766D]">{s.businessNameEn || "KHAMILA"}</p>
-            {s.phone && <p className="text-sm text-[#3E4F46]">جوال: <span className="num">{s.phone}</span></p>}
-            {s.address && <p className="text-sm text-[#3E4F46]">{s.address}</p>}
-            {s.vatNumber && <p className="text-sm text-[#3E4F46]">الرقم الضريبي: <span className="num">{s.vatNumber}</span></p>}
+            <p className="serif-latin text-xs text-[#7A7264]">{s.businessNameEn || "KHAMILA"}</p>
+            {s.phone && <p className="text-sm text-[#4A443A]">جوال: <span className="num">{s.phone}</span></p>}
+            {s.address && <p className="text-sm text-[#4A443A]">{s.address}</p>}
+            {s.vatNumber && <p className="text-sm text-[#4A443A]">الرقم الضريبي: <span className="num">{s.vatNumber}</span></p>}
           </div>
         </div>
         <div className="text-left shrink-0">
           <p className="font-bold text-lg">{title}</p>
-          <p className="num font-bold text-[#084A38]">{doc.number}</p>
-          <p className="text-sm text-[#3E4F46]">{dateAr(doc.createdAt)}</p>
+          <p className="num font-bold text-[#6E5527]">{doc.number}</p>
+          <p className="text-sm text-[#4A443A]">{dateAr(doc.createdAt)}</p>
         </div>
       </div>
       <div className="gold-line my-4" />
       <div className="grid sm:grid-cols-2 gap-2 text-[15px]">
-        <p><span className="text-[#68766D] font-semibold">العميل: </span><b>{doc.customerName}</b></p>
-        {doc.phone && <p><span className="text-[#68766D] font-semibold">جوال العميل: </span><span className="num">{doc.phone}</span></p>}
+        <p><span className="text-[#7A7264] font-semibold">العميل: </span><b>{doc.customerName}</b></p>
+        {doc.phone && <p><span className="text-[#7A7264] font-semibold">جوال العميل: </span><span className="num">{doc.phone}</span></p>}
         {doc.kind === "contract" && doc.prepDays > 0 && (
-          <p><span className="text-[#68766D] font-semibold">فترة التجهيز: </span><b>{fmtN(doc.prepDays)} يوم</b></p>)}
+          <p><span className="text-[#7A7264] font-semibold">فترة التجهيز: </span><b>{fmtN(doc.prepDays)} يوم</b></p>)}
         {doc.kind === "contract" && doc.deliveryDate && (
-          <p><span className="text-[#68766D] font-semibold">تاريخ الاستلام: </span><b>{dateAr(doc.deliveryDate)}</b></p>)}
+          <p><span className="text-[#7A7264] font-semibold">تاريخ الاستلام: </span><b>{dateAr(doc.deliveryDate)}</b></p>)}
       </div>
 
       {doc.kind === "quote" && doc.body ? (
-        <div className="whitespace-pre-wrap leading-8 text-[15.5px] mt-4 rounded-2xl bg-[#FFFFFF] border border-[#DCE4DE] p-4">{doc.body}</div>
+        <div className="whitespace-pre-wrap leading-8 text-[15.5px] mt-4 rounded-2xl bg-[#FFFFFF] border border-[#E4DCCB] p-4">{doc.body}</div>
       ) : (
         <>
           <div className="overflow-x-auto mt-4">
             <table className="w-full text-[15px]" style={{ borderCollapse: "collapse" }}>
               <thead>
-                <tr className="bg-[#0E1F18] text-[#EFF3F0]">
+                <tr className="bg-[#141210] text-[#F3EEE3]">
                   <th className="p-2.5 text-right font-bold">#</th>
                   <th className="p-2.5 text-right font-bold">نوع القطعة</th>
                   <th className="p-2.5 font-bold">الكمية</th>
@@ -140,9 +140,9 @@ function DocPrint({ c, doc, paper }: Any) {
               </thead>
               <tbody>
                 {items.map((it: Any, i: number) => (
-                  <tr key={i} className="border-b border-[#DCE4DE]">
+                  <tr key={i} className="border-b border-[#E4DCCB]">
                     <td className="p-2.5 num">{i + 1}</td>
-                    <td className="p-2.5 font-semibold">{it.name}{it.note ? <span className="block text-sm font-normal text-[#68766D]">{it.note}</span> : null}</td>
+                    <td className="p-2.5 font-semibold">{it.name}{it.note ? <span className="block text-sm font-normal text-[#7A7264]">{it.note}</span> : null}</td>
                     <td className="p-2.5 text-center num font-bold">{fmtN(it.qty)}</td>
                     <td className="p-2.5 text-center num">{fmt(it.price, cur)}</td>
                     <td className="p-2.5 text-center num font-bold">{fmt(it.lineTotal ?? r2(it.qty * it.price), cur)}</td>
@@ -152,14 +152,14 @@ function DocPrint({ c, doc, paper }: Any) {
             </table>
           </div>
           <div className="mt-4 space-y-1.5 text-[15.5px] max-w-sm mr-auto">
-            <p className="flex justify-between"><span className="text-[#3E4F46]">المجموع الفرعي</span><b className="num">{fmt(doc.subtotal, cur)}</b></p>
-            {doc.discount > 0 && <p className="flex justify-between"><span className="text-[#3E4F46]">الخصم</span><b className="num">−{fmt(doc.discount, cur)}</b></p>}
-            {doc.taxAmount > 0 && <p className="flex justify-between"><span className="text-[#3E4F46]">الضريبة{s.taxEnabled ? ` (${fmtN(s.taxRate)}٪)` : ""}</span><b className="num">{fmt(doc.taxAmount, cur)}</b></p>}
-            <p className="flex justify-between text-lg border-t-2 border-[#0B5C46] pt-2"><span className="font-bold">الإجمالي العام</span><b className="num">{fmt(doc.total, cur)}</b></p>
+            <p className="flex justify-between"><span className="text-[#4A443A]">المجموع الفرعي</span><b className="num">{fmt(doc.subtotal, cur)}</b></p>
+            {doc.discount > 0 && <p className="flex justify-between"><span className="text-[#4A443A]">الخصم</span><b className="num">−{fmt(doc.discount, cur)}</b></p>}
+            {doc.taxAmount > 0 && <p className="flex justify-between"><span className="text-[#4A443A]">الضريبة{s.taxEnabled ? ` (${fmtN(s.taxRate)}٪)` : ""}</span><b className="num">{fmt(doc.taxAmount, cur)}</b></p>}
+            <p className="flex justify-between text-lg border-t-2 border-[#8C6D3F] pt-2"><span className="font-bold">الإجمالي العام</span><b className="num">{fmt(doc.total, cur)}</b></p>
             {doc.kind !== "quote" && (
               <>
-                <p className="flex justify-between"><span className="text-[#3E4F46]">المدفوع</span><b className="num text-[#1E7A52]">{fmt(doc.paid, cur)}</b></p>
-                <p className="flex justify-between"><span className="text-[#3E4F46]">المتبقي</span><b className="num text-[#B3402E]">{fmt(doc.remaining, cur)}</b></p>
+                <p className="flex justify-between"><span className="text-[#4A443A]">المدفوع</span><b className="num text-[#3E6B4F]">{fmt(doc.paid, cur)}</b></p>
+                <p className="flex justify-between"><span className="text-[#4A443A]">المتبقي</span><b className="num text-[#B3402E]">{fmt(doc.remaining, cur)}</b></p>
               </>
             )}
           </div>
@@ -183,22 +183,22 @@ function DocPrint({ c, doc, paper }: Any) {
       <div className="grid grid-cols-3 gap-4 mt-10 text-center text-[15px]">
         <div>
           <p className="font-bold mb-10">توقيع البائع</p>
-          <div className="border-t-2 border-[#0E1F18] pt-1.5 text-[#3E4F46]">{doc.employee || s.businessName}</div>
+          <div className="border-t-2 border-[#141210] pt-1.5 text-[#4A443A]">{doc.employee || s.businessName}</div>
         </div>
         <div>
           <p className="font-bold mb-10">توقيع العميل</p>
-          <div className="border-t-2 border-[#0E1F18] pt-1.5 text-[#3E4F46]">{doc.customerName}</div>
+          <div className="border-t-2 border-[#141210] pt-1.5 text-[#4A443A]">{doc.customerName}</div>
         </div>
         <div>
           <p className="font-bold mb-2">ختم المؤسسة</p>
-          <div className="mx-auto w-28 h-28 rounded-full border-[3px] border-dashed border-[#0B5C46] grid place-items-center text-[#0B5C46]">
+          <div className="mx-auto w-28 h-28 rounded-full border-[3px] border-dashed border-[#8C6D3F] grid place-items-center text-[#8C6D3F]">
             {s.invoiceLogoUrl
               ? <img src={s.invoiceLogoUrl} alt="" className="w-20 h-20 object-contain rounded-full" />
               : <span className="serif-latin text-[11px] tracking-[.3em]">KHAMILA</span>}
           </div>
         </div>
       </div>
-      <p className="text-center text-sm text-[#68766D] mt-8">{s.footerText || "شكراً لثقتكم بخميلة — Crafted for Excellence"}</p>
+      <p className="text-center text-sm text-[#7A7264] mt-8">{s.footerText || "شكراً لثقتكم بخميلة — Crafted for Excellence"}</p>
     </div>
   );
 }
@@ -272,7 +272,7 @@ export function WholesaleSection({ c }: Any) {
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="font-bold text-lg">{d.customerName}</p>
-                  <p className="text-sm text-[#68766D]"><span className="num font-bold text-[#084A38]">{d.number}</span> · {dateAr(d.createdAt)}{d.phone ? <> · <span className="num">{d.phone}</span></> : null}</p>
+                  <p className="text-sm text-[#7A7264]"><span className="num font-bold text-[#6E5527]">{d.number}</span> · {dateAr(d.createdAt)}{d.phone ? <> · <span className="num">{d.phone}</span></> : null}</p>
                 </div>
                 <p className="font-bold num text-lg">{fmt(d.total, cur)}</p>
               </div>
@@ -283,7 +283,7 @@ export function WholesaleSection({ c }: Any) {
                 {(d.items || []).length > 4 && <span className="badge b-dim">+{fmtN(d.items.length - 4)} قطعة</span>}
               </div>
               <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2.5 text-sm">
-                {d.kind !== "quote" && <span>مدفوع <b className="num text-[#1E7A52]">{fmt(d.paid, cur)}</b></span>}
+                {d.kind !== "quote" && <span>مدفوع <b className="num text-[#3E6B4F]">{fmt(d.paid, cur)}</b></span>}
                 {d.kind !== "quote" && <span>متبقي <b className="num text-[#B3402E]">{fmt(d.remaining, cur)}</b></span>}
                 {d.kind === "contract" && d.deliveryDate && <span>الاستلام <b>{dateAr(d.deliveryDate)}</b></span>}
                 {d.status === "delivered" && <span className="badge b-ok"><CheckCircle2 size={13} /> تم التسليم</span>}
@@ -422,11 +422,11 @@ function WholesaleForm({ c, kind, edit, onClose, onSaved }: Any) {
         </div>
 
         {kind === "quote" && (
-          <div className="rounded-2xl border border-[#DCE4DE] bg-[#FFFFFF] p-4 space-y-3">
+          <div className="rounded-2xl border border-[#E4DCCB] bg-[#FFFFFF] p-4 space-y-3">
             <div className="flex items-center gap-2 flex-wrap">
-              <Sparkles size={19} className="text-[#084A38]" />
+              <Sparkles size={19} className="text-[#6E5527]" />
               <p className="font-bold">تعريف السعر عبر مساعد AI</p>
-              <span className="text-sm text-[#68766D]">حدّد نوع القطعة وكميتها وسعرها أعلاه، والمساعد يكتب التعريف الرسمي</span>
+              <span className="text-sm text-[#7A7264]">حدّد نوع القطعة وكميتها وسعرها أعلاه، والمساعد يكتب التعريف الرسمي</span>
             </div>
             <div className="grid grid-cols-[1fr_auto] gap-2 items-end">
               <Field label="صلاحية التعريف (يوم)">
@@ -483,13 +483,13 @@ function WholesaleForm({ c, kind, edit, onClose, onSaved }: Any) {
             placeholder={kind === "contract" ? "مثال: الدفعة الثانية عند منتصف التنفيذ، والتعديل بعد القص على حساب العميل…" : "ملاحظات اختيارية…"} />
         </Field>
 
-        <div className="rounded-2xl bg-[#0E1F18] text-[#EFF3F0] p-4 space-y-1.5 text-[15.5px]">
+        <div className="rounded-2xl bg-[#141210] text-[#F3EEE3] p-4 space-y-1.5 text-[15.5px]">
           <p className="flex justify-between"><span>المجموع الفرعي</span><b className="num">{fmt(t.subtotal, cur)}</b></p>
           {t.discount > 0 && <p className="flex justify-between"><span>الخصم</span><b className="num">−{fmt(t.discount, cur)}</b></p>}
           {t.taxAmount > 0 && <p className="flex justify-between"><span>الضريبة</span><b className="num">{fmt(t.taxAmount, cur)}</b></p>}
           <p className="flex justify-between text-lg border-t border-white/20 pt-2"><span className="font-bold">الإجمالي العام</span><b className="num">{fmt(t.total, cur)}</b></p>
           {kind !== "quote" && (
-            <p className="flex justify-between"><span>المتبقي بعد المدفوع</span><b className="num text-[#BFD9CC]">{fmt(remaining, cur)}</b></p>
+            <p className="flex justify-between"><span>المتبقي بعد المدفوع</span><b className="num text-[#D9C69A]">{fmt(remaining, cur)}</b></p>
           )}
         </div>
 

@@ -41,9 +41,9 @@ async function renderPage(store: Any, m: Any | null, i: number, total: number, s
   const panel = Math.min(980, 400 + estLines * 48);
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   const ctx = cv.getContext("2d")!;
-  ctx.fillStyle = "#0E1F18"; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = "#EFF3F0"; ctx.fillRect(0, H - panel, W, panel);
-  ctx.fillStyle = "#0B5C46"; ctx.fillRect(0, H - panel - 8, W, 8);
+  ctx.fillStyle = "#141210"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#F3EEE3"; ctx.fillRect(0, H - panel, W, panel);
+  ctx.fillStyle = "#8C6D3F"; ctx.fillRect(0, H - panel - 8, W, 8);
   // الصورة
   const img = withImage && m?.imageUrl ? await loadImg(m.imageUrl) : null;
   if (img) {
@@ -52,21 +52,21 @@ async function renderPage(store: Any, m: Any | null, i: number, total: number, s
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, boxH); ctx.clip();
     ctx.drawImage(img, (W - dw) / 2, (boxH - dh) / 2, dw, dh); ctx.restore();
   } else {
-    ctx.fillStyle = "#BFD9CC"; ctx.textAlign = "center";
+    ctx.fillStyle = "#D9C69A"; ctx.textAlign = "center";
     ctx.font = "300 120px Rubik, sans-serif"; ctx.fillText("KH", W / 2, 420);
     ctx.font = "44px Rubik, sans-serif"; ctx.fillText("KHAMILA", W / 2, 500);
   }
   ctx.direction = "rtl"; ctx.textAlign = "right";
   let y = H - panel + 70;
-  ctx.fillStyle = "#084A38"; ctx.font = "600 34px 'Rubik', sans-serif";
+  ctx.fillStyle = "#6E5527"; ctx.font = "600 34px 'Rubik', sans-serif";
   ctx.fillText(`موديلات ${store.name} — خميلة`, W - 64, y); y += 66;
-  ctx.fillStyle = "#0E1F18"; ctx.font = "700 58px 'Rubik', sans-serif";
+  ctx.fillStyle = "#141210"; ctx.font = "700 58px 'Rubik', sans-serif";
   y = wrap(ctx, m ? m.name : "لا موديلات بعد", W - 64, y, W - 128, 70);
-  ctx.fillStyle = "#3E4F46";
+  ctx.fillStyle = "#4A443A";
   const fs = specs.length > 6 ? 30 : specs.length > 4 ? 34 : 38;
   ctx.font = `400 ${fs}px 'Rubik', sans-serif`;
   for (const line of specs) y = wrap(ctx, line, W - 64, y + 4, W - 128, fs + 12);
-  ctx.fillStyle = "#68766D"; ctx.font = "30px Rubik, sans-serif"; ctx.textAlign = "center"; ctx.direction = "ltr";
+  ctx.fillStyle = "#7A7264"; ctx.font = "30px Rubik, sans-serif"; ctx.textAlign = "center"; ctx.direction = "ltr";
   ctx.fillText(`KHAMILA — Crafted for Excellence   ${i + 1}/${total}`, W / 2, H - 36);
   try {
     return await new Promise<Blob | null>((r) => cv.toBlob(r, "image/jpeg", 0.9));

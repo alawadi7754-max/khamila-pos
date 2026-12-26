@@ -70,13 +70,13 @@ export function AppLinkCard({ toast }: Any) {
   return (
     <section className="card3d p-4 sm:p-5 mb-4" aria-label="رابط التطبيق للمشاركة مع المتاجر">
       <div className="flex items-center gap-3">
-        <span className="w-11 h-11 rounded-2xl grid place-items-center shrink-0 bg-[#0E1F18] text-[#BFD9CC]"><Link2 size={20} /></span>
+        <span className="w-11 h-11 rounded-2xl grid place-items-center shrink-0 bg-[#141210] text-[#D9C69A]"><Link2 size={20} /></span>
         <div className="min-w-0">
           <h3 className="font-bold text-lg">رابط التطبيق للمتاجر</h3>
-          <p className="text-sm text-[#68766D]">أرسله لكل متجر: تفتحه وتثبّته على شاشتها الرئيسية وتدخل بكلمتها.</p>
+          <p className="text-sm text-[#7A7264]">أرسله لكل متجر: تفتحه وتثبّته على شاشتها الرئيسية وتدخل بكلمتها.</p>
         </div>
       </div>
-      <p dir="ltr" className="mt-3 bg-[#EFF3F0] border border-[#DCE4DE] rounded-xl px-3 py-2.5 text-center font-bold text-[15px] break-all select-all">{APP_LINK}</p>
+      <p dir="ltr" className="mt-3 bg-[#F3EEE3] border border-[#E4DCCB] rounded-xl px-3 py-2.5 text-center font-bold text-[15px] break-all select-all">{APP_LINK}</p>
       <div className={`grid gap-2 mt-3 ${canShare ? "grid-cols-3" : "grid-cols-2"}`}>
         <button type="button" className="btn btn-ink" aria-label="نسخ رابط التطبيق" onClick={copyLink}><Copy size={17} /> نسخ الرابط</button>
         {/* api.whatsapp.com/send يفتح منتقي جهات الاتصال؛ wa.me بلا رقم يفشل داخل التطبيق */}
@@ -277,25 +277,34 @@ export function Dashboard({ c }: Any) {
 
   return (
     <div className="fade-up">
-      <section className="relative overflow-hidden rounded-[22px] mb-4 shadow-[0_28px_56px_-28px_rgba(6,35,27,.7)] border border-[#B08A4F]/55">
+      <section className="gold-frame relative overflow-hidden rounded-[26px] mb-4 shadow-[0_34px_64px_-28px_rgba(5,4,4,.8)] border border-[#C9A25A]/60">
         <img src={abayaImg} alt="عباية سوداء حقيقية من خميلة" className="absolute inset-0 w-full h-full object-cover object-[68%_30%]" />
-        <div className="absolute inset-0 bg-gradient-to-l from-[#06231B]/94 via-[#06231B]/62 to-[#06231B]/15" />
-        <div className="relative p-6 sm:p-9 text-white max-w-xl">
-          <Logo size={54} dark />
-          <p className="serif-latin text-[10px] tracking-[.38em] text-[#CBE0D4] mt-4">ATELIER MANAGEMENT</p>
-          <h2 className="text-[27px] sm:text-[34px] font-bold leading-snug mt-1.5">أهلاً بك في {state.settings.businessName}</h2>
-          <p className="text-white/80 mt-1.5 text-sm sm:text-base leading-relaxed">اختر القسم الذي تريد العمل عليه — إضافة فاتورة، المصممات، المخزون، وبقية أقسام المشغل.</p>
+        <div className="absolute inset-0 bg-gradient-to-l from-[#0B0A09]/95 via-[#0B0A09]/66 to-[#0B0A09]/18" />
+        <div className="absolute inset-0" style={{ background: "radial-gradient(620px 300px at 88% -10%, rgba(201,162,90,.35), transparent 62%)" }} />
+        <div className="relative z-[2] p-6 sm:p-10 text-white">
+          <div className="max-w-xl">
+            <Logo size={58} dark />
+            <p className="serif-latin text-[10px] tracking-[.42em] text-[#E3D3AC] mt-4">ATELIER MANAGEMENT</p>
+            <h2 className="text-[28px] sm:text-[36px] font-bold leading-snug mt-1.5">أهلاً بك في {state.settings.businessName}</h2>
+            <div aria-hidden="true" className="gold-thread thread-sweep w-32 mt-3" />
+            <p className="text-white/80 mt-3 text-sm sm:text-base leading-relaxed">اختر القسم الذي تريد العمل عليه — إضافة فاتورة، المصممات، المخزون، وبقية أقسام المشغل.</p>
+          </div>
+          <div className="grid grid-cols-3 gap-2.5 mt-6 max-w-xl">
+            <div className="portal-stat"><p className="num font-bold text-lg sm:text-2xl text-[#F8EFD8]">{fmtN(inProgress)}</p><p className="text-[11px] sm:text-xs text-white/65 mt-0.5">طلب قيد التنفيذ</p></div>
+            <div className="portal-stat"><p className="num font-bold text-lg sm:text-2xl text-[#F8EFD8]">{fmtN(ready)}</p><p className="text-[11px] sm:text-xs text-white/65 mt-0.5">بانتظار التسليم</p></div>
+            <div className="portal-stat"><p className="num font-bold text-lg sm:text-2xl text-[#F8EFD8]">{fmtN(late)}</p><p className="text-[11px] sm:text-xs text-white/65 mt-0.5">طلب متأخر</p></div>
+          </div>
         </div>
       </section>
 
       <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4 stagger">
         {primary.map((p: Any) => (
           <button key={p.title} type="button" onClick={p.onClick}
-            className="relative overflow-hidden rounded-[24px] text-right text-white shadow-[0_22px_44px_-24px_rgba(8,26,19,.6)] min-h-[182px] group border border-white/10 active:scale-[.985] transition-transform duration-200">
+            className="relative overflow-hidden rounded-[24px] text-right text-white shadow-[0_22px_44px_-24px_rgba(16,13,10,.6)] min-h-[182px] group border border-white/10 active:scale-[.985] transition-transform duration-200">
             <img src={p.img} alt={p.alt} className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
-            <span className="absolute inset-0 bg-gradient-to-t from-[#06231B]/92 via-[#06231B]/42 to-transparent" />
+            <span className="absolute inset-0 bg-gradient-to-t from-[#0B0A09]/92 via-[#0B0A09]/42 to-transparent" />
             <span className="relative flex flex-col justify-end h-full p-5">
-              <span className="w-11 h-11 rounded-2xl grid place-items-center bg-white/15 border border-white/35 backdrop-blur text-[#BFD9CC]">{p.icon}</span>
+              <span className="w-11 h-11 rounded-2xl grid place-items-center bg-white/15 border border-white/35 backdrop-blur text-[#D9C69A]">{p.icon}</span>
               <span className="flex items-center gap-2 mt-3">
                 <span className="font-bold text-xl">{p.title}</span>
                 {p.badge && <span className="badge b-gold">{p.badge}</span>}
@@ -311,12 +320,12 @@ export function Dashboard({ c }: Any) {
         {tiles.map((t: Any) => (
           <button key={t.title} type="button" onClick={t.onClick} className="card3d !rounded-[22px] p-4 sm:p-5 text-right min-h-[140px] flex flex-col">
             <span className="flex items-start justify-between gap-2">
-              <span className="w-12 h-12 rounded-[16px] grid place-items-center ink-panel text-[#CBE0D4]">{t.icon}</span>
+              <span className="w-12 h-12 rounded-[16px] grid place-items-center ink-panel text-[#E3D3AC]">{t.icon}</span>
               {t.badge && <span className={`badge ${t.badgeTone || "b-gold"}`}>{t.badge}</span>}
             </span>
             <span className="font-bold text-[17px] mt-3 flex items-center gap-1">{t.title}
-              <ChevronLeft size={17} className="text-[#0B5C46]" /></span>
-            <span className="text-[13px] text-[#68766D] mt-0.5 leading-relaxed">{t.sub}</span>
+              <ChevronLeft size={17} className="text-[#8C6D3F]" /></span>
+            <span className="text-[13px] text-[#7A7264] mt-0.5 leading-relaxed">{t.sub}</span>
           </button>
         ))}
       </div>
@@ -327,10 +336,10 @@ export function Dashboard({ c }: Any) {
           <ul className="mt-3 space-y-2">
             {alerts.slice(0, 8).map((a: Any, i: number) => (
               <li key={i}>
-                <button type="button" className="w-full text-right bg-[#FFFFFF] border border-[#DCE4DE] rounded-xl px-3 py-2.5"
+                <button type="button" className="w-full text-right bg-[#FFFFFF] border border-[#E4DCCB] rounded-xl px-3 py-2.5"
                   onClick={() => a.invoiceId ? openInvoice(a.invoiceId) : go(a.go)}>
                   <span className={`badge ${a.tone === "danger" ? "b-danger" : "b-warn"} ml-2`}>{a.title}</span>
-                  <span className="text-sm text-[#4A5A51]">{a.sub}</span>
+                  <span className="text-sm text-[#575046]">{a.sub}</span>
                 </button>
               </li>
             ))}
@@ -351,9 +360,9 @@ export function WalletSection({ c }: Any) {
     <div>
       <section className="relative overflow-hidden rounded-3xl mb-4 shadow-lg">
         <img src={creamImg} alt="خياطة قماش كريمي في مشغل حقيقي" className="absolute inset-0 w-full h-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-l from-[#06231B]/88 via-[#06231B]/45 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-l from-[#0B0A09]/88 via-[#0B0A09]/45 to-transparent" />
         <div className="relative p-5 sm:p-7 text-white">
-          <p className="serif-latin text-[11px] tracking-[.35em] text-[#BFD9CC]">KH CUSTOMER MEASUREMENT WALLET</p>
+          <p className="serif-latin text-[11px] tracking-[.35em] text-[#D9C69A]">KH CUSTOMER MEASUREMENT WALLET</p>
           <h2 className="text-2xl sm:text-3xl font-bold mt-2">محفظة المقاسات</h2>
           <p className="text-white/85 text-sm mt-1 max-w-lg">ملف لكل عميلة بمقاساتها وسجلّها التاريخي وفواتيرها. يُنشأ تلقائياً من فواتير التفصيل والتعديل، ويُستدعى بالاسم أو الجوال في ثوانٍ، وفيه سجل زياراتها كاملاً.</p>
           <p className="mt-3 badge b-gold">{state.customers.length} ملف عميلة محفوظ</p>
@@ -375,18 +384,18 @@ export function WalletSection({ c }: Any) {
                 <article key={cust.id} className="card3d p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-3">
-                      <span className="w-12 h-12 rounded-2xl grid place-items-center bg-[#0E1F18] text-[#BFD9CC] font-bold text-lg">{cust.name.slice(0, 1)}</span>
-                      <div><h3 className="font-bold">{cust.name}</h3><p className="num text-sm text-[#68766D]">{cust.phone}</p></div>
+                      <span className="w-12 h-12 rounded-2xl grid place-items-center bg-[#141210] text-[#D9C69A] font-bold text-lg">{cust.name.slice(0, 1)}</span>
+                      <div><h3 className="font-bold">{cust.name}</h3><p className="num text-sm text-[#7A7264]">{cust.phone}</p></div>
                     </div>
                     {debt > 0 && <span className="badge b-warn">متبقي {fmt(debt, state.settings.currency)}</span>}
                   </div>
                   <div className="grid grid-cols-3 gap-1.5 mt-3 text-center">
                     {MEASURE_FIELDS.map(([k, label]) => (
-                      <div key={k} className="bg-[#FFFFFF] rounded-lg py-1.5"><div className="flex justify-center"><MeasureDiagram field={k} size={28} /></div><div className="text-[10px] text-[#68766D] font-bold mt-0.5">{label}</div>
+                      <div key={k} className="bg-[#FFFFFF] rounded-lg py-1.5"><div className="flex justify-center"><MeasureDiagram field={k} size={28} /></div><div className="text-[10px] text-[#7A7264] font-bold mt-0.5">{label}</div>
                       <div className="font-bold num text-sm">{cust.measurements?.[k] || "—"}</div></div>
                     ))}
                   </div>
-                  <p className="text-xs text-[#68766D] mt-2">آخر تحديث: {dateAr(cust.updatedAt)} · {invs.length} فاتورة</p>
+                  <p className="text-xs text-[#7A7264] mt-2">آخر تحديث: {dateAr(cust.updatedAt)} · {invs.length} فاتورة</p>
                   <div className="flex gap-2 mt-3">
                     <button type="button" className="btn btn-gold flex-1 !min-h-[42px]" onClick={() => c.newInvoice("tailoring", { customer: cust })}>
                       <Ruler size={16} /> فاتورة بمقاساتها
@@ -401,14 +410,14 @@ export function WalletSection({ c }: Any) {
       {editing && <CustomerForm c={c} initial={editing} onClose={() => setEditing(null)} />}
       {detail && (
         <Modal title={`ملف ${detail.name}`} onClose={() => setDetail(null)} wide>
-          <p className="num text-[#68766D]">{detail.phone}</p>
+          <p className="num text-[#7A7264]">{detail.phone}</p>
           {detail.notes && <p className="mt-2 bg-[#FFFFFF] rounded-xl p-3 text-sm">{detail.notes}</p>}
           <h4 className="font-bold mt-4 mb-2">السجل التاريخي للمقاسات</h4>
           {state.measurementHistory.filter((h: Any) => h.customerId === detail.id).length === 0
-            ? <p className="text-sm text-[#68766D]">لا سجل بعد.</p>
+            ? <p className="text-sm text-[#7A7264]">لا سجل بعد.</p>
             : <ul className="space-y-2">{state.measurementHistory.filter((h: Any) => h.customerId === detail.id).map((h: Any) => (
-                <li key={h.id} className="bg-white border border-[#DCE4DE] rounded-xl p-3 text-sm">
-                  <b>{timeAr(h.createdAt)}</b> <span className="text-[#68766D]">· {h.source}</span>
+                <li key={h.id} className="bg-white border border-[#E4DCCB] rounded-xl p-3 text-sm">
+                  <b>{timeAr(h.createdAt)}</b> <span className="text-[#7A7264]">· {h.source}</span>
                   <span className="flex flex-wrap gap-x-3 gap-y-1 mt-1.5">{MEASURE_FIELDS.map(([k, l]) => (
                     <span key={k} className="inline-flex items-center gap-1"><MeasureDiagram field={k} size={18} />{l}: <b className="num">{h.measurements?.[k] || "—"}</b></span>))}</span>
                 </li>))}</ul>}
@@ -417,9 +426,9 @@ export function WalletSection({ c }: Any) {
             const visits = state.invoices
               .filter((i: Any) => i.type !== "store" && (i.customerId === detail.id || (detail.phone && i.phone === detail.phone)))
               .sort((x: Any, y: Any) => y.createdAt.localeCompare(x.createdAt));
-            if (visits.length === 0) return <p className="text-sm text-[#68766D]">لا زيارات مسجلة بعد — كل فاتورة تفصيل أو تعديل ستظهر هنا بتاريخها.</p>;
+            if (visits.length === 0) return <p className="text-sm text-[#7A7264]">لا زيارات مسجلة بعد — كل فاتورة تفصيل أو تعديل ستظهر هنا بتاريخها.</p>;
             return (
-              <ol className="relative border-r-2 border-[#DCE4DE] mr-2 space-y-3">
+              <ol className="relative border-r-2 border-[#E4DCCB] mr-2 space-y-3">
                 {visits.map((i: Any) => {
                   const p = i.payload || {};
                   const summary = i.type === "alteration"
@@ -427,11 +436,11 @@ export function WalletSection({ c }: Any) {
                     : [p.fabricName && `قماش ${p.fabricName}`, ...(p.additions || []).map((x: Any) => x.name)].filter(Boolean).join("، ") || "تفصيل عباية";
                   return (
                     <li key={i.id} className="pr-4 relative">
-                      <span className={`absolute -right-[7px] top-4 w-3 h-3 rounded-full border-2 border-white ${i.type === "alteration" ? "bg-[#68766D]" : "bg-[#0B5C46]"}`} />
-                      <button type="button" className="w-full text-right bg-white border border-[#DCE4DE] rounded-xl p-3 hover:shadow" onClick={() => { setDetail(null); c.openInvoice(i.id); }}>
+                      <span className={`absolute -right-[7px] top-4 w-3 h-3 rounded-full border-2 border-white ${i.type === "alteration" ? "bg-[#7A7264]" : "bg-[#8C6D3F]"}`} />
+                      <button type="button" className="w-full text-right bg-white border border-[#E4DCCB] rounded-xl p-3 hover:shadow" onClick={() => { setDetail(null); c.openInvoice(i.id); }}>
                         <span className="flex flex-wrap items-center gap-2 justify-between">
                           <span><b>{i.type === "alteration" ? "جاءت لتعديل" : "جاءت لتفصيل عباية"}</b>
-                            <span className="text-[#68766D] text-sm"> · {dateAr(i.createdAt.slice(0, 10))}</span></span>
+                            <span className="text-[#7A7264] text-sm"> · {dateAr(i.createdAt.slice(0, 10))}</span></span>
                           <span className="num font-bold">{i.number}</span>
                         </span>
                         <span className="block text-sm text-[#5c574f] mt-1">{summary}</span>
@@ -547,7 +556,7 @@ export function Orders({ c }: Any) {
         <button type="button" onClick={() => c.openInvoice(i.id)} className="block w-full text-right">
           <span className="flex justify-between items-start gap-2">
             <span><b className="text-[17px]">{i.customerName}</b>
-              <span className="block text-sm text-[#68766D]"><span className="num">{i.number}</span> · {TYPE_AR[i.type]}
+              <span className="block text-sm text-[#7A7264]"><span className="num">{i.number}</span> · {TYPE_AR[i.type]}
                 {i.type === "store" && i.payload?.modelSnapshot?.name ? ` · ${i.payload.modelSnapshot.name}` : ""}</span></span>
             <span className="font-bold num text-lg">{fmt(i.total, state.settings.currency)}</span>
           </span>
@@ -555,7 +564,7 @@ export function Orders({ c }: Any) {
             {lc && <span className="badge b-danger">{lc.cat === "unprinted" ? `تأخير طباعة ${lc.days} يوم` : `تأخير تسليم ${lc.days} يوم`}</span>}
             {i.type === "store" && <PrintDot payload={i.payload} />}</span>
           {i.type === "store" && <span className="block mt-2.5"><NeutralChips payload={i.payload} cfg={invoiceCfg(state.settings)} /></span>}
-          <span className="flex justify-between text-sm mt-3 text-[#4A5A51]">
+          <span className="flex justify-between text-sm mt-3 text-[#575046]">
             <span>{i.dueDate ? `التسليم: ${dateAr(i.dueDate)}` : dateAr(i.createdAt)}</span>
             {i.remaining > 0 && !i.cancelled && <span className="font-bold text-[#B07C24]">متبقي <span className="num">{fmt(i.remaining, state.settings.currency)}</span></span>}
           </span>
@@ -578,10 +587,10 @@ export function Orders({ c }: Any) {
           <button type="button" onClick={() => { setTab("workshop"); window.scrollTo({ top: 0 }); }} aria-label="فتح طلبات المشغل"
             className="card3d p-6 text-right w-full cursor-pointer">
             <span className="font-bold text-2xl block">طلبات المشغل</span>
-            <span className="text-[#68766D]">تفصيل وتعديلات لعميلات المشغل · <span className="num font-bold text-[#0E1F18]">{workshopCount}</span> طلب</span>
+            <span className="text-[#7A7264]">تفصيل وتعديلات لعميلات المشغل · <span className="num font-bold text-[#141210]">{workshopCount}</span> طلب</span>
           </button>
           <button type="button" onClick={() => { setTab("stores"); setStoreId(0); window.scrollTo({ top: 0 }); }} aria-label="فتح طلبات المتاجر"
-            className="rounded-3xl shadow-xl p-6 text-right w-full cursor-pointer text-white" style={{ background: "linear-gradient(160deg,#16302A,#0E1F18 65%)" }}>
+            className="rounded-3xl shadow-xl p-6 text-right w-full cursor-pointer text-white" style={{ background: "linear-gradient(160deg,#221E18,#141210 65%)" }}>
             <span className="font-bold text-2xl flex flex-wrap items-center gap-2">طلبات المتاجر
               {unprintedTotal > 0 && <span className="badge b-danger"><span className="w-2 h-2 rounded-full bg-[#D32F2F] inline-block" /> {unprintedTotal} لم تُطبع</span>}</span>
             <span className="text-white/65">كل متجر مجلده لحاله · <span className="num font-bold text-white">{storeCount}</span> طلب</span>
@@ -613,7 +622,7 @@ export function Orders({ c }: Any) {
           <h2 className="font-bold text-2xl">طلبات المتاجر</h2>
           {unprintedTotal > 0 && <span className="badge b-danger">{unprintedTotal} لم تُطبع</span>}
         </div>
-        <p className="text-sm text-[#68766D] mb-3">اضغط مجلد أي متجر وستفتح طلباته وحده شاشة كاملة.</p>
+        <p className="text-sm text-[#7A7264] mb-3">اضغط مجلد أي متجر وستفتح طلباته وحده شاشة كاملة.</p>
         {state.stores.length === 0
           ? <Empty icon={<Store size={28} />} title="لا متاجر بعد" hint="أضف مصممة/متجراً من قسم المصممات والمتاجر، وستظهر طلباتها هنا معزولة لحالها."
               action={<button type="button" className="btn btn-gold" onClick={() => c.go("stores")}>المصممات والمتاجر</button>} />
@@ -628,7 +637,7 @@ export function Orders({ c }: Any) {
                     className="card3d px-4 py-5 text-right cursor-pointer">
                     <span className="font-bold text-lg flex flex-wrap items-center gap-2">{st.name}
                       {unprinted > 0 && <span className="badge b-danger"><span className="w-2 h-2 rounded-full bg-[#D32F2F] inline-block" /> {unprinted} لم تُطبع</span>}</span>
-                    <span className="text-sm block mt-1 text-[#68766D]">
+                    <span className="text-sm block mt-1 text-[#7A7264]">
                       <span className="num">{mine.length}</span> طلب · المتبقي <span className="num">{fmt(balance, state.settings.currency)}</span>
                     </span>
                   </button>
@@ -643,7 +652,7 @@ export function Orders({ c }: Any) {
             onClick={() => { setStoreId(0); window.scrollTo({ top: 0 }); }}>رجوع</button>
           <h2 className="font-bold text-2xl truncate">طلبات {selectedStore?.name || ""} فقط</h2>
         </div>
-        <p className="text-sm text-[#68766D] mb-3">لا تظهر هنا طلبات أي متجر آخر ولا طلبات المشغل.</p>
+        <p className="text-sm text-[#7A7264] mb-3">لا تظهر هنا طلبات أي متجر آخر ولا طلبات المشغل.</p>
         <SearchBox value={q} onChange={setQ} placeholder="ابحث في طلبات هذا المتجر فقط…" />
         <div className="flex flex-wrap gap-2 py-3">
           {filtersS.map(([v, l]) => <button key={v} type="button" className={`chip shrink-0 ${filterS === v ? "on" : ""}`} onClick={() => setFilterS(v)}>{l}</button>)}
@@ -765,14 +774,14 @@ export function Stores({ c }: Any) {
                       className="card3d overflow-hidden text-right hover:shadow-xl transition" aria-label={`فتح موديلات ${s.name}`}>
                       {cover?.imageUrl
                         ? <img src={cover.imageUrl} alt="" className="w-full h-36 object-cover" />
-                        : <span className="w-full h-36 grid place-items-center bg-[#0E1F18] text-[#0B5C46]"><Store size={36} /></span>}
+                        : <span className="w-full h-36 grid place-items-center bg-[#141210] text-[#8C6D3F]"><Store size={36} /></span>}
                       <span className="block p-4">
                         <span className="flex items-center gap-2">
                           {s.logoUrl && <img src={s.logoUrl} alt="" className="w-8 h-8 rounded-full object-cover" />}
                           <span className="font-bold text-lg flex-1 truncate">{s.name}</span>
                           {s.status !== "active" && <span className="badge b-danger">معطّلة</span>}
                         </span>
-                        <span className="block text-sm text-[#68766D] mt-1">
+                        <span className="block text-sm text-[#7A7264] mt-1">
                           {s.manager ? `المسؤولة: ${s.manager}` : ""}{s.manager && s.phone ? " · " : ""}{s.phone && <span className="num">{s.phone}</span>}
                         </span>
                         <span className="flex gap-4 mt-3 text-sm">
@@ -780,13 +789,13 @@ export function Stores({ c }: Any) {
                           <span>فواتيرها <b className="num">{ic}</b></span>
                           <span>قماشها <b className="num">{fmtN(stock)} م</b></span>
                         </span>
-                        <span className="flex justify-between items-center mt-3 bg-[#0E1F18] text-white rounded-xl px-3.5 py-2.5">
-                          <span className="text-sm font-bold text-[#BFD9CC]">حسابها حتى اليوم — المتبقي</span>
+                        <span className="flex justify-between items-center mt-3 bg-[#141210] text-white rounded-xl px-3.5 py-2.5">
+                          <span className="text-sm font-bold text-[#D9C69A]">حسابها حتى اليوم — المتبقي</span>
                           <b className="num text-lg">{fmt(Math.max(0, state.invoices.filter((i: Any) => i.storeId === s.id && !i.cancelled).reduce((a: number, i: Any) => a + i.remaining, 0) + (state.advances || []).filter((x: Any) => x.storeId === s.id).reduce((a: number, x: Any) => a + (x.remaining ?? Math.max(0, x.amount - x.paidAmount)), 0)), state.settings.currency)}</b>
                         </span>
                         {(() => { const inc = state.invoices.filter((i: Any) => i.storeId === s.id && !i.cancelled && i.payload?.source === "store_portal" && !i.payload?.printed).length;
                           return inc ? <span className="badge b-danger mt-3"><span className="w-2 h-2 rounded-full bg-[#D32F2F] inline-block" /> {inc} طلب وارد لم يُطبع</span> : null; })()}
-                        <span className="block text-[#084A38] font-bold text-sm mt-3">عرض موديلاتها ←</span>
+                        <span className="block text-[#6E5527] font-bold text-sm mt-3">عرض موديلاتها ←</span>
                       </span>
                     </button>
                   );
@@ -801,10 +810,10 @@ export function Stores({ c }: Any) {
             <div className="flex items-center gap-3">
               {store.logoUrl
                 ? <img src={store.logoUrl} alt="" className="w-14 h-14 rounded-2xl object-cover shrink-0" />
-                : <span className="w-14 h-14 rounded-2xl bg-[#0E1F18] text-[#0B5C46] grid place-items-center shrink-0"><Store size={26} /></span>}
+                : <span className="w-14 h-14 rounded-2xl bg-[#141210] text-[#8C6D3F] grid place-items-center shrink-0"><Store size={26} /></span>}
               <div className="min-w-0 flex-1">
                 <h2 className="font-bold text-2xl">{store.name}</h2>
-                <p className="text-sm text-[#68766D]">{store.manager ? `المسؤولة: ${store.manager} · ` : ""}{store.phone && <span className="num">{store.phone}</span>}
+                <p className="text-sm text-[#7A7264]">{store.manager ? `المسؤولة: ${store.manager} · ` : ""}{store.phone && <span className="num">{store.phone}</span>}
                   {store.notes ? ` · ${store.notes}` : ""}</p>
                 <p className="text-sm mt-0.5">مخزون قماشها: <b className="num">{fmtN(storeStock.reduce((a: number, i: Any) => a + i.qty, 0))} متر</b> في {storeStock.length} صنف ·
                   فواتيرها: <b className="num">{state.invoices.filter((i: Any) => i.storeId === store.id && !i.cancelled).length}</b></p>
@@ -834,10 +843,10 @@ export function Stores({ c }: Any) {
             <button type="button" aria-label={`فتح موديلات ${store.name}`} onClick={() => { setStoreView("models"); window.scrollTo({ top: 0 }); }}
               className="card3d p-5 text-right w-full cursor-pointer">
               <span className="font-bold text-xl block">موديلاتها <span className="badge b-gold mr-1">{models.length} موديل</span></span>
-              <span className="text-sm text-[#68766D]">صور موديلاتها وتسجيل فاتورة باختيار الموديل</span>
+              <span className="text-sm text-[#7A7264]">صور موديلاتها وتسجيل فاتورة باختيار الموديل</span>
             </button>
             <button type="button" aria-label={`فتح حساب ${store.name} والدفع`} onClick={() => { setStoreView("account"); window.scrollTo({ top: 0 }); }}
-              className="rounded-3xl shadow-xl p-5 text-right w-full cursor-pointer text-white" style={{ background: "linear-gradient(160deg,#16302A,#0E1F18 65%)" }}>
+              className="rounded-3xl shadow-xl p-5 text-right w-full cursor-pointer text-white" style={{ background: "linear-gradient(160deg,#221E18,#141210 65%)" }}>
               <span className="font-bold text-xl block">حسابها والدفع
                 <span className="badge b-gold mr-2">المتبقي: <span className="num">{fmt(acctRemaining, state.settings.currency)}</span></span></span>
               <span className="text-sm text-white/65">المشتريات المقدمة من عندي وتسجيل دفعاتها</span>
@@ -845,7 +854,7 @@ export function Stores({ c }: Any) {
             <button type="button" aria-label={`فتح كشف حساب ${store.name}`} onClick={() => { setStoreView("statement"); window.scrollTo({ top: 0 }); }}
               className="card3d p-5 text-right w-full cursor-pointer">
               <span className="font-bold text-xl block">كشف الحساب وطلباتها</span>
-              <span className="text-sm text-[#68766D]">فواتيرها ودفعاتها وفترات الحساب بصور الموديلات</span>
+              <span className="text-sm text-[#7A7264]">فواتيرها ودفعاتها وفترات الحساب بصور الموديلات</span>
             </button>
           </div>
           </>) : (
@@ -861,7 +870,7 @@ export function Stores({ c }: Any) {
           <div className="flex items-center justify-between mt-5 mb-3">
             <div>
               <h3 className="font-bold text-lg">موديلات {store.name} ({models.length})</h3>
-              <p className="text-sm text-[#68766D]">اضغط صورة الموديل لتظهر خانة القياسات وخيارات التسجيل.</p>
+              <p className="text-sm text-[#7A7264]">اضغط صورة الموديل لتظهر خانة القياسات وخيارات التسجيل.</p>
             </div>
             {c.can("manage_stores") && <button type="button" className="btn btn-ink !min-h-[42px]" onClick={() => setModelForm({ storeId: store.id })}><Plus size={17} /> إضافة موديل</button>}
           </div>
@@ -873,11 +882,11 @@ export function Stores({ c }: Any) {
                   <article key={m.id} className="card3d overflow-hidden">
                     <button type="button" aria-label={`فتح تسجيل فاتورة موديل ${m.name}`} className="block w-full !min-h-0 cursor-pointer" onClick={() => setInvoiceFor({ store, model: m })}>
                       {m.imageUrl ? <img src={m.imageUrl} alt={m.name} className="w-full h-44 sm:h-56 object-cover" />
-                        : <span className="w-full h-44 sm:h-56 grid place-items-center bg-[#EFF3F0] text-[#0B5C46]"><Scissors size={34} /></span>}
+                        : <span className="w-full h-44 sm:h-56 grid place-items-center bg-[#F3EEE3] text-[#8C6D3F]"><Scissors size={34} /></span>}
                     </button>
                     <div className="p-3.5">
                       <h4 className="font-bold truncate">{m.name}</h4>
-                      <p className="text-xs text-[#68766D]"><span className="num">{m.sku || "بدون SKU"}</span>{m.fabric ? ` · ${m.fabric}` : ""}{m.cloosh ? ` · ${m.cloosh}` : ""}</p>
+                      <p className="text-xs text-[#7A7264]"><span className="num">{m.sku || "بدون SKU"}</span>{m.fabric ? ` · ${m.fabric}` : ""}{m.cloosh ? ` · ${m.cloosh}` : ""}</p>
                       {m.basePrice > 0 && <p className="font-bold num mt-1">{fmt(m.basePrice, state.settings.currency)}</p>}
                       <div className="flex gap-2 mt-3">
                         <button type="button" aria-label={`تسجيل فاتورة بهذا الموديل ${m.name}`} className="btn btn-gold flex-1 !min-h-[42px] !px-2 text-sm whitespace-normal leading-snug" onClick={() => setInvoiceFor({ store, model: m })}>تسجيل فاتورة</button>
@@ -894,25 +903,25 @@ export function Stores({ c }: Any) {
           <section className="card3d p-4 sm:p-5">
             <h3 className="font-bold text-lg">حساب {store.name} حتى اليوم</h3>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 text-center">
-              <div className="bg-[#FFFFFF] border border-[#DCE4DE] rounded-2xl p-3">
-                <div className="text-xs text-[#68766D] font-bold">إجمالي الفواتير</div>
+              <div className="bg-[#FFFFFF] border border-[#E4DCCB] rounded-2xl p-3">
+                <div className="text-xs text-[#7A7264] font-bold">إجمالي الفواتير</div>
                 <div className="font-bold num text-lg">{fmt(acctInvoiced, state.settings.currency)}</div>
               </div>
-              <div className="bg-[#FFFFFF] border border-[#DCE4DE] rounded-2xl p-3">
-                <div className="text-xs text-[#68766D] font-bold">مشتريات قدمتها من عندي</div>
+              <div className="bg-[#FFFFFF] border border-[#E4DCCB] rounded-2xl p-3">
+                <div className="text-xs text-[#7A7264] font-bold">مشتريات قدمتها من عندي</div>
                 <div className="font-bold num text-lg">{fmt(acctAdvances, state.settings.currency)}</div>
               </div>
-              <div className="bg-[#FFFFFF] border border-[#DCE4DE] rounded-2xl p-3">
-                <div className="text-xs text-[#68766D] font-bold">المسدد</div>
-                <div className="font-bold num text-lg text-[#1E7A52]">{fmt(acctSettled, state.settings.currency)}</div>
+              <div className="bg-[#FFFFFF] border border-[#E4DCCB] rounded-2xl p-3">
+                <div className="text-xs text-[#7A7264] font-bold">المسدد</div>
+                <div className="font-bold num text-lg text-[#3E6B4F]">{fmt(acctSettled, state.settings.currency)}</div>
               </div>
-              <div className="bg-[#0E1F18] rounded-2xl p-3 text-white">
-                <div className="text-xs text-[#BFD9CC] font-bold">المتبقي المستحق</div>
+              <div className="bg-[#141210] rounded-2xl p-3 text-white">
+                <div className="text-xs text-[#D9C69A] font-bold">المتبقي المستحق</div>
                 <div className="font-bold num text-xl">{fmt(acctRemaining, state.settings.currency)}</div>
               </div>
             </div>
 
-            <div className="mt-4 border-2 border-[#0B5C46]/50 rounded-2xl p-4 bg-[#FFFFFF]">
+            <div className="mt-4 border-2 border-[#8C6D3F]/50 rounded-2xl p-4 bg-[#FFFFFF]">
               <div className="flex flex-wrap items-center gap-2">
                 <h4 className="font-bold flex-1 min-w-[200px]">مشتريات قدمت فلوسها من عندي لـ{store.name}</h4>
                 {c.can("record_payment") && (
@@ -920,9 +929,9 @@ export function Stores({ c }: Any) {
                     <Plus size={16} /> إضافة شيء اشتريته لها
                   </button>)}
               </div>
-              <p className="text-xs text-[#68766D] mt-1">أشياء اشتريتها ودفعت قيمتها من عندك نيابة عنها — تنضاف لحسابها وتظهر لها في بوابتها ضمن المبلغ المتبقي حتى تسددها مع دفعاتها.</p>
+              <p className="text-xs text-[#7A7264] mt-1">أشياء اشتريتها ودفعت قيمتها من عندك نيابة عنها — تنضاف لحسابها وتظهر لها في بوابتها ضمن المبلغ المتبقي حتى تسددها مع دفعاتها.</p>
               {advForm && (
-                <div className="bg-white border border-[#DCE4DE] rounded-2xl p-3.5 mt-3 space-y-3">
+                <div className="bg-white border border-[#E4DCCB] rounded-2xl p-3.5 mt-3 space-y-3">
                   <div className="grid sm:grid-cols-2 gap-3">
                     <Field label="الشيء اللي اشتريته *"><input {...FIELDS.saveStoreAdvance.name} aria-label="اسم المشتريات" value={advForm.name} onChange={(e) => setAdvForm({ ...advForm, name: e.target.value })} placeholder="مثال: قماش كريب 20 متر" /></Field>
                     <Field label="المبلغ اللي دفعته من عندك *"><input {...FIELDS.saveStoreAdvance.amount} aria-label="مبلغ المشتريات" value={advForm.amount || ""} onChange={(e) => setAdvForm({ ...advForm, amount: Number(e.target.value) })} /></Field>
@@ -950,14 +959,14 @@ export function Stores({ c }: Any) {
                 </div>
               )}
               {storeAdvances.length === 0
-                ? <p className="text-sm text-[#68766D] mt-3">لا مشتريات مقدمة لها بعد.</p>
+                ? <p className="text-sm text-[#7A7264] mt-3">لا مشتريات مقدمة لها بعد.</p>
                 : <ul className="space-y-2 mt-3">
                     {storeAdvances.map((x: Any) => (
-                      <li key={x.id} className="bg-white border border-[#DCE4DE] rounded-xl px-3.5 py-3">
+                      <li key={x.id} className="bg-white border border-[#E4DCCB] rounded-xl px-3.5 py-3">
                         <div className="flex flex-wrap items-center gap-2 justify-between">
                           <span className="min-w-0"><b>{x.name}</b>
                             <span className={`badge ${advRemaining(x) <= 0.001 ? "b-ok" : "b-warn"} mr-2`}>{advRemaining(x) <= 0.001 ? "سُددت" : x.paidAmount > 0 ? "سُدد جزء منها" : "بانتظار السداد"}</span>
-                            <span className="block text-xs text-[#68766D]">{dateAr(x.date || x.createdAt.slice(0, 10))} · قدمها {x.employee || "المشغل"}{x.note ? ` · ${x.note}` : ""}
+                            <span className="block text-xs text-[#7A7264]">{dateAr(x.date || x.createdAt.slice(0, 10))} · قدمها {x.employee || "المشغل"}{x.note ? ` · ${x.note}` : ""}
                               {x.paidAmount > 0 ? ` · سُدد منها ${fmt(x.paidAmount, state.settings.currency)} والمتبقي ${fmt(advRemaining(x), state.settings.currency)}` : ""}</span></span>
                           <span className="flex items-center gap-2">
                             {x.receiptUrl && <a href={x.receiptUrl} target="_blank" rel="noreferrer" className="chip !min-h-[36px]">فاتورة الشراء</a>}
@@ -985,9 +994,9 @@ export function Stores({ c }: Any) {
             </div>
 
             {c.can("record_payment") && acctRemaining > 0 && (
-              <div className="mt-4 bg-[#FFFFFF] border border-[#DCE4DE] rounded-2xl p-4">
+              <div className="mt-4 bg-[#FFFFFF] border border-[#E4DCCB] rounded-2xl p-4">
                 <h4 className="font-bold">تسجيل دفعة من {store.name}</h4>
-                <p className="text-xs text-[#68766D] mt-0.5">«دفع لنا اليوم المبلغ الفلاني» — ينقص من المتبقي فوراً ويظهر في كشف الحساب.</p>
+                <p className="text-xs text-[#7A7264] mt-0.5">«دفع لنا اليوم المبلغ الفلاني» — ينقص من المتبقي فوراً ويظهر في كشف الحساب.</p>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3">
                   <Field label="المبلغ *"><input aria-label="مبلغ الدفعة" type="text" inputMode="decimal" min="0" step="any" value={settleAmount || ""} onChange={(e) => setSettleAmount(Number(e.target.value))} /></Field>
                   <Field label="التاريخ"><input aria-label="تاريخ الدفعة" type="date" value={settleDate} onChange={(e) => setSettleDate(e.target.value)} /></Field>
@@ -1026,21 +1035,21 @@ export function Stores({ c }: Any) {
               </div>
             )}
             <div className="grid grid-cols-3 gap-2 mt-3 text-center">
-              <div className="bg-[#FFFFFF] border border-[#DCE4DE] rounded-2xl px-1.5 py-2.5">
-                <div className="text-[11px] sm:text-xs text-[#68766D] font-bold">فواتير الفترة</div>
+              <div className="bg-[#FFFFFF] border border-[#E4DCCB] rounded-2xl px-1.5 py-2.5">
+                <div className="text-[11px] sm:text-xs text-[#7A7264] font-bold">فواتير الفترة</div>
                 <div className="font-bold num text-[15px] sm:text-lg">{fmt(periodInvoiced, state.settings.currency)}</div>
               </div>
-              <div className="bg-[#FFFFFF] border border-[#DCE4DE] rounded-2xl px-1.5 py-2.5">
-                <div className="text-[11px] sm:text-xs text-[#68766D] font-bold">مشتريات مقدمة</div>
+              <div className="bg-[#FFFFFF] border border-[#E4DCCB] rounded-2xl px-1.5 py-2.5">
+                <div className="text-[11px] sm:text-xs text-[#7A7264] font-bold">مشتريات مقدمة</div>
                 <div className="font-bold num text-[15px] sm:text-lg">{fmt(periodAdvances.reduce((a: number, x: Any) => a + x.amount, 0), state.settings.currency)}</div>
               </div>
-              <div className="bg-[#eef5f0] border border-[#cfe3d6] rounded-2xl px-1.5 py-2.5">
-                <div className="text-[11px] sm:text-xs text-[#5c7a68] font-bold">دفعات الفترة</div>
-                <div className="font-bold num text-[15px] sm:text-lg text-[#1E7A52]">{fmt(periodSettled, state.settings.currency)}</div>
+              <div className="bg-[#F4EDDD] border border-[#E7D9B8] rounded-2xl px-1.5 py-2.5">
+                <div className="text-[11px] sm:text-xs text-[#7A6A4F] font-bold">دفعات الفترة</div>
+                <div className="font-bold num text-[15px] sm:text-lg text-[#3E6B4F]">{fmt(periodSettled, state.settings.currency)}</div>
               </div>
             </div>
             {statement.length === 0
-              ? <p className="text-sm text-[#68766D] mt-3">لا حركات في هذه الفترة.</p>
+              ? <p className="text-sm text-[#7A7264] mt-3">لا حركات في هذه الفترة.</p>
               : <ul className="space-y-2 mt-3">
                   {statement.map((row: Any) => row.kind === "advance" ? (
                     <li key={`a${row.id}`} className="bg-[#f7ecd4] border border-[#e8d5a8] rounded-xl px-3.5 py-3 flex flex-wrap items-center gap-2 justify-between">
@@ -1050,7 +1059,7 @@ export function Stores({ c }: Any) {
                       <b className="num whitespace-nowrap shrink-0">+{fmt(row.amount, state.settings.currency)}</b>
                     </li>
                   ) : row.kind === "invoice" ? (
-                    <li key={`i${row.id}`} className="w-full bg-white border border-[#DCE4DE] rounded-2xl px-3.5 py-3.5">
+                    <li key={`i${row.id}`} className="w-full bg-white border border-[#E4DCCB] rounded-2xl px-3.5 py-3.5">
                       <button type="button" onClick={() => c.openInvoice(row.id)} className="w-full text-right flex items-start gap-3">
                         {(row.payload?.modelSnapshot?.imageUrl || state.models.find((m: Any) => m.id === row.modelId)?.imageUrl) &&
                           <img src={row.payload?.modelSnapshot?.imageUrl || state.models.find((m: Any) => m.id === row.modelId)?.imageUrl}
@@ -1060,12 +1069,12 @@ export function Stores({ c }: Any) {
                             <b className="num whitespace-nowrap">{row.number}</b>
                             <b>{row.customerName}</b>
                           </span>
-                          {row.payload?.modelSnapshot?.name && <span className="block text-sm text-[#4A5A51] mt-0.5">{row.payload.modelSnapshot.name}</span>}
-                          <span className="block text-[13px] text-[#68766D] mt-0.5">{dateAr(row.createdAt.slice(0, 10))}</span>
+                          {row.payload?.modelSnapshot?.name && <span className="block text-sm text-[#575046] mt-0.5">{row.payload.modelSnapshot.name}</span>}
+                          <span className="block text-[13px] text-[#7A7264] mt-0.5">{dateAr(row.createdAt.slice(0, 10))}</span>
                         </span>
                         <b className="num whitespace-nowrap text-[17px] shrink-0">+{fmt(row.total, state.settings.currency)}</b>
                       </button>
-                      <p className="text-[13px] text-[#4A5A51] leading-relaxed mt-2.5 bg-[#FFFFFF] border border-[#E8EFEA] rounded-xl px-3 py-2">
+                      <p className="text-[13px] text-[#575046] leading-relaxed mt-2.5 bg-[#FFFFFF] border border-[#EFE9DC] rounded-xl px-3 py-2">
                         {[row.payload?.veilType, row.payload?.buttons ? "بطقطق" : "بدون طقطق",
                           row.payload?.kloshChoice ? kloshLabel(row.payload.kloshChoice, invoiceCfg(state.settings)) : "",
                           row.payload?.source === "store_portal" ? "من بوابة المتجر" : ""].filter(Boolean).join(" · ")}
@@ -1081,7 +1090,7 @@ export function Stores({ c }: Any) {
                       </div>
                     </li>
                   ) : (
-                    <li key={`s${row.id}`} className="bg-[#eef5f0] border border-[#cfe3d6] rounded-xl px-3.5 py-3">
+                    <li key={`s${row.id}`} className="bg-[#F4EDDD] border border-[#E7D9B8] rounded-xl px-3.5 py-3">
                       <div className="flex flex-wrap items-center gap-2 justify-between">
                         <span className="flex-1 min-w-0"><b>دفعة من {store.name}</b>
                           {row.source === "store_portal" && <span className={`badge ${row.verified ? "b-ok" : "b-warn"} mr-2`}>
@@ -1091,7 +1100,7 @@ export function Stores({ c }: Any) {
                             {row.ordersCount ? ` · ${row.ordersCount} طلب` : ""}{row.upToNumber ? ` · حتى الطلب ${row.upToNumber}` : ""}
                             {row.note ? ` · ${row.note}` : ""} · سجّلها {row.employee}{row.upToNumber ? " · صُفّر الحساب بعدها" : " · دفعة جزئية والمتبقي يرحّل"}
                           </span></span>
-                        <b className="num whitespace-nowrap shrink-0 text-[#1E7A52]">-{fmt(row.amount, state.settings.currency)}</b>
+                        <b className="num whitespace-nowrap shrink-0 text-[#3E6B4F]">-{fmt(row.amount, state.settings.currency)}</b>
                       </div>
                       {c.can("record_payment") && (
                         confirmReverse === row.id ? (
@@ -1165,9 +1174,9 @@ function StoreForm({ c, initial, onClose }: Any) {
         <Field label="الحالة"><select aria-label="الحالة" value={f.status} onChange={(e) => set("status", e.target.value)}>
           <option value="active">نشط</option><option value="inactive">معطّل</option></select></Field>
         <Field label="ملاحظات"><textarea aria-label="ملاحظات" rows={2} value={f.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
-        <div className="border-2 border-[#0B5C46]/60 rounded-2xl p-3.5 bg-[#FFFFFF]">
-          <h4 className="font-bold flex items-center gap-2"><KeyRound size={17} className="text-[#0B5C46]" /> كلمة مرور المتجر — دخول موحد</h4>
-          <p className="text-xs text-[#68766D] mt-1">
+        <div className="border-2 border-[#8C6D3F]/60 rounded-2xl p-3.5 bg-[#FFFFFF]">
+          <h4 className="font-bold flex items-center gap-2"><KeyRound size={17} className="text-[#8C6D3F]" /> كلمة مرور المتجر — دخول موحد</h4>
+          <p className="text-xs text-[#7A7264] mt-1">
             {initial.id
               ? (hasCode ? "كلمة مرورها مضبوطة •••••• — محفوظة مشفّرة ولا تظهر. اكتب كلمة جديدة لتغييرها، أو ألغها لمنع دخولها. تدخل بها من خانة الدخول نفسها فتفتح بوابتها."
                          : "لا كلمة مرور لها بعد — سوِّ كلمتها الخاصة هنا لتدخل بها من خانة الدخول نفسها فتفتح بوابتها وترى موديلاتها فقط.")
@@ -1198,10 +1207,10 @@ function StoreForm({ c, initial, onClose }: Any) {
             }}><Lock size={16} /> إلغاء كلمة المرور</button>
           )}
           {initial.id && (
-            <label className="!mb-0 flex items-center justify-between gap-3 bg-white border border-[#DCE4DE] rounded-xl px-3.5 py-2.5 cursor-pointer mt-2.5">
+            <label className="!mb-0 flex items-center justify-between gap-3 bg-white border border-[#E4DCCB] rounded-xl px-3.5 py-2.5 cursor-pointer mt-2.5">
               <span className="font-bold text-sm">إظهار السعر المتفق عليه في بوابتها
-                <span className="block text-xs text-[#68766D] font-normal">مخفي افتراضياً</span></span>
-              <input type="checkbox" aria-label="إظهار السعر في بوابة المتجر" className="!w-6 !h-6 accent-[#0B5C46]"
+                <span className="block text-xs text-[#7A7264] font-normal">مخفي افتراضياً</span></span>
+              <input type="checkbox" aria-label="إظهار السعر في بوابة المتجر" className="!w-6 !h-6 accent-[#8C6D3F]"
                 checked={!!f.shareShowPrice} onChange={async (e) => {
                   set("shareShowPrice", e.target.checked);
                   await api.manageStoreShare({ actorId: c.user.id, storeId: initial.id, op: "setShowPrice", showPrice: e.target.checked });
@@ -1268,7 +1277,7 @@ function ModelForm({ c, initial, onClose }: Any) {
         <Field label="سعر الخياطة المتفق عليه شامل الطرحة *"><input aria-label="سعر الخياطة المتفق عليه" type="text" inputMode="decimal" min="0" step="any" value={f.basePrice || ""} onChange={(e) => set("basePrice", Number(e.target.value))} /></Field>
       </div>
       <div className="mt-3"><Field label="ملاحظات — بقية أوصاف الموديل"><textarea aria-label="ملاحظات الموديل" rows={3} value={f.notes} onChange={(e) => set("notes", e.target.value)} /></Field></div>
-      {initial.id && <p className="text-xs text-[#68766D] mt-2">عند الحفظ يُحفظ الإصدار الحالي تلقائياً ويمكن استعادته لاحقاً.</p>}
+      {initial.id && <p className="text-xs text-[#7A7264] mt-2">عند الحفظ يُحفظ الإصدار الحالي تلقائياً ويمكن استعادته لاحقاً.</p>}
       <Err error={error} />
       <button type="button" className="btn btn-ink w-full mt-3" disabled={busy} onClick={async () => {
         const r = await run(async () => { await api.saveModel({ actorId: c.user.id, id: initial.id, ...f }); await c.refresh(); }, "تم حفظ الموديل في مكتبة المصممة");
@@ -1278,7 +1287,7 @@ function ModelForm({ c, initial, onClose }: Any) {
         <div className="mt-4">
           <h4 className="font-bold flex items-center gap-2"><History size={17} /> الإصدارات السابقة ({versions.length})</h4>
           <ul className="space-y-2 mt-2">{versions.map((v: Any, i: number) => (
-            <li key={i} className="flex items-center justify-between bg-[#FFFFFF] border border-[#DCE4DE] rounded-xl px-3 py-2.5 text-sm">
+            <li key={i} className="flex items-center justify-between bg-[#FFFFFF] border border-[#E4DCCB] rounded-xl px-3 py-2.5 text-sm">
               <span>{v.snapshot?.name} · {timeAr(v.at)} · {v.by}</span>
               <button type="button" className="btn btn-ghost !min-h-[38px]" disabled={busy} onClick={async () => {
                 const r = await run(async () => { await api.restoreModelVersion({ actorId: c.user.id, id: initial.id, versionIndex: i }); await c.refresh(); }, "تمت استعادة الإصدار");
@@ -1326,16 +1335,16 @@ export function Inventory({ c }: Any) {
               <article key={i.id} className="card3d p-4">
                 <div className="flex justify-between items-start gap-2">
                   <div><h3 className="font-bold">{i.name}</h3>
-                    <p className="text-sm text-[#68766D]">{[i.type, i.color, i.code && `رمز ${i.code}`, i.location].filter(Boolean).join(" · ")}</p></div>
+                    <p className="text-sm text-[#7A7264]">{[i.type, i.color, i.code && `رمز ${i.code}`, i.location].filter(Boolean).join(" · ")}</p></div>
                   {i.qty <= 0 ? <span className="badge b-danger">غير متوفر</span> : i.qty <= i.minQty ? <span className="badge b-warn">مخزون منخفض</span> : <span className="badge b-ok">متوفر</span>}
                 </div>
-                <p className="mt-3"><span className="font-bold num text-3xl">{fmtN(i.qty)}</span> <span className="text-[#68766D]">{i.unit}</span>
-                  <span className="text-sm text-[#68766D]"> · الحد الأدنى {fmtN(i.minQty)}</span></p>
+                <p className="mt-3"><span className="font-bold num text-3xl">{fmtN(i.qty)}</span> <span className="text-[#7A7264]">{i.unit}</span>
+                  <span className="text-sm text-[#7A7264]"> · الحد الأدنى {fmtN(i.minQty)}</span></p>
                 <div className="h-2 rounded-full bg-[#EFE9DD] overflow-hidden mt-2" dir="ltr">
                   <div className="h-full rounded-full" style={{ width: `${Math.min(100, i.minQty > 0 ? (i.qty / (i.minQty * 3)) * 100 : 100)}%`,
-                    background: i.qty <= i.minQty ? "#B3402E" : "#0B5C46" }} />
+                    background: i.qty <= i.minQty ? "#B3402E" : "#8C6D3F" }} />
                 </div>
-                {i.purchasePrice > 0 && <p className="text-sm text-[#68766D] mt-2">سعر الشراء: <span className="num">{fmt(i.purchasePrice, state.settings.currency)}</span>/{i.unit}{i.supplierName ? ` · ${i.supplierName}` : ""}</p>}
+                {i.purchasePrice > 0 && <p className="text-sm text-[#7A7264] mt-2">سعر الشراء: <span className="num">{fmt(i.purchasePrice, state.settings.currency)}</span>/{i.unit}{i.supplierName ? ` · ${i.supplierName}` : ""}</p>}
                 <div className="flex gap-2 mt-3">
                   {c.can("adjust_inventory") && <button type="button" className="btn btn-gold flex-1 !min-h-[42px]" onClick={() => setMove(i)}><ArrowLeftRight size={16} /> حركة / جرد</button>}
                   {c.can("manage_inventory") && <button type="button" aria-label={`تعديل ${i.name}`} className="btn btn-ghost !min-h-[42px] !px-3" onClick={() => setForm(i)}><Pencil size={15} /></button>}
@@ -1346,14 +1355,14 @@ export function Inventory({ c }: Any) {
       {showMoves && (
         <section className="card3d p-4 mt-4">
           <h3 className="font-bold mb-2">آخر حركات المخزون</h3>
-          {state.movements.length === 0 ? <p className="text-sm text-[#68766D]">لا حركات بعد.</p>
-            : <ul className="divide-y divide-[#E4ECE6] text-sm">{state.movements.slice(0, 40).map((m: Any) => {
+          {state.movements.length === 0 ? <p className="text-sm text-[#7A7264]">لا حركات بعد.</p>
+            : <ul className="divide-y divide-[#EFE7D8] text-sm">{state.movements.slice(0, 40).map((m: Any) => {
                 const item = state.inventory.find((i: Any) => i.id === m.itemId);
                 const kindAr: Record<string, string> = { opening: "رصيد افتتاحي", add: "إضافة", issue: "صرف", consumption: "استهلاك فاتورة",
                   return: "إرجاع", transfer_out: "تحويل صادر", transfer_in: "تحويل وارد", adjust: "تسوية", damage: "إتلاف/فاقد", stocktake: "جرد فعلي" };
                 return <li key={m.id} className="flex justify-between gap-3 py-2.5">
-                  <span><b>{item?.name || "صنف محذوف"}</b> · {kindAr[m.kind] || m.kind}{m.reason ? <span className="block text-xs text-[#68766D]">{m.reason}</span> : null}</span>
-                  <span className="text-left"><span className="num font-bold">{fmtN(m.qty)}</span><span className="block text-xs text-[#68766D]">{timeAr(m.createdAt)} · {m.actor}</span></span>
+                  <span><b>{item?.name || "صنف محذوف"}</b> · {kindAr[m.kind] || m.kind}{m.reason ? <span className="block text-xs text-[#7A7264]">{m.reason}</span> : null}</span>
+                  <span className="text-left"><span className="num font-bold">{fmtN(m.qty)}</span><span className="block text-xs text-[#7A7264]">{timeAr(m.createdAt)} · {m.actor}</span></span>
                 </li>;
               })}</ul>}
         </section>
@@ -1410,7 +1419,7 @@ function MovementForm({ c, item, onClose }: Any) {
     ["transfer_out", "تحويل لمخزن آخر"], ["adjust", "تسوية (+/-)"], ["damage", "إتلاف / فاقد"], ["stocktake", "جرد فعلي"]];
   return (
     <Modal title={`حركة مخزون — ${item.name}`} onClose={onClose}>
-      <p className="text-sm text-[#68766D]">الرصيد الحالي: <b className="num text-[#0E1F18]">{fmtN(item.qty)} {item.unit}</b></p>
+      <p className="text-sm text-[#7A7264]">الرصيد الحالي: <b className="num text-[#141210]">{fmtN(item.qty)} {item.unit}</b></p>
       <div className="flex flex-wrap gap-2 mt-3">
         {kinds.map(([v, l]) => <button key={v} type="button" className={`chip ${kind === v ? "on" : ""}`} onClick={() => setKind(v)}>{l}</button>)}
       </div>
@@ -1459,7 +1468,7 @@ export function Expenses({ c }: Any) {
           ["نقدي (الشهر)", state.expenses.filter((e: Any) => (e.date || "").startsWith(month) && e.method === "cash").reduce((a: number, e: Any) => a + e.amount, 0)],
           ["بنكي/شبكة (الشهر)", state.expenses.filter((e: Any) => (e.date || "").startsWith(month) && e.method !== "cash").reduce((a: number, e: Any) => a + e.amount, 0)],
         ].map(([l, v]: Any) => (
-          <div key={l} className="card3d p-4"><span className="text-[13px] text-[#68766D] font-bold">{l}</span>
+          <div key={l} className="card3d p-4"><span className="text-[13px] text-[#7A7264] font-bold">{l}</span>
             <span className="block font-bold text-xl num mt-1">{fmt(v, state.settings.currency)}</span></div>
         ))}
       </div>
@@ -1477,10 +1486,10 @@ export function Expenses({ c }: Any) {
             {list.map((e: Any) => (
               <article key={e.id} className="card3d p-4">
                 <div className="flex justify-between gap-2">
-                  <div><h3 className="font-bold">{e.name}</h3><p className="text-sm text-[#68766D]">{e.category} · {dateAr(e.date)}</p></div>
+                  <div><h3 className="font-bold">{e.name}</h3><p className="text-sm text-[#7A7264]">{e.category} · {dateAr(e.date)}</p></div>
                   <span className="font-bold num text-lg">{fmt(e.amount, state.settings.currency)}</span>
                 </div>
-                <p className="text-sm text-[#4A5A51] mt-2">{e.method === "cash" ? "نقداً" : "شبكة/بنكي"}{e.beneficiary ? ` · المستفيد: ${e.beneficiary}` : ""} · سجّله {e.employee}</p>
+                <p className="text-sm text-[#575046] mt-2">{e.method === "cash" ? "نقداً" : "شبكة/بنكي"}{e.beneficiary ? ` · المستفيد: ${e.beneficiary}` : ""} · سجّله {e.employee}</p>
                 {e.description && <p className="text-sm mt-1">{e.description}</p>}
                 {e.receiptUrl && <img src={e.receiptUrl} alt="إيصال المصروف" className="w-full h-36 object-cover rounded-xl mt-3" />}
                 <button type="button" className="btn btn-ghost w-full mt-3 !min-h-[42px]" onClick={() => setForm(e)}><Pencil size={15} /> تعديل</button>
@@ -1583,7 +1592,7 @@ export function WorkersSection({ c }: Any) {
         <section className="card3d p-4 sm:p-5 mb-4" aria-label="رمز دخول العمال">
           <h3 className="font-bold flex items-center gap-2"><KeyRound size={18} /> رمز دخول العمال
             <span className={`badge ${hasWorkerCode ? "b-ok" : "b-warn"}`}>{hasWorkerCode ? "مفعّل" : "غير معيّن بعد"}</span></h3>
-          <p className="text-sm text-[#68766D] mt-1">رمز خاص تعطيه للخياط: يدخله في خانة كلمة المرور عند فتح التطبيق فيدخل مباشرة على قسم الموديلات للقراءة فقط، دون أي صلاحية تعديل أو رؤية أسعار.</p>
+          <p className="text-sm text-[#7A7264] mt-1">رمز خاص تعطيه للخياط: يدخله في خانة كلمة المرور عند فتح التطبيق فيدخل مباشرة على قسم الموديلات للقراءة فقط، دون أي صلاحية تعديل أو رؤية أسعار.</p>
           <div className="flex flex-wrap gap-2 mt-3">
             <input aria-label="رمز العمال الجديد" dir="ltr" className="!w-auto flex-1 min-w-[180px] text-left"
               placeholder={hasWorkerCode ? "رمز جديد لاستبداله" : "مثال: kh2026"} value={workerCode}
@@ -1631,13 +1640,13 @@ export function WorkersSection({ c }: Any) {
                   className="block w-full !min-h-0 cursor-pointer text-right" onClick={() => setOpen(m)}>
                   {m.imageUrl
                     ? <img src={m.imageUrl} alt={`صورة موديل ${m.name}`} className="model-img w-full aspect-[3/4] object-cover" loading="lazy" />
-                    : <span className="w-full aspect-[3/4] grid place-items-center bg-[#EFF3F0] text-[#0B5C46]"><Scissors size={40} /></span>}
+                    : <span className="w-full aspect-[3/4] grid place-items-center bg-[#F3EEE3] text-[#8C6D3F]"><Scissors size={40} /></span>}
                   <span className="block p-3.5">
                     <span className="flex items-start justify-between gap-2">
                       <b className="text-base leading-snug">{m.name}</b>
                       {m.sku ? <span className="badge b-ink num shrink-0">{m.sku}</span> : null}
                     </span>
-                    <span className="block text-sm text-[#68766D] mt-1">{storeName(m.storeId)}</span>
+                    <span className="block text-sm text-[#7A7264] mt-1">{storeName(m.storeId)}</span>
                     {(m.fabric || m.cloosh) && (
                       <span className="flex flex-wrap gap-1.5 mt-2">
                         {m.fabric ? <span className="badge b-gold">{m.fabric}</span> : null}
@@ -1654,20 +1663,20 @@ export function WorkersSection({ c }: Any) {
           {open.imageUrl
             ? <a href={open.imageUrl} target="_blank" rel="noreferrer" aria-label="فتح صورة الموديل بحجمها الكامل" className="block">
                 <img src={open.imageUrl} alt={`صورة موديل ${open.name} كاملة`}
-                  className="w-full max-h-[62vh] object-contain rounded-2xl bg-[#EFF3F0]" />
+                  className="w-full max-h-[62vh] object-contain rounded-2xl bg-[#F3EEE3]" />
               </a>
-            : <div className="w-full h-44 grid place-items-center rounded-2xl bg-[#EFF3F0] text-[#0B5C46]"><Scissors size={44} /></div>}
-          <p className="text-xs text-[#68766D] mt-2 text-center">اضغط الصورة لفتحها بحجمها الكامل</p>
-          <dl className="mt-4 divide-y divide-[#E4ECE6]">
+            : <div className="w-full h-44 grid place-items-center rounded-2xl bg-[#F3EEE3] text-[#8C6D3F]"><Scissors size={44} /></div>}
+          <p className="text-xs text-[#7A7264] mt-2 text-center">اضغط الصورة لفتحها بحجمها الكامل</p>
+          <dl className="mt-4 divide-y divide-[#EFE7D8]">
             {specRows(open).map(([k, v]) => (
               <div key={k} className="grid grid-cols-[110px_1fr] sm:grid-cols-[160px_1fr] gap-3 py-2.5">
-                <dt className="font-bold text-[#43564B] text-sm">{k}</dt>
+                <dt className="font-bold text-[#4E4638] text-sm">{k}</dt>
                 <dd className="text-base whitespace-pre-wrap">{v}</dd>
               </div>
             ))}
           </dl>
           {specRows(open).length === 0 && (
-            <p className="text-sm text-[#68766D] mt-3">لا بيانات إضافية مسجلة لهذا الموديل بعد — تُضاف من تعديل الموديل في قسم المصممات والمتاجر.</p>
+            <p className="text-sm text-[#7A7264] mt-3">لا بيانات إضافية مسجلة لهذا الموديل بعد — تُضاف من تعديل الموديل في قسم المصممات والمتاجر.</p>
           )}
         </Modal>
       )}
@@ -1695,18 +1704,18 @@ export function Staff({ c }: Any) {
               return (
                 <article key={s.id} className="card3d p-4">
                   <div className="flex items-center gap-3">
-                    <span className="w-12 h-12 rounded-2xl grid place-items-center bg-[#0E1F18] text-[#BFD9CC] font-bold text-lg">{s.name.slice(0, 1)}</span>
+                    <span className="w-12 h-12 rounded-2xl grid place-items-center bg-[#141210] text-[#D9C69A] font-bold text-lg">{s.name.slice(0, 1)}</span>
                     <div><h3 className="font-bold">{s.name}</h3>
-                      <p className="text-sm text-[#68766D]">{s.job || "—"}{s.code ? ` · رقم ${s.code}` : ""}{s.status !== "active" ? " · موقوف" : ""}</p></div>
+                      <p className="text-sm text-[#7A7264]">{s.job || "—"}{s.code ? ` · رقم ${s.code}` : ""}{s.status !== "active" ? " · موقوف" : ""}</p></div>
                   </div>
                   {canMoney ? (
                     <dl className="grid grid-cols-2 gap-2 mt-3 text-sm">
                       <div className="bg-[#FFFFFF] rounded-xl p-2.5">الراتب الشهري<div className="font-bold num">{fmt(sum.salary, state.settings.currency)}</div></div>
                       <div className="bg-[#FFFFFF] rounded-xl p-2.5">سحبيات الشهر<div className="font-bold num">{fmt(sum.withdrawals, state.settings.currency)}</div></div>
                       <div className="bg-[#FFFFFF] rounded-xl p-2.5">إكراميات ومكافآت<div className="font-bold num">{fmt(sum.extras, state.settings.currency)}</div></div>
-                      <div className="bg-[#0E1F18] text-[#EFF3F0] rounded-xl p-2.5">المتبقي<div className="font-bold num">{fmt(sum.remaining, state.settings.currency)}</div></div>
+                      <div className="bg-[#141210] text-[#F3EEE3] rounded-xl p-2.5">المتبقي<div className="font-bold num">{fmt(sum.remaining, state.settings.currency)}</div></div>
                     </dl>
-                  ) : <p className="text-sm text-[#68766D] mt-3">بيانات الرواتب محجوبة حسب صلاحياتك.</p>}
+                  ) : <p className="text-sm text-[#7A7264] mt-3">بيانات الرواتب محجوبة حسب صلاحياتك.</p>}
                   <div className="flex gap-2 mt-3">
                     {canMoney && <button type="button" className="btn btn-gold flex-1 !min-h-[42px]" onClick={() => setTxFor(s)}>سحب / راتب / إكرامية</button>}
                     <button type="button" className="btn btn-ghost !min-h-[42px]" onClick={() => setDetail(s)}>السجل</button>
@@ -1720,18 +1729,18 @@ export function Staff({ c }: Any) {
       {txFor && <StaffTxForm c={c} member={txFor} onClose={() => setTxFor(null)} />}
       {detail && (
         <Modal title={`سجل ${detail.name}`} onClose={() => setDetail(null)} wide>
-          <p className="text-sm text-[#68766D]">{detail.job} · {detail.phone && <span className="num">{detail.phone}</span>} · بدأ {dateAr(detail.startDate)}</p>
+          <p className="text-sm text-[#7A7264]">{detail.job} · {detail.phone && <span className="num">{detail.phone}</span>} · بدأ {dateAr(detail.startDate)}</p>
           {canMoney && (() => { const sum = staffSummary(state, detail.id); return (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3 text-center text-sm">
               {[["الراتب", sum.salary], ["إجمالي السحبيات", sum.withdrawals], ["إكراميات ومكافآت", sum.extras], ["خصومات", sum.deductions]].map(([l, v]: Any) => (
                 <div key={l} className="bg-[#FFFFFF] rounded-xl p-3">{l}<div className="font-bold num">{fmt(v, state.settings.currency)}</div></div>
               ))}
             </div>); })()}
-          <ul className="divide-y divide-[#E4ECE6] mt-3">
+          <ul className="divide-y divide-[#EFE7D8] mt-3">
             {state.staffTx.filter((t: Any) => t.staffId === detail.id).map((t: Any) => (
               <li key={t.id} className="flex items-center justify-between py-2.5 text-sm">
                 <span><b>{STAFF_KIND_AR[t.kind] || t.kind}</b> · {dateAr(t.date)} · {t.method === "cash" ? "نقداً" : "شبكة"}
-                  {t.notes && <span className="block text-xs text-[#68766D]">{t.notes}</span>}</span>
+                  {t.notes && <span className="block text-xs text-[#7A7264]">{t.notes}</span>}</span>
                 <span className="flex items-center gap-2"><span className="num font-bold">{fmt(t.amount, state.settings.currency)}</span>
                   {canMoney && <button type="button" aria-label="حذف العملية" className="text-[#B3402E] w-9 h-9 grid place-items-center"
                     onClick={async () => { try { await api.deleteStaffTx({ actorId: c.user.id, id: t.id }); await c.refresh(); c.toast("تم حذف العملية"); } catch (e) { c.toast(errMsg(e)); } }}>
@@ -1739,7 +1748,7 @@ export function Staff({ c }: Any) {
               </li>
             ))}
           </ul>
-          {state.staffTx.filter((t: Any) => t.staffId === detail.id).length === 0 && <p className="text-sm text-[#68766D] mt-2">لا عمليات مسجلة بعد.</p>}
+          {state.staffTx.filter((t: Any) => t.staffId === detail.id).length === 0 && <p className="text-sm text-[#7A7264] mt-2">لا عمليات مسجلة بعد.</p>}
         </Modal>
       )}
     </div>
@@ -1831,7 +1840,7 @@ export function Suppliers({ c }: Any) {
                 <article key={s.id} className="card3d p-4">
                   <div className="flex justify-between gap-2">
                     <div><h3 className="font-bold">{s.name}</h3>
-                      <p className="text-sm text-[#68766D]">{s.company || s.goods || ""}{s.phone ? <> · <span className="num">{s.phone}</span></> : null}</p></div>
+                      <p className="text-sm text-[#7A7264]">{s.company || s.goods || ""}{s.phone ? <> · <span className="num">{s.phone}</span></> : null}</p></div>
                     {due > 0 ? <span className="badge b-warn">مستحق {fmt(due, state.settings.currency)}</span> : <span className="badge b-ok">مسدد</span>}
                   </div>
                   <dl className="grid grid-cols-3 gap-2 mt-3 text-center text-sm">
@@ -1856,18 +1865,18 @@ export function Suppliers({ c }: Any) {
         <Modal title={`حساب ${detail.name}`} onClose={() => setDetail(null)} wide>
           <h4 className="font-bold mb-2">فواتير الشراء</h4>
           {state.purchases.filter((p: Any) => p.supplierId === detail.id).length === 0
-            ? <p className="text-sm text-[#68766D]">لا مشتريات بعد.</p>
+            ? <p className="text-sm text-[#7A7264]">لا مشتريات بعد.</p>
             : <ul className="space-y-2">{state.purchases.filter((p: Any) => p.supplierId === detail.id).map((p: Any) => (
-                <li key={p.id} className="bg-white border border-[#DCE4DE] rounded-xl p-3 text-sm">
+                <li key={p.id} className="bg-white border border-[#E4DCCB] rounded-xl p-3 text-sm">
                   <div className="flex justify-between"><b>{p.fabric || "قماش"}</b><span className="num font-bold">{fmt(p.total, state.settings.currency)}</span></div>
-                  <p className="text-[#68766D]">{dateAr(p.date)} · {fmtN(p.qty)} متر × {fmt(p.pricePerMeter, state.settings.currency)}
+                  <p className="text-[#7A7264]">{dateAr(p.date)} · {fmtN(p.qty)} متر × {fmt(p.pricePerMeter, state.settings.currency)}
                     {p.invoiceNo ? ` · فاتورة ${p.invoiceNo}` : ""} · مدفوع {fmt(p.paid, state.settings.currency)} · متبقي {fmt(p.remaining, state.settings.currency)}</p>
                   {p.imageUrl && <img src={p.imageUrl} alt="فاتورة المورد" className="w-full h-40 object-cover rounded-xl mt-2" />}
                 </li>))}</ul>}
           <h4 className="font-bold mt-4 mb-2">الدفعات السابقة</h4>
           {state.supplierPayments.filter((p: Any) => p.supplierId === detail.id).length === 0
-            ? <p className="text-sm text-[#68766D]">لا دفعات إضافية مسجلة.</p>
-            : <ul className="divide-y divide-[#E4ECE6] text-sm">{state.supplierPayments.filter((p: Any) => p.supplierId === detail.id).map((p: Any) => (
+            ? <p className="text-sm text-[#7A7264]">لا دفعات إضافية مسجلة.</p>
+            : <ul className="divide-y divide-[#EFE7D8] text-sm">{state.supplierPayments.filter((p: Any) => p.supplierId === detail.id).map((p: Any) => (
                 <li key={p.id} className="flex justify-between py-2"><span>{timeAr(p.createdAt)} · {p.method === "cash" ? "نقداً" : "شبكة"}</span>
                 <span className="num font-bold">{fmt(p.amount, state.settings.currency)}</span></li>))}</ul>}
         </Modal>
@@ -2044,25 +2053,25 @@ export function Closing({ c }: Any) {
           <button key={v} type="button" className={`chip ${periodType === v ? "on" : ""}`} onClick={() => setPeriodType(v || "day")}>{l}</button>
         ))}
         <input aria-label="تاريخ الفترة" type="date" className="!w-auto" value={anchor} onChange={(e) => setAnchor(e.target.value)} />
-        <span className="text-sm text-[#68766D]">{dateAr(range.from)} — {dateAr(range.to)}</span>
+        <span className="text-sm text-[#7A7264]">{dateAr(range.from)} — {dateAr(range.to)}</span>
         {closed && <span className="badge b-ink">مقفلة بواسطة {closed.actor}</span>}
       </div>
       <section className="card3d p-5">
         <div className="flex items-center justify-between">
-          <h3 className="font-bold text-lg flex items-center gap-2"><LockKeyhole size={19} className="text-[#0B5C46]" /> ملخص الفترة</h3>
+          <h3 className="font-bold text-lg flex items-center gap-2"><LockKeyhole size={19} className="text-[#8C6D3F]" /> ملخص الفترة</h3>
           <Logo size={36} />
         </div>
-        <dl className="mt-4 divide-y divide-[#E4ECE6]">
+        <dl className="mt-4 divide-y divide-[#EFE7D8]">
           {rows.map(([label, value, bold]) => (
             <div key={label} className={`flex justify-between py-2.5 ${bold ? "font-bold text-[17px]" : ""}`}>
-              <dt className={bold ? "" : "text-[#4A5A51]"}>{label}</dt>
+              <dt className={bold ? "" : "text-[#575046]"}>{label}</dt>
               <dd className="num">{label === "عدد الفواتير" ? fmtN(value) : fmt(value, cur)}</dd>
             </div>
           ))}
         </dl>
         <div className="grid grid-cols-3 gap-2 mt-4 text-center">
           {s.byType.map((b: Any) => (
-            <div key={b.type} className="bg-[#FFFFFF] rounded-xl p-3"><span className="block text-xs text-[#68766D] font-bold">{TYPE_AR[b.type]}</span>
+            <div key={b.type} className="bg-[#FFFFFF] rounded-xl p-3"><span className="block text-xs text-[#7A7264] font-bold">{TYPE_AR[b.type]}</span>
               <b className="num">{b.count}</b><span className="block text-sm num">{fmt(b.sum, cur)}</span></div>
           ))}
         </div>
@@ -2082,11 +2091,11 @@ export function Closing({ c }: Any) {
       </section>
       <section className="card3d p-4 mt-4">
         <h3 className="font-bold mb-2">سجل الإقفالات المعتمدة</h3>
-        {state.closings.length === 0 ? <p className="text-sm text-[#68766D]">لا إقفالات معتمدة بعد.</p>
-          : <ul className="divide-y divide-[#E4ECE6]">{state.closings.map((x: Any) => (
+        {state.closings.length === 0 ? <p className="text-sm text-[#7A7264]">لا إقفالات معتمدة بعد.</p>
+          : <ul className="divide-y divide-[#EFE7D8]">{state.closings.map((x: Any) => (
               <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
                 <span><b>{x.periodType === "day" ? "يومي" : x.periodType === "week" ? "أسبوعي" : "شهري"}</b> · <span className="num">{x.periodKey}</span>
-                  <span className="block text-xs text-[#68766D]">{timeAr(x.createdAt)} · {x.actor}
+                  <span className="block text-xs text-[#7A7264]">{timeAr(x.createdAt)} · {x.actor}
                     {x.status === "reopened" ? ` · أُعيد فتحه: ${x.reopenedReason}` : ""}</span></span>
                 <span className="flex items-center gap-2">
                   <span className="num font-bold">{fmt(x.summary?.sales || 0, cur)}</span>
@@ -2153,7 +2162,7 @@ export function Reports({ c }: Any) {
         {[["إجمالي المبيعات", s.sales], ["تكلفة المواد", s.materialCost], ["مجمل الربح", s.grossProfit], ["صافي الربح التقديري", s.netProfit],
           ["التحصيل الفعلي", s.collected], ["المصروفات", s.expensesTotal], ["رواتب وسحبيات", s.staffPaid], ["ديون العملاء", s.uncollected],
         ].map(([l, v]: Any) => (
-          <div key={l} className="card3d p-4"><span className="text-[13px] text-[#68766D] font-bold">{l}</span>
+          <div key={l} className="card3d p-4"><span className="text-[13px] text-[#7A7264] font-bold">{l}</span>
             <span className="block font-bold text-xl num mt-1">{fmt(v, cur)}</span></div>
         ))}
       </div>
@@ -2161,31 +2170,31 @@ export function Reports({ c }: Any) {
         <section className="card3d p-4">
           <h3 className="font-bold mb-2">المبيعات حسب القسم</h3>
           {s.byType.map((b: Any) => (
-            <div key={b.type} className="flex justify-between py-2 border-b border-[#E4ECE6] last:border-0">
-              <span>{TYPE_AR[b.type]} <span className="text-[#68766D] text-sm">({b.count} فاتورة)</span></span><b className="num">{fmt(b.sum, cur)}</b></div>
+            <div key={b.type} className="flex justify-between py-2 border-b border-[#EFE7D8] last:border-0">
+              <span>{TYPE_AR[b.type]} <span className="text-[#7A7264] text-sm">({b.count} فاتورة)</span></span><b className="num">{fmt(b.sum, cur)}</b></div>
           ))}
           <h3 className="font-bold mt-4 mb-2">حسب طريقة الدفع (تحصيل)</h3>
-          <div className="flex justify-between py-2 border-b border-[#E4ECE6]"><span>نقداً</span><b className="num">{fmt(s.cashIn, cur)}</b></div>
+          <div className="flex justify-between py-2 border-b border-[#EFE7D8]"><span>نقداً</span><b className="num">{fmt(s.cashIn, cur)}</b></div>
           <div className="flex justify-between py-2"><span>شبكة</span><b className="num">{fmt(s.cardIn, cur)}</b></div>
         </section>
         <section className="card3d p-4">
           <h3 className="font-bold mb-2">حسب الموظف</h3>
-          {byEmployee.length === 0 ? <p className="text-sm text-[#68766D]">لا فواتير في الفترة.</p>
+          {byEmployee.length === 0 ? <p className="text-sm text-[#7A7264]">لا فواتير في الفترة.</p>
             : byEmployee.map(([name, v]: Any) => (
-              <div key={name} className="flex justify-between py-2 border-b border-[#E4ECE6] last:border-0">
-                <span>{name} <span className="text-[#68766D] text-sm">({v.count})</span></span><b className="num">{fmt(v.sum, cur)}</b></div>))}
+              <div key={name} className="flex justify-between py-2 border-b border-[#EFE7D8] last:border-0">
+                <span>{name} <span className="text-[#7A7264] text-sm">({v.count})</span></span><b className="num">{fmt(v.sum, cur)}</b></div>))}
           <h3 className="font-bold mt-4 mb-2">أداء المصممات والمتاجر</h3>
-          {byStore.length === 0 ? <p className="text-sm text-[#68766D]">لا مصممات بعد.</p>
+          {byStore.length === 0 ? <p className="text-sm text-[#7A7264]">لا مصممات بعد.</p>
             : byStore.map((b: Any) => (
-              <div key={b.name} className="flex justify-between py-2 border-b border-[#E4ECE6] last:border-0">
-                <span>{b.name} <span className="text-[#68766D] text-sm">({b.count})</span></span><b className="num">{fmt(b.sum, cur)}</b></div>))}
+              <div key={b.name} className="flex justify-between py-2 border-b border-[#EFE7D8] last:border-0">
+                <span>{b.name} <span className="text-[#7A7264] text-sm">({b.count})</span></span><b className="num">{fmt(b.sum, cur)}</b></div>))}
         </section>
         <section className="card3d p-4">
           <h3 className="font-bold mb-2">أكبر مديونيات العملاء</h3>
-          {debtors.length === 0 ? <p className="text-sm text-[#68766D]">لا مبالغ متبقية على العملاء.</p>
+          {debtors.length === 0 ? <p className="text-sm text-[#7A7264]">لا مبالغ متبقية على العملاء.</p>
             : debtors.slice(0, 8).map((d: Any) => (
-              <div key={d.phone} className="flex justify-between py-2 border-b border-[#E4ECE6] last:border-0">
-                <span>{d.name}<span className="block text-xs num text-[#68766D]">{d.phone}</span></span><b className="num">{fmt(d.debt, cur)}</b></div>))}
+              <div key={d.phone} className="flex justify-between py-2 border-b border-[#EFE7D8] last:border-0">
+                <span>{d.name}<span className="block text-xs num text-[#7A7264]">{d.phone}</span></span><b className="num">{fmt(d.debt, cur)}</b></div>))}
           <h3 className="font-bold mt-4 mb-2">مستحقات الموردين</h3>
           <p className="num font-bold text-lg">{fmt(state.purchases.reduce((a: number, p: Any) => a + p.remaining, 0), cur)}</p>
         </section>
@@ -2199,14 +2208,14 @@ export function Reports({ c }: Any) {
           <button type="button" className="btn btn-ghost" onClick={() => exportExcel(`ملخص-محاسبي-${from}-${to}.xls`, "ملخص محاسبي خميلة", summaryRows)}><FileDown size={17} /> ملخص Excel</button>
           <button type="button" className="btn btn-ink" onClick={() => window.print()}><Printer size={17} /> طباعة / PDF</button>
         </div>
-        <p className="text-xs text-[#68766D] mt-2">للحصول على PDF اختر «حفظ كـ PDF» من نافذة طباعة جهازك.</p>
+        <p className="text-xs text-[#7A7264] mt-2">للحصول على PDF اختر «حفظ كـ PDF» من نافذة طباعة جهازك.</p>
       </section>
       <section className="card3d p-4 mt-4 overflow-x-auto">
         <h3 className="font-bold mb-2">فواتير الفترة ({invs.length})</h3>
-        {invs.length === 0 ? <p className="text-sm text-[#68766D]">لا فواتير في هذه الفترة.</p>
+        {invs.length === 0 ? <p className="text-sm text-[#7A7264]">لا فواتير في هذه الفترة.</p>
           : <div className="space-y-1">{invs.slice(0, 30).map((i: Any) => (
-              <button key={i.id} type="button" onClick={() => c.openInvoice(i.id)} className="w-full flex justify-between gap-3 py-2.5 border-b border-[#E4ECE6] last:border-0 text-right">
-                <span><span className="num font-bold">{i.number}</span> · {i.customerName}<span className="block text-xs text-[#68766D]">{TYPE_AR[i.type]} · {dateAr(i.createdAt)} · {i.employee}</span></span>
+              <button key={i.id} type="button" onClick={() => c.openInvoice(i.id)} className="w-full flex justify-between gap-3 py-2.5 border-b border-[#EFE7D8] last:border-0 text-right">
+                <span><span className="num font-bold">{i.number}</span> · {i.customerName}<span className="block text-xs text-[#7A7264]">{TYPE_AR[i.type]} · {dateAr(i.createdAt)} · {i.employee}</span></span>
                 <span className="text-left"><span className="num font-bold block">{fmt(i.total, cur)}</span>
                   {i.remaining > 0 && <span className="text-xs text-[#B07C24] font-bold">متبقي {fmt(i.remaining, cur)}</span>}</span>
               </button>))}</div>}
@@ -2234,11 +2243,11 @@ export function GlobalSearch({ c }: Any) {
   }, [query, state]);
   const group = (title: string, items: Any[], render: (x: Any) => Any) => items.length > 0 && (
     <section className="card3d p-4 mt-3"><h3 className="font-bold mb-1">{title} ({items.length})</h3>
-      <div className="divide-y divide-[#E4ECE6]">{items.slice(0, 10).map(render)}</div></section>
+      <div className="divide-y divide-[#EFE7D8]">{items.slice(0, 10).map(render)}</div></section>
   );
   const row = (key: Any, main: Any, sub: string, onClick: () => void) => (
     <button key={key} type="button" onClick={onClick} className="w-full flex justify-between gap-3 py-2.5 text-right">
-      <span className="font-semibold">{main}</span><span className="text-sm text-[#68766D]">{sub}</span></button>
+      <span className="font-semibold">{main}</span><span className="text-sm text-[#7A7264]">{sub}</span></button>
   );
   return (
     <div>
@@ -2248,7 +2257,7 @@ export function GlobalSearch({ c }: Any) {
       {results && Object.values(results).every((a) => a.length === 0) &&
         <div className="mt-4"><Empty icon={<Search size={28} />} title={`لا نتائج عن «${q}»`} hint="تحقق من الإملاء أو جرّب رقم الجوال أو جزءاً من الاسم." /></div>}
       {results && <>
-        {group("الفواتير والطلبات", results.invoices, (i: Any) => row(i.id, <>{i.customerName} <span className="num text-sm text-[#68766D]">{i.number}</span></>, `${TYPE_AR[i.type]} · ${fmt(i.total, state.settings.currency)}`, () => c.openInvoice(i.id)))}
+        {group("الفواتير والطلبات", results.invoices, (i: Any) => row(i.id, <>{i.customerName} <span className="num text-sm text-[#7A7264]">{i.number}</span></>, `${TYPE_AR[i.type]} · ${fmt(i.total, state.settings.currency)}`, () => c.openInvoice(i.id)))}
         {group("محفظة المقاسات", results.customers, (x: Any) => row(x.id, x.name, x.phone, () => c.go("wallet")))}
         {group("الموديلات", results.models, (m: Any) => row(m.id, m.name, `${m.sku} · ${state.stores.find((s: Any) => s.id === m.storeId)?.name || ""}`, () => c.go("stores")))}
         {group("المصممات والمتاجر", results.stores, (s: Any) => row(s.id, s.name, s.manager || s.phone, () => c.go("stores")))}
@@ -2335,10 +2344,10 @@ export function AiAssistant({ c }: Any) {
   return (
     <div className="flex flex-col" style={{ height: "calc(100dvh - 128px)" }}>
       <div className="flex items-center gap-2 shrink-0">
-        <span className="w-10 h-10 rounded-2xl grid place-items-center bg-[#0E1F18] text-[#BFD9CC] shrink-0"><Sparkles size={19} /></span>
+        <span className="w-10 h-10 rounded-2xl grid place-items-center bg-[#141210] text-[#D9C69A] shrink-0"><Sparkles size={19} /></span>
         <div className="min-w-0">
           <h2 className="font-bold text-xl leading-tight">مساعد خميلة الذكي</h2>
-          <p className="text-xs text-[#68766D] truncate">بياناتك الحقيقية + خبرة خياطة + تحليل صور — بلا أرقام مخترعة</p>
+          <p className="text-xs text-[#7A7264] truncate">بياناتك الحقيقية + خبرة خياطة + تحليل صور — بلا أرقام مخترعة</p>
         </div>
       </div>
       <div className="flex flex-wrap gap-2 mt-3 shrink-0 pb-1">
@@ -2361,22 +2370,22 @@ export function AiAssistant({ c }: Any) {
         {dataQ.map((q) => <button key={q} type="button" className="chip shrink-0" onClick={() => askData(q)}>{q}</button>)}
       </div>
       {sizeOpen && <section className="card3d p-4 mb-3 shrink-0">
-        <h3 className="font-bold flex items-center gap-2"><Ruler size={18} className="text-[#0B5C46]" /> اقتراح مقاس من الطول والوزن</h3>
+        <h3 className="font-bold flex items-center gap-2"><Ruler size={18} className="text-[#8C6D3F]" /> اقتراح مقاس من الطول والوزن</h3>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
           <div><label>الطول (إنش)</label><input aria-label="الطول بالإنش" inputMode="decimal" value={height} onChange={(e) => setHeight(e.target.value)} placeholder="65" /></div>
           <div><label>الوزن (كجم)</label><input aria-label="الوزن بالكيلو" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="65" /></div>
           <div className="col-span-2"><label>قياسات معروفة (اختياري)</label><input aria-label="قياسات معروفة" value={known} onChange={(e) => setKnown(e.target.value)} placeholder="مثال: كتف 42" /></div>
         </div>
         <button type="button" className="btn btn-ink mt-3" onClick={estimateSize}>احسب المقاس المقترح</button>
-        <span className="text-xs text-[#68766D] mr-2">تقدير بنطاقات ومعادلات موضحة — يُؤكَّد بالمقاس الفعلي قبل القص.</span>
+        <span className="text-xs text-[#7A7264] mr-2">تقدير بنطاقات ومعادلات موضحة — يُؤكَّد بالمقاس الفعلي قبل القص.</span>
       </section>}
       <div className="space-y-3 flex-1 min-h-0 overflow-y-auto pe-1">
         {messages.map((m, i) => (
           <div key={i} className={`max-w-[92%] sm:max-w-[78%] rounded-3xl px-4 py-3 leading-relaxed fade-up ${
-            m.role === "user" ? "bg-[#0E1F18] text-[#EFF3F0] mr-auto rounded-bl-md" : "card3d rounded-br-md"}`}>
+            m.role === "user" ? "bg-[#141210] text-[#F3EEE3] mr-auto rounded-bl-md" : "card3d rounded-br-md"}`}>
             {m.role === "ai" && <span className="badge b-gold mb-1.5"><Sparkles size={12} /> KH AI{m.confidence ? ` · ثقة ${m.confidence}` : ""}</span>}
             <p className="whitespace-pre-wrap">{m.text}</p>
-            {m.basis && <p className="text-xs text-[#68766D] mt-2 border-t border-dashed border-[#DCE4DE] pt-1.5">الأساس: {m.basis}</p>}
+            {m.basis && <p className="text-xs text-[#7A7264] mt-2 border-t border-dashed border-[#E4DCCB] pt-1.5">الأساس: {m.basis}</p>}
             {m.role === "ai" && (
               <div className="flex gap-2 mt-2">
                 {m.saveable && <button type="button" className="chip !min-h-[34px] text-xs" onClick={() => { setInlineAsk({ kind: "save", text: m.text }); setInlineVal(""); }}>حفظ التوصية</button>}
@@ -2385,7 +2394,7 @@ export function AiAssistant({ c }: Any) {
             )}
           </div>
         ))}
-        {busy && <p className="text-sm text-[#68766D]">المساعد يحلّل…</p>}
+        {busy && <p className="text-sm text-[#7A7264]">المساعد يحلّل…</p>}
       </div>
       {inlineAsk && (
         <form className="card3d p-3 mt-3 flex gap-2 shrink-0" onSubmit={async (e) => { e.preventDefault();
@@ -2502,15 +2511,15 @@ export function SettingsSection({ c }: Any) {
     await run(async () => { await api.saveSettings({ actorId: user.id, settings: payload }); await c.refresh(); }, "تم حفظ الإعدادات");
   }
   const toggle = (label: string, key: string, hint?: string) => (
-    <label className="!mb-0 flex items-center justify-between gap-3 bg-white border border-[#DCE4DE] rounded-xl px-4 py-3 cursor-pointer">
-      <span><span className="font-bold text-[15px] text-[#0E1F18]">{label}</span>{hint && <span className="block text-xs text-[#68766D] font-normal">{hint}</span>}</span>
-      <input type="checkbox" aria-label={label} className="!w-6 !h-6 accent-[#0B5C46]" checked={!!s[key]} onChange={(e) => set(key, e.target.checked)} />
+    <label className="!mb-0 flex items-center justify-between gap-3 bg-white border border-[#E4DCCB] rounded-xl px-4 py-3 cursor-pointer">
+      <span><span className="font-bold text-[15px] text-[#141210]">{label}</span>{hint && <span className="block text-xs text-[#7A7264] font-normal">{hint}</span>}</span>
+      <input type="checkbox" aria-label={label} className="!w-6 !h-6 accent-[#8C6D3F]" checked={!!s[key]} onChange={(e) => set(key, e.target.checked)} />
     </label>
   );
   const toggleObj = (label: string, obj: Any, setter: (k: string, v: Any) => void, key: string, hint?: string) => (
-    <label className="!mb-0 flex items-center justify-between gap-3 bg-white border border-[#DCE4DE] rounded-xl px-4 py-3 cursor-pointer">
-      <span><span className="font-bold text-[15px] text-[#0E1F18]">{label}</span>{hint && <span className="block text-xs text-[#68766D] font-normal">{hint}</span>}</span>
-      <input type="checkbox" aria-label={label} className="!w-6 !h-6 accent-[#0B5C46]" checked={!!obj[key]} onChange={(e) => setter(key, e.target.checked)} />
+    <label className="!mb-0 flex items-center justify-between gap-3 bg-white border border-[#E4DCCB] rounded-xl px-4 py-3 cursor-pointer">
+      <span><span className="font-bold text-[15px] text-[#141210]">{label}</span>{hint && <span className="block text-xs text-[#7A7264] font-normal">{hint}</span>}</span>
+      <input type="checkbox" aria-label={label} className="!w-6 !h-6 accent-[#8C6D3F]" checked={!!obj[key]} onChange={(e) => setter(key, e.target.checked)} />
     </label>
   );
   return (
@@ -2525,14 +2534,14 @@ export function SettingsSection({ c }: Any) {
               className={v === "sounds"
                 ? "rounded-3xl shadow-xl p-5 text-right text-white cursor-pointer"
                 : "card3d p-5 text-right cursor-pointer"}
-              style={v === "sounds" ? { background: "linear-gradient(160deg,#16302A,#0E1F18 65%)" } : undefined}>
+              style={v === "sounds" ? { background: "linear-gradient(160deg,#221E18,#141210 65%)" } : undefined}>
               <span className="flex items-center gap-2.5">
-                <span className={`w-11 h-11 rounded-2xl grid place-items-center shrink-0 ${v === "sounds" ? "bg-white/10 text-[#BFD9CC] border border-[#0B5C46]/50" : "bg-[#0E1F18] text-[#BFD9CC]"}`}>
+                <span className={`w-11 h-11 rounded-2xl grid place-items-center shrink-0 ${v === "sounds" ? "bg-white/10 text-[#D9C69A] border border-[#8C6D3F]/50" : "bg-[#141210] text-[#D9C69A]"}`}>
                   {v === "sounds" ? <Music4 size={21} /> : <SettingsIcon size={20} />}
                 </span>
                 <span className="font-bold text-lg">{l}</span>
               </span>
-              <span className={`block text-sm mt-2 ${v === "sounds" ? "text-white/65" : "text-[#68766D]"}`}>{desc}</span>
+              <span className={`block text-sm mt-2 ${v === "sounds" ? "text-white/65" : "text-[#7A7264]"}`}>{desc}</span>
             </button>
           ))}
         </div>
@@ -2569,7 +2578,7 @@ export function SettingsSection({ c }: Any) {
       {tab === "invoice" && (
         <div className="grid xl:grid-cols-2 gap-4 items-start">
           <section className="card3d p-5 space-y-4">
-            <h3 className="font-bold text-lg flex items-center gap-2"><ReceiptText size={20} className="text-[#0B5C46]" /> إعدادات الفاتورة</h3>
+            <h3 className="font-bold text-lg flex items-center gap-2"><ReceiptText size={20} className="text-[#8C6D3F]" /> إعدادات الفاتورة</h3>
             <div className="grid sm:grid-cols-2 gap-3">
               <Field label="اسم المنشأة على الفاتورة"><input aria-label="اسم المنشأة على الفاتورة" value={s.businessName || ""} onChange={(e) => set("businessName", e.target.value)} /></Field>
               <Field label="رقم الجوال"><input aria-label="جوال الفاتورة" inputMode="tel" dir="ltr" className="text-left" value={s.phone || ""} onChange={(e) => set("phone", e.target.value)} /></Field>
@@ -2580,11 +2589,11 @@ export function SettingsSection({ c }: Any) {
               <Field label="عدد النسخ عند الطباعة"><input aria-label="عدد نسخ الفاتورة" type="text" inputMode="numeric" dir="ltr" min="1" max="5" value={inv.copies ?? 1} onChange={(e) => setInv("copies", Math.max(1, Math.min(5, Number(e.target.value) || 1)))} /></Field>
             </div>
             <Field label="نص أسفل الفاتورة"><input aria-label="نص أسفل الفاتورة" value={s.footerText || ""} onChange={(e) => set("footerText", e.target.value)} /></Field>
-            <div className="bg-[#FFFFFF] border border-[#DCE4DE] rounded-2xl p-3.5">
+            <div className="bg-[#FFFFFF] border border-[#E4DCCB] rounded-2xl p-3.5">
               <h4 className="font-bold mb-1">لوقو الفاتورة</h4>
-              <p className="text-xs text-[#68766D] mb-2.5">ارفع لوقو منشأتك فيظهر أعلى كل فاتورة مطبوعة (تفصيل، تعديلات، مصممات، جملة، وطابعة البلوتوث) بدل شعار KH الافتراضي. يُحفظ فوراً على الجهاز ويعمل دون نت، ويُزامَن تلقائياً.</p>
+              <p className="text-xs text-[#7A7264] mb-2.5">ارفع لوقو منشأتك فيظهر أعلى كل فاتورة مطبوعة (تفصيل، تعديلات، مصممات، جملة، وطابعة البلوتوث) بدل شعار KH الافتراضي. يُحفظ فوراً على الجهاز ويعمل دون نت، ويُزامَن تلقائياً.</p>
               <div className="flex flex-wrap items-center gap-3">
-                <div className="bg-white border border-[#DCE4DE] rounded-2xl px-4 py-3 grid place-items-center min-w-[132px] min-h-[76px]">
+                <div className="bg-white border border-[#E4DCCB] rounded-2xl px-4 py-3 grid place-items-center min-w-[132px] min-h-[76px]">
                   {s.invoiceLogoUrl
                     ? <img src={s.invoiceLogoUrl} alt="معاينة لوقو الفاتورة" className="max-h-16 w-auto max-w-[180px] object-contain" />
                     : <Logo size={44} />}
@@ -2645,11 +2654,11 @@ export function SettingsSection({ c }: Any) {
                     [arr[i], arr[j]] = [arr[j], arr[i]]; setInv("fieldOrder", arr);
                   };
                   return (
-                    <li key={k} className="flex items-center justify-between bg-white border border-[#DCE4DE] rounded-xl px-4 py-2">
+                    <li key={k} className="flex items-center justify-between bg-white border border-[#E4DCCB] rounded-xl px-4 py-2">
                       <span className="font-semibold">{i + 1}. {labels[k] || k}</span>
                       <span className="flex gap-1">
-                        <button type="button" aria-label={`رفع ${labels[k]}`} className="w-10 h-10 grid place-items-center rounded-lg bg-[#FFFFFF] border border-[#DCE4DE]" onClick={() => move(-1)}><ArrowUp size={16} /></button>
-                        <button type="button" aria-label={`إنزال ${labels[k]}`} className="w-10 h-10 grid place-items-center rounded-lg bg-[#FFFFFF] border border-[#DCE4DE]" onClick={() => move(1)}><ArrowDown size={16} /></button>
+                        <button type="button" aria-label={`رفع ${labels[k]}`} className="w-10 h-10 grid place-items-center rounded-lg bg-[#FFFFFF] border border-[#E4DCCB]" onClick={() => move(-1)}><ArrowUp size={16} /></button>
+                        <button type="button" aria-label={`إنزال ${labels[k]}`} className="w-10 h-10 grid place-items-center rounded-lg bg-[#FFFFFF] border border-[#E4DCCB]" onClick={() => move(1)}><ArrowDown size={16} /></button>
                       </span>
                     </li>
                   );
@@ -2667,10 +2676,10 @@ export function SettingsSection({ c }: Any) {
             </div>
             <div>
               <h4 className="font-bold mb-1">ألوان علامات الفاتورة للخياط</h4>
-              <p className="text-xs text-[#68766D] mb-2">علامات لونية بجانب المقاسات في الفاتورة المطبوعة فقط، عمودية تحت بعضها (طرحة ثم طقطق ثم كلوش) حتى يفهم الخياط دون قراءة العربية: طرفية أخضر، سادة أحمر، بطقطق أزرق، بدون طقطق بنفسجي، والكلوش بلونه الخاص. بدون طرحة = بلا لون دائماً. عدّل أي لون وينطبق فوراً على الفاتورة المطبوعة.</p>
+              <p className="text-xs text-[#7A7264] mb-2">علامات لونية بجانب المقاسات في الفاتورة المطبوعة فقط، عمودية تحت بعضها (طرحة ثم طقطق ثم كلوش) حتى يفهم الخياط دون قراءة العربية: طرفية أخضر، سادة أحمر، بطقطق أزرق، بدون طقطق بنفسجي، والكلوش بلونه الخاص. بدون طرحة = بلا لون دائماً. عدّل أي لون وينطبق فوراً على الفاتورة المطبوعة.</p>
               <div className="grid grid-cols-2 gap-2">
                 {([["veilEdge", "طرحة طرفية"], ["veilPlain", "طرحة سادة"], ["buttonsYes", "بطقطق"], ["buttonsNo", "بدون طقطق"], ["klosh", "علامة الكلوش"]] as [string, string][]).map(([k, label]) => (
-                  <label key={k} className="!mb-0 flex items-center gap-2 bg-white border border-[#DCE4DE] rounded-xl px-3 py-2 cursor-pointer">
+                  <label key={k} className="!mb-0 flex items-center gap-2 bg-white border border-[#E4DCCB] rounded-xl px-3 py-2 cursor-pointer">
                     <input type="color" aria-label={`لون ${label}`} className="!w-10 !h-10 !p-0 !border-0 shrink-0"
                       value={inv.colors?.[k] || "#000000"}
                       onChange={(e) => setInv("colors", { ...(inv.colors || {}), [k]: e.target.value.toUpperCase() })} />
@@ -2681,7 +2690,7 @@ export function SettingsSection({ c }: Any) {
             </div>
             <div>
               <h4 className="font-bold mb-1">مقاسات القصّة / الكلوش</h4>
-              <p className="text-xs text-[#68766D] mb-2">تظهر بجانب كل قصّة في تسجيل المتاجر والفاتورة والطباعة: ستريت — 18، ربع كلوش — 20، نص كلوش — 22، كلوش كامل — 26. اترك الخانة فارغة لإخفاء الرقم.</p>
+              <p className="text-xs text-[#7A7264] mb-2">تظهر بجانب كل قصّة في تسجيل المتاجر والفاتورة والطباعة: ستريت — 18، ربع كلوش — 20، نص كلوش — 22، كلوش كامل — 26. اترك الخانة فارغة لإخفاء الرقم.</p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                 {KLOSH_OPTIONS.map((k) => (
                   <Field key={k} label={k}>
@@ -2704,7 +2713,7 @@ export function SettingsSection({ c }: Any) {
           </section>
           <section className="card3d p-5">
             <h3 className="font-bold mb-1">معاينة حية للفاتورة</h3>
-            <p className="text-xs text-[#68766D] mb-3">تتحدث فوراً مع كل تعديل قبل الحفظ — بمقاس {PAPER_SIZES.find(([v]) => v === sizeForType(previewState.settings, sampleInv.type))?.[1] || ""} ونسخة واحدة للمعاينة.</p>
+            <p className="text-xs text-[#7A7264] mb-3">تتحدث فوراً مع كل تعديل قبل الحفظ — بمقاس {PAPER_SIZES.find(([v]) => v === sizeForType(previewState.settings, sampleInv.type))?.[1] || ""} ونسخة واحدة للمعاينة.</p>
             <div className="bg-[#EFE9DD] rounded-2xl p-3 overflow-x-auto">
               <InvoicePrint state={previewState} inv={sampleInv} copies={1} />
             </div>
@@ -2732,7 +2741,7 @@ export function SettingsSection({ c }: Any) {
         <div className="card3d p-4 space-y-4">
           <div>
             <h3 className="font-bold text-lg">تخصيص نموذج تسجيل الفاتورة</h3>
-            <p className="text-sm text-[#68766D]">فعّل أو أوقف أي خانة، واجعلها إلزامية، ورتّبها، وأضف خانات مخصصة — ينطبق فوراً على الفواتير الجديدة والطباعة، والفواتير القديمة تحتفظ بقيمها.</p>
+            <p className="text-sm text-[#7A7264]">فعّل أو أوقف أي خانة، واجعلها إلزامية، ورتّبها، وأضف خانات مخصصة — ينطبق فوراً على الفواتير الجديدة والطباعة، والفواتير القديمة تحتفظ بقيمها.</p>
           </div>
           <div className="flex gap-2 flex-wrap">
             {[["store", "فاتورة المتجر"], ["alteration", "فاتورة التعديلات"], ["tailoring", "فاتورة الطلبات (تفصيل)"]].map(([v, l]) => (
@@ -2741,16 +2750,16 @@ export function SettingsSection({ c }: Any) {
           </div>
           <div className="space-y-2">
             {orderedFields(formType, cfg).map(([key, label]) => (
-              <div key={key} className="flex items-center gap-2 bg-white border border-[#DCE4DE] rounded-xl px-3 py-2.5">
+              <div key={key} className="flex items-center gap-2 bg-white border border-[#E4DCCB] rounded-xl px-3 py-2.5">
                 <span className="font-bold flex-1">{label}</span>
                 <button type="button" aria-label={`رفع ${label}`} className="btn btn-ghost !min-h-[38px] !px-2.5" onClick={() => move(key, -1)}>↑</button>
                 <button type="button" aria-label={`خفض ${label}`} className="btn btn-ghost !min-h-[38px] !px-2.5" onClick={() => move(key, 1)}>↓</button>
                 <label className="!mb-0 flex items-center gap-1.5 text-sm font-semibold cursor-pointer">
-                  <input type="checkbox" aria-label={`إظهار ${label}`} className="!w-5 !h-5 accent-[#0B5C46]"
+                  <input type="checkbox" aria-label={`إظهار ${label}`} className="!w-5 !h-5 accent-[#8C6D3F]"
                     checked={!(cfg.hidden || []).includes(key)} onChange={() => flip("hidden", key)} /> تظهر
                 </label>
                 <label className="!mb-0 flex items-center gap-1.5 text-sm font-semibold cursor-pointer">
-                  <input type="checkbox" aria-label={`إلزامية ${label}`} className="!w-5 !h-5 accent-[#0B5C46]"
+                  <input type="checkbox" aria-label={`إلزامية ${label}`} className="!w-5 !h-5 accent-[#8C6D3F]"
                     checked={(cfg.required || []).includes(key)} onChange={() => flip("required", key)} /> إلزامية
                 </label>
               </div>
@@ -2760,7 +2769,7 @@ export function SettingsSection({ c }: Any) {
             <h4 className="font-bold mb-2">خانات مخصصة</h4>
             <div className="space-y-2">
               {(cfg.custom || []).map((f: Any, i: number) => (
-                <div key={f.id} className="grid sm:grid-cols-[1fr_130px_1fr_110px_auto] gap-2 items-end bg-[#FFFFFF] border border-[#DCE4DE] rounded-xl p-3">
+                <div key={f.id} className="grid sm:grid-cols-[1fr_130px_1fr_110px_auto] gap-2 items-end bg-[#FFFFFF] border border-[#E4DCCB] rounded-xl p-3">
                   <Field label="اسم الخانة"><input aria-label="اسم الخانة المخصصة" value={f.label}
                     onChange={(e) => put({ custom: cfg.custom.map((x: Any, j: number) => j === i ? { ...x, label: e.target.value } : x) })} /></Field>
                   <Field label="النوع"><select aria-label="نوع الخانة" value={f.kind}
@@ -2778,7 +2787,7 @@ export function SettingsSection({ c }: Any) {
               { id: `cf-${Date.now()}`, label: "خانة جديدة", kind: "choice", options: ["نعم", "لا"], price: 0, required: false }] })}>
               + إضافة خانة مخصصة</button>
           </div>
-          <p className="text-xs text-[#68766D]">ألوان الطرحة والأزرار وأسعارها من «إعدادات الفاتورة»، وأنواع التعديلات الجاهزة من «التشغيل والتنبيهات».</p>
+          <p className="text-xs text-[#7A7264]">ألوان الطرحة والأزرار وأسعارها من «إعدادات الفاتورة»، وأنواع التعديلات الجاهزة من «التشغيل والتنبيهات».</p>
           <button type="button" className="btn btn-ink" onClick={() => saveSettings(["formCfg"])}>حفظ نموذج الفاتورة</button>
         </div>);
       })()}
@@ -2786,7 +2795,7 @@ export function SettingsSection({ c }: Any) {
       {tab === "print" && (
         <div className="grid xl:grid-cols-2 gap-4 items-start">
           <section className="card3d p-5 space-y-4">
-            <h3 className="font-bold text-lg flex items-center gap-2"><Printer size={20} className="text-[#0B5C46]" /> حجم الفاتورة والطباعة</h3>
+            <h3 className="font-bold text-lg flex items-center gap-2"><Printer size={20} className="text-[#8C6D3F]" /> حجم الفاتورة والطباعة</h3>
             <div>
               <label>المقاس الافتراضي العام</label>
               <div className="flex flex-wrap gap-2">
@@ -2810,7 +2819,7 @@ export function SettingsSection({ c }: Any) {
               <Field label="طول المقاس المخصص (مم، 0 = تلقائي)"><input aria-label="طول المقاس المخصص" type="text" inputMode="decimal" min="0" max="1000" value={prn.customHeightMm ?? 0} onChange={(e) => setPrn("customHeightMm", Number(e.target.value))} /></Field>
               <Field label="الهوامش (مم)"><input aria-label="هوامش الطباعة" type="text" inputMode="decimal" min="0" max="25" step="0.5" value={prn.marginMm ?? 4} onChange={(e) => setPrn("marginMm", Number(e.target.value))} /></Field>
             </div>
-            <p className="text-sm text-[#4A5A51] bg-[#FFFFFF] rounded-xl p-3">
+            <p className="text-sm text-[#575046] bg-[#FFFFFF] rounded-xl p-3">
               الطباعة تستخدم المقاس المحفوظ افتراضياً لكل نوع فاتورة، ويمكن تغيير المقاس لحظياً من شاشة معاينة الطباعة دون تغيير الإعداد.
               الطابعة الافتراضية تُعيَّن من قسم «الأجهزة المتصلة».
             </p>
@@ -2832,7 +2841,7 @@ export function SettingsSection({ c }: Any) {
           </section>
           <section className="card3d p-5">
             <h3 className="font-bold mb-1">معاينة بالمقاس المختار</h3>
-            <p className="text-xs text-[#68766D] mb-3">{PAPER_SIZES.find(([v]) => v === prn.size)?.[1]}{prn.size === "custom" ? ` — ${prn.customWidthMm}×${prn.customHeightMm || "تلقائي"} مم` : ""} · هوامش {prn.marginMm} مم</p>
+            <p className="text-xs text-[#7A7264] mb-3">{PAPER_SIZES.find(([v]) => v === prn.size)?.[1]}{prn.size === "custom" ? ` — ${prn.customWidthMm}×${prn.customHeightMm || "تلقائي"} مم` : ""} · هوامش {prn.marginMm} مم</p>
             <div className="bg-[#EFE9DD] rounded-2xl p-3 overflow-x-auto">
               <InvoicePrint state={previewState} inv={sampleInv} size={prn.size} copies={1} />
             </div>
@@ -2842,7 +2851,7 @@ export function SettingsSection({ c }: Any) {
 
       {tab === "scanner" && (
         <section className="card3d p-5 space-y-4">
-          <h3 className="font-bold text-lg flex items-center gap-2"><ScanBarcode size={20} className="text-[#0B5C46]" /> إعدادات الماسح الضوئي</h3>
+          <h3 className="font-bold text-lg flex items-center gap-2"><ScanBarcode size={20} className="text-[#8C6D3F]" /> إعدادات الماسح الضوئي</h3>
           <div className="grid sm:grid-cols-2 gap-2">
             {toggleObj("المسح بكاميرا الجوال", scn, setScn, "cameraEnabled")}
             {toggleObj("ماسح USB / Bluetooth (لوحة مفاتيح)", scn, setScn, "wedgeEnabled", "يعمل من أي مكان في التطبيق: المسح يسلّم الطلب فوراً دون تأكيد")}
@@ -2865,12 +2874,12 @@ export function SettingsSection({ c }: Any) {
                 onChange={(e) => setScn("speedThresholdMs", Number(e.target.value))} />
             </Field>
           </div>
-          <p className="text-xs text-[#68766D]">الإدخال الأسرع من العتبة يُعرَف كماسح، والأبطأ ككتابة يدوية. المسح بالماسح أو الكاميرا يحوّل الطلب إلى «تم التسليم» فوراً دون خطوة تأكيد، من أي قسم في التطبيق.</p>
+          <p className="text-xs text-[#7A7264]">الإدخال الأسرع من العتبة يُعرَف كماسح، والأبطأ ككتابة يدوية. المسح بالماسح أو الكاميرا يحوّل الطلب إلى «تم التسليم» فوراً دون خطوة تأكيد، من أي قسم في التطبيق.</p>
           <button type="button" className="btn btn-ink w-full" disabled={busy}
             onClick={() => saveSettings(["scanner"])}>حفظ إعدادات الماسح</button>
           <div className="stitch pt-4">
             <h4 className="font-bold">اختبار الماسح</h4>
-            <p className="text-sm text-[#68766D] mt-1">امسح أي باركود فاتورة هنا أو اكتبه — يظهر الكود والنتيجة <b>دون تغيير حالة الطلب</b>.</p>
+            <p className="text-sm text-[#7A7264] mt-1">امسح أي باركود فاتورة هنا أو اكتبه — يظهر الكود والنتيجة <b>دون تغيير حالة الطلب</b>.</p>
             <form className="flex gap-2 mt-3" onSubmit={async (e) => {
               e.preventDefault();
               if (!testCode.trim()) { setTestMsg("امسح أو اكتب رمزاً أولاً"); return; }
@@ -2892,7 +2901,7 @@ export function SettingsSection({ c }: Any) {
                 onKeyDown={(e) => { if (e.key.length === 1) testKeysRef.current = [...testKeysRef.current.slice(-24), Date.now()]; }} />
               <button type="submit" className="btn btn-gold shrink-0">اختبار</button>
             </form>
-            {testMsg && <p role="status" className="mt-3 bg-[#FFFFFF] border border-[#DCE4DE] rounded-xl px-3 py-2.5 text-sm font-semibold">{testMsg}</p>}
+            {testMsg && <p role="status" className="mt-3 bg-[#FFFFFF] border border-[#E4DCCB] rounded-xl px-3 py-2.5 text-sm font-semibold">{testMsg}</p>}
             {testResult?.invoice && (
               <p className="mt-2 text-sm">الطلب: <b>{testResult.invoice.customerName}</b> · <span className="num">{testResult.invoice.number}</span> ·
                 الخطوة التالية عند المسح الفعلي: <b>{({ deliver: "تم التسليم فوراً دون تأكيد", collect: "تحصيل المتبقي", done: "مكتمل", cancelled: "ملغي" } as Any)[testResult.next] || testResult.next}</b></p>
@@ -2904,9 +2913,9 @@ export function SettingsSection({ c }: Any) {
       {tab === "devices" && (
         <section className="space-y-4">
           <div className="card3d p-5">
-            <h3 className="font-bold text-lg flex items-center gap-2"><MonitorSmartphone size={20} className="text-[#0B5C46]" /> الأجهزة المسجلة والجلسات</h3>
-            <p className="text-sm text-[#68766D] mt-1">كل تسجيل دخول يُسجَّل كجهاز. الجهاز الحالي مميز، ويمكنك تسمية أي جهاز أو إنهاء جلسته.</p>
-            <ul className="divide-y divide-[#E4ECE6] mt-2">
+            <h3 className="font-bold text-lg flex items-center gap-2"><MonitorSmartphone size={20} className="text-[#8C6D3F]" /> الأجهزة المسجلة والجلسات</h3>
+            <p className="text-sm text-[#7A7264] mt-1">كل تسجيل دخول يُسجَّل كجهاز. الجهاز الحالي مميز، ويمكنك تسمية أي جهاز أو إنهاء جلسته.</p>
+            <ul className="divide-y divide-[#EFE7D8] mt-2">
               {state.sessions.slice(0, 20).map((x: Any) => {
                 const owner = state.users.find((u: Any) => u.id === x.userId);
                 const isCurrent = x.id === c.sessionId;
@@ -2915,7 +2924,7 @@ export function SettingsSection({ c }: Any) {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="font-bold">{x.name || deviceLabel(x.device)} {isCurrent && <span className="badge b-gold">الجهاز الحالي</span>}</p>
-                        <p className="text-xs text-[#68766D]">{owner?.displayName || ""} · {deviceLabel(x.device)} · بدأت {timeAr(x.createdAt)} · آخر نشاط {timeAr(x.lastSeenAt || x.createdAt)}
+                        <p className="text-xs text-[#7A7264]">{owner?.displayName || ""} · {deviceLabel(x.device)} · بدأت {timeAr(x.createdAt)} · آخر نشاط {timeAr(x.lastSeenAt || x.createdAt)}
                           {isCurrent ? ` · الاتصال الآن: ${typeof navigator !== "undefined" && navigator.onLine ? "متصل" : "غير متصل"}` : ""}</p>
                       </div>
                       <span className={`badge ${x.active ? "b-ok" : "b-dim"}`}>{x.active ? "نشطة" : "منتهية"}</span>
@@ -2943,8 +2952,8 @@ export function SettingsSection({ c }: Any) {
           </div>
 
           <div className="card3d p-5">
-            <h3 className="font-bold text-lg flex items-center gap-2"><Printer size={20} className="text-[#0B5C46]" /> الطابعات والماسحات</h3>
-            <p className="text-sm text-[#68766D] mt-1 leading-relaxed">
+            <h3 className="font-bold text-lg flex items-center gap-2"><Printer size={20} className="text-[#8C6D3F]" /> الطابعات والماسحات</h3>
+            <p className="text-sm text-[#7A7264] mt-1 leading-relaxed">
               المتصفح لا يستطيع تعداد أجهزة USB/Bluetooth تلقائياً دون إذنك. يمكنك الاقتران عبر WebUSB/WebBluetooth إن دعمها متصفحك،
               أو تسجيل الجهاز يدوياً باسمه ونوعه وتعيينه افتراضياً. لا ندّعي اتصالاً فعلياً لجهاز مسجل يدوياً — يتحقق الاتصال عند الاستخدام.
             </p>
@@ -2958,18 +2967,18 @@ export function SettingsSection({ c }: Any) {
                 const st = btState[kind];
                 const isPrinter = kind === "printer";
                 return (
-                  <div key={kind} className="bg-white border border-[#DCE4DE] rounded-2xl p-4">
+                  <div key={kind} className="bg-white border border-[#E4DCCB] rounded-2xl p-4">
                     <div className="flex items-center justify-between gap-2">
                       <h4 className="font-bold flex items-center gap-2">
-                        {isPrinter ? <Printer size={18} className="text-[#0B5C46]" /> : <ScanBarcode size={18} className="text-[#0B5C46]" />}
+                        {isPrinter ? <Printer size={18} className="text-[#8C6D3F]" /> : <ScanBarcode size={18} className="text-[#8C6D3F]" />}
                         {isPrinter ? "طابعة بلوتوث" : "ماسح بلوتوث"}
                       </h4>
                       <span className={`badge ${st.connected ? "b-ok" : "b-dim"}`}>{st.connected ? "متصل فعلياً" : "غير متصل"}</span>
                     </div>
                     {st.name && <p className="text-sm mt-2"><b>{st.name}</b>
-                      <span className="block text-xs text-[#68766D] num break-all">{st.id}</span>
-                      {st.lastConnected && <span className="block text-xs text-[#68766D]">آخر اتصال: {timeAr(st.lastConnected)}</span>}
-                      {st.connected && <span className="block text-xs text-[#68766D]">{isPrinter
+                      <span className="block text-xs text-[#7A7264] num break-all">{st.id}</span>
+                      {st.lastConnected && <span className="block text-xs text-[#7A7264]">آخر اتصال: {timeAr(st.lastConnected)}</span>}
+                      {st.connected && <span className="block text-xs text-[#7A7264]">{isPrinter
                         ? (st.writable ? "قناة الطباعة (كتابة GATT) جاهزة" : "لا قناة كتابة للطباعة في هذا الجهاز")
                         : (st.notify ? "قناة إشعارات المسح جاهزة" : "لا إشعارات BLE — جرّب وضع HID من إعدادات النظام")}</span>}
                     </p>}
@@ -2990,8 +2999,8 @@ export function SettingsSection({ c }: Any) {
                         </button>
                       )}
                     </div>
-                    {isPrinter && <p className="text-xs text-[#68766D] mt-2">اربطها مرة واحدة هنا فقط: تُحفظ على هذا الجهاز وتصبح هدف طباعة فواتير المتجر تلقائياً وصامتاً (ESC/POS نقطي حتى تظهر العربية صحيحة)، وتُعاد وصلتها وحدها عند فتح التطبيق وعند كل طباعة — بلا نافذة طباعة نظام أبداً.{!st.connected && savedPrinterName() ? ` الطابعة المحفوظة: «${savedPrinterName()}» — شغّلها واجعلها قريبة وستتصل تلقائياً عند الطباعة.` : ""}</p>}
-                    {!isPrinter && <p className="text-xs text-[#68766D] mt-2">الماسحات التي تعمل كلوحة مفاتيح HID (الأغلب) تُقترن من إعدادات نظام الجهاز، وبعدها يكفي ضرب باركود الفاتورة بالماسح من أي قسم في التطبيق فيتحول الطلب إلى «تم التسليم» فوراً دون تأكيد.</p>}
+                    {isPrinter && <p className="text-xs text-[#7A7264] mt-2">اربطها مرة واحدة هنا فقط: تُحفظ على هذا الجهاز وتصبح هدف طباعة فواتير المتجر تلقائياً وصامتاً (ESC/POS نقطي حتى تظهر العربية صحيحة)، وتُعاد وصلتها وحدها عند فتح التطبيق وعند كل طباعة — بلا نافذة طباعة نظام أبداً.{!st.connected && savedPrinterName() ? ` الطابعة المحفوظة: «${savedPrinterName()}» — شغّلها واجعلها قريبة وستتصل تلقائياً عند الطباعة.` : ""}</p>}
+                    {!isPrinter && <p className="text-xs text-[#7A7264] mt-2">الماسحات التي تعمل كلوحة مفاتيح HID (الأغلب) تُقترن من إعدادات نظام الجهاز، وبعدها يكفي ضرب باركود الفاتورة بالماسح من أي قسم في التطبيق فيتحول الطلب إلى «تم التسليم» فوراً دون تأكيد.</p>}
                   </div>
                 );
               })}
@@ -3001,7 +3010,7 @@ export function SettingsSection({ c }: Any) {
                 <h4 className="font-bold text-sm">أجهزة مقترنة سابقاً يسمح المتصفح بتذكّرها</h4>
                 <ul className="mt-2 space-y-2">
                   {remembered.map((d) => (
-                    <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 bg-[#FFFFFF] border border-[#DCE4DE] rounded-xl px-3 py-2">
+                    <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 bg-[#FFFFFF] border border-[#E4DCCB] rounded-xl px-3 py-2">
                       <span className="font-semibold text-sm">{d.name}</span>
                       <span className="flex gap-2">
                         <button type="button" className="btn btn-ghost !min-h-[38px]" disabled={busy} onClick={async () => {
@@ -3031,7 +3040,7 @@ export function SettingsSection({ c }: Any) {
                 } catch { setPairMsg("لم يتم اختيار جهاز USB أو رُفض الإذن."); }
               }}>اقتران جهاز USB</button>
             </div>
-            {pairMsg && <p role="status" className="mt-3 bg-[#FFFFFF] border border-[#DCE4DE] rounded-xl px-3 py-2.5 text-sm font-semibold">{pairMsg}</p>}
+            {pairMsg && <p role="status" className="mt-3 bg-[#FFFFFF] border border-[#E4DCCB] rounded-xl px-3 py-2.5 text-sm font-semibold">{pairMsg}</p>}
 
             <form className="grid sm:grid-cols-4 gap-2 mt-4" onSubmit={(e) => {
               e.preventDefault();
@@ -3048,8 +3057,8 @@ export function SettingsSection({ c }: Any) {
                 <option value="bluetooth_scanner">ماسح Bluetooth</option>
                 <option value="other">جهاز آخر</option>
               </select>
-              <label className="!mb-0 flex items-center gap-2 bg-white border border-[#DCE4DE] rounded-xl px-3 cursor-pointer">
-                <input type="checkbox" aria-label="تعيينه افتراضياً" className="!w-5 !h-5 accent-[#0B5C46]" checked={!!deviceForm.isDefault}
+              <label className="!mb-0 flex items-center gap-2 bg-white border border-[#E4DCCB] rounded-xl px-3 cursor-pointer">
+                <input type="checkbox" aria-label="تعيينه افتراضياً" className="!w-5 !h-5 accent-[#8C6D3F]" checked={!!deviceForm.isDefault}
                   onChange={(e) => setDeviceForm({ ...deviceForm, isDefault: e.target.checked })} />
                 <span className="text-sm font-semibold">افتراضي</span>
               </label>
@@ -3057,8 +3066,8 @@ export function SettingsSection({ c }: Any) {
             </form>
 
             {(s.registeredDevices || []).length === 0
-              ? <p className="text-sm text-[#68766D] mt-4">لا طابعات أو ماسحات مسجلة بعد.</p>
-              : <ul className="divide-y divide-[#E4ECE6] mt-3">
+              ? <p className="text-sm text-[#7A7264] mt-4">لا طابعات أو ماسحات مسجلة بعد.</p>
+              : <ul className="divide-y divide-[#EFE7D8] mt-3">
                   {(s.registeredDevices || []).map((d: Any) => {
                     const typeAr: Any = { thermal_printer: "طابعة حرارية", usb_scanner: "ماسح USB", bluetooth_scanner: "ماسح Bluetooth", other: "جهاز آخر" };
                     const connAr: Any = { manual: "مسجل يدوياً", webusb: "مقترن WebUSB", webbluetooth: "مقترن Bluetooth" };
@@ -3067,7 +3076,7 @@ export function SettingsSection({ c }: Any) {
                       <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                         <div>
                           <p className="font-bold">{d.name} {d.isDefault && <span className="badge b-gold">{isPrinter ? "الطابعة الافتراضية" : "الماسح الافتراضي"}</span>}</p>
-                          <p className="text-xs text-[#68766D]">{typeAr[d.type] || d.type} · {connAr[d.connection] || d.connection}{d.lastConnected ? ` · آخر اتصال ${timeAr(d.lastConnected)}` : ""}</p>
+                          <p className="text-xs text-[#7A7264]">{typeAr[d.type] || d.type} · {connAr[d.connection] || d.connection}{d.lastConnected ? ` · آخر اتصال ${timeAr(d.lastConnected)}` : ""}</p>
                         </div>
                         <div className="flex gap-2">
                           {!d.isDefault && <button type="button" className="btn btn-ghost !min-h-[40px]" onClick={() =>
@@ -3100,13 +3109,13 @@ export function SettingsSection({ c }: Any) {
           <button type="button" className="btn btn-ink w-full" disabled={busy}
             onClick={() => saveSettings(["taxEnabled", "vatNumber", "taxRate", "pricesIncludeTax", "showTaxOnInvoice"])}>حفظ إعدادات الضريبة</button>
           <div className="stitch pt-4">
-            <h3 className="font-bold flex items-center gap-2"><ShieldCheck size={19} className="text-[#0B5C46]" /> الربط مع هيئة الزكاة والضريبة والجمارك ZATCA</h3>
-            <p className="text-sm text-[#4A5A51] mt-2 leading-relaxed">
+            <h3 className="font-bold flex items-center gap-2"><ShieldCheck size={19} className="text-[#8C6D3F]" /> الربط مع هيئة الزكاة والضريبة والجمارك ZATCA</h3>
+            <p className="text-sm text-[#575046] mt-2 leading-relaxed">
               الحالة الحالية: <b>تجهيز فقط — غير مفعّل رسمياً</b>. الفوترة الإلكترونية المعتمدة تتطلب تأهيل المنشأة على منصة «فاتورة»،
               وإصدار شهادة تشفير CSID ومفاتيح توقيع، وتوليد XML موقّع وإرساله للإبلاغ أو التخليص حسب مرحلة المنشأة.
               النظام مهيأ بنيوياً (أرقام تسلسلية، QR، رقم ضريبي، حفظ سجلات) لكنه <b>لا يدّعي</b> إرسالاً رسمياً قبل إتمام التأهيل وربط المفاتيح من المدير.
             </p>
-            <ul className="text-sm mt-3 space-y-1.5 text-[#4A5A51]">
+            <ul className="text-sm mt-3 space-y-1.5 text-[#575046]">
               <li>١. التسجيل في منصة فاتورة واعتماد مرحلة الربط والتكامل.</li>
               <li>٢. إصدار شهادة CSID ومفتاح التوقيع الخاص بالمنشأة وحفظهما بأمان.</li>
               <li>٣. اختبار الإرسال في بيئة المحاكاة ثم التفعيل الإنتاجي.</li>
@@ -3117,12 +3126,12 @@ export function SettingsSection({ c }: Any) {
 
       {tab === "sounds" && (
         <section className="space-y-4">
-          <div className="rounded-3xl shadow-xl p-5 sm:p-6 text-white" style={{ background: "linear-gradient(160deg,#16302A,#0E1F18 65%)" }}>
-            <h3 className="font-bold text-xl flex items-center gap-2"><Music4 size={22} className="text-[#BFD9CC]" /> صوت الافتتاحية</h3>
+          <div className="rounded-3xl shadow-xl p-5 sm:p-6 text-white" style={{ background: "linear-gradient(160deg,#221E18,#141210 65%)" }}>
+            <h3 className="font-bold text-xl flex items-center gap-2"><Music4 size={22} className="text-[#D9C69A]" /> صوت الافتتاحية</h3>
             <p className="text-white/65 text-sm mt-1">يُسمع مع فيديو ماكينة التطريز عند فتح التطبيق من جديد، والافتراضي صوت الماكينة الفاخر. اضغط أي أسلوب لسماعه فوراً واختياره.</p>
             <label className="!mb-0 flex items-center justify-between gap-3 bg-white/5 border border-white/15 rounded-2xl px-4 py-3 mt-4 cursor-pointer">
               <span className="font-bold text-[15px] text-white">تشغيل صوت الافتتاحية</span>
-              <input type="checkbox" aria-label="تشغيل صوت الافتتاحية" className="!w-6 !h-6 accent-[#0B5C46]"
+              <input type="checkbox" aria-label="تشغيل صوت الافتتاحية" className="!w-6 !h-6 accent-[#8C6D3F]"
                 checked={snd.introEnabled}
                 onChange={(e) => { setSnd({ introEnabled: e.target.checked }); if (!e.target.checked) { stopIntroSound(); setIntroPlaying(false); } }} />
             </label>
@@ -3133,7 +3142,7 @@ export function SettingsSection({ c }: Any) {
                   <button key={st.id} type="button" aria-pressed={on} aria-label={`أسلوب صوت الافتتاحية ${st.name}`}
                     onClick={() => { const next = setSnd({ introStyle: st.id, introEnabled: true });
                       setIntroPlaying(playIntroSound(next)); setTimeout(() => setIntroPlaying(false), 6500); }}
-                    className={`rounded-2xl border px-4 py-3.5 text-right cursor-pointer ${on ? "bg-[#0B5C46]/25 border-[#0B5C46]" : "bg-white/5 border-white/15"}`}>
+                    className={`rounded-2xl border px-4 py-3.5 text-right cursor-pointer ${on ? "bg-[#8C6D3F]/25 border-[#8C6D3F]" : "bg-white/5 border-white/15"}`}>
                     <span className="font-bold flex items-center gap-2">{st.name}
                       {on && <span className="badge b-gold">المختار</span>}</span>
                     <span className="block text-[13px] text-white/60 mt-0.5">{st.desc}</span>
@@ -3144,7 +3153,7 @@ export function SettingsSection({ c }: Any) {
             <div className="mt-4">
               <label htmlFor="intro-volume" className="!text-white/80">حجم صوت الافتتاحية — <span className="num">{snd.introVolume}%</span></label>
               <input id="intro-volume" aria-label="حجم صوت الافتتاحية" type="range" min="0" max="100" step="5"
-                className="!p-0 accent-[#0B5C46]" value={snd.introVolume}
+                className="!p-0 accent-[#8C6D3F]" value={snd.introVolume}
                 onChange={(e) => setSnd({ introVolume: Number(e.target.value) })} />
             </div>
             <div className="flex gap-2 mt-3">
@@ -3157,12 +3166,12 @@ export function SettingsSection({ c }: Any) {
           </div>
 
           <div className="card3d p-5 sm:p-6">
-            <h3 className="font-bold text-xl flex items-center gap-2"><Bell size={21} className="text-[#0B5C46]" /> أصوات الإشعارات</h3>
-            <p className="text-sm text-[#68766D] mt-1">عند وصول طلب أو دفعة من بوابة متجر أثناء فتح التطبيق. اضغط أي صوت لسماعه واختياره.</p>
-            <label className="!mb-0 flex items-center justify-between gap-3 bg-white border border-[#DCE4DE] rounded-2xl px-4 py-3 mt-4 cursor-pointer">
+            <h3 className="font-bold text-xl flex items-center gap-2"><Bell size={21} className="text-[#8C6D3F]" /> أصوات الإشعارات</h3>
+            <p className="text-sm text-[#7A7264] mt-1">عند وصول طلب أو دفعة من بوابة متجر أثناء فتح التطبيق. اضغط أي صوت لسماعه واختياره.</p>
+            <label className="!mb-0 flex items-center justify-between gap-3 bg-white border border-[#E4DCCB] rounded-2xl px-4 py-3 mt-4 cursor-pointer">
               <span><span className="font-bold text-[15px]">صوت عند وصول طلب أو دفعة من متجر</span>
-              <span className="block text-xs text-[#68766D] font-normal">المتصفح يفتح الصوت بعد أول لمسة داخل التطبيق.</span></span>
-              <input type="checkbox" aria-label="صوت تنبيهات الأدمن" className="!w-6 !h-6 accent-[#0B5C46]"
+              <span className="block text-xs text-[#7A7264] font-normal">المتصفح يفتح الصوت بعد أول لمسة داخل التطبيق.</span></span>
+              <input type="checkbox" aria-label="صوت تنبيهات الأدمن" className="!w-6 !h-6 accent-[#8C6D3F]"
                 checked={snd.notificationEnabled} onChange={(e) => setSnd({ notificationEnabled: e.target.checked })} />
             </label>
             <div className="grid sm:grid-cols-2 gap-2.5 mt-3">
@@ -3172,10 +3181,10 @@ export function SettingsSection({ c }: Any) {
                   <button key={st.id} type="button" aria-pressed={on} aria-label={`صوت إشعار ${st.name}`}
                     onClick={() => { const next = setSnd({ notificationStyle: st.id, notificationEnabled: true });
                       playNotificationSound(next); }}
-                    className={`rounded-2xl border px-4 py-3.5 text-right cursor-pointer ${on ? "bg-[#0E1F18] text-[#EFF3F0] border-[#0E1F18]" : "bg-white border-[#DCE4DE]"}`}>
-                    <span className="font-bold flex items-center gap-2"><Volume2 size={16} className="text-[#0B5C46]" /> {st.name}
+                    className={`rounded-2xl border px-4 py-3.5 text-right cursor-pointer ${on ? "bg-[#141210] text-[#F3EEE3] border-[#141210]" : "bg-white border-[#E4DCCB]"}`}>
+                    <span className="font-bold flex items-center gap-2"><Volume2 size={16} className="text-[#8C6D3F]" /> {st.name}
                       {on && <span className="badge b-gold">المختار</span>}</span>
-                    <span className={`block text-[13px] mt-0.5 ${on ? "text-white/60" : "text-[#68766D]"}`}>{st.desc}</span>
+                    <span className={`block text-[13px] mt-0.5 ${on ? "text-white/60" : "text-[#7A7264]"}`}>{st.desc}</span>
                   </button>
                 );
               })}
@@ -3184,13 +3193,13 @@ export function SettingsSection({ c }: Any) {
               <div>
                 <label htmlFor="notif-volume">حجم صوت الإشعارات — <span className="num">{snd.notificationVolume}%</span></label>
                 <input id="notif-volume" aria-label="حجم صوت الإشعارات" type="range" min="0" max="100" step="5"
-                  className="!p-0 accent-[#0B5C46]" value={snd.notificationVolume}
+                  className="!p-0 accent-[#8C6D3F]" value={snd.notificationVolume}
                   onChange={(e) => setSnd({ notificationVolume: Number(e.target.value) })}
                   onMouseUp={() => playNotificationSound(snd)} onTouchEnd={() => playNotificationSound(snd)} />
               </div>
-              <label className="!mb-0 flex items-center justify-between gap-3 bg-white border border-[#DCE4DE] rounded-2xl px-4 py-3 cursor-pointer self-end">
+              <label className="!mb-0 flex items-center justify-between gap-3 bg-white border border-[#E4DCCB] rounded-2xl px-4 py-3 cursor-pointer self-end">
                 <span className="font-bold text-[15px]">اهتزاز الجوال مع الإشعار</span>
-                <input type="checkbox" aria-label="اهتزاز الجوال مع الإشعار" className="!w-6 !h-6 accent-[#0B5C46]"
+                <input type="checkbox" aria-label="اهتزاز الجوال مع الإشعار" className="!w-6 !h-6 accent-[#8C6D3F]"
                   checked={snd.vibration} onChange={(e) => setSnd({ vibration: e.target.checked })} />
               </label>
             </div>
@@ -3198,9 +3207,9 @@ export function SettingsSection({ c }: Any) {
               onClick={() => { playNotificationSound(snd); c.toast("هذا صوت التنبيه عند وصول طلب أو دفعة متجر"); }}>
               <Volume2 size={17} /> تجربة صوت الإشعار المختار
             </button>
-            <div className="border-t border-[#DCE4DE] pt-4 mt-4">
+            <div className="border-t border-[#E4DCCB] pt-4 mt-4">
               <p className="font-bold text-[15px]">إشعارات المتصفح والهاتف</p>
-              <p className="text-sm text-[#4A5A51] mt-1 leading-relaxed">
+              <p className="text-sm text-[#575046] mt-1 leading-relaxed">
                 {notifPerm === "granted"
                   ? "الإذن ممنوح على هذا الجهاز: يظهر إشعار عند وصول طلب أو دفعة والتطبيق في الخلفية."
                   : notifPerm === "denied"
@@ -3216,18 +3225,18 @@ export function SettingsSection({ c }: Any) {
                   c.toast(r === "granted" ? "تم منح إذن الإشعارات على هذا الجهاز" : "لم يُمنح إذن الإشعارات");
                 }}>طلب إذن الإشعارات</button>
               )}
-              <p className="text-xs text-[#68766D] mt-2.5 leading-relaxed">
+              <p className="text-xs text-[#7A7264] mt-2.5 leading-relaxed">
                 بصدق: إشعارات Push والتطبيق مغلق تماماً تتطلب النشر العام على رابط HTTPS ثابت وخدمة Push على الخادم
                 {pushSupported() ? " — جهازك يدعمها تقنياً" : " — وجهازك/متصفحك الحالي لا يدعمها هنا"}،
                 وتُفعَّل مع النشر العام؛ قبلها يعمل صوت التنبيه وإشعار المتصفح أثناء فتح التطبيق أو بقائه في الخلفية.
               </p>
-              {!browserNotificationsSupported() && <p className="text-xs text-[#68766D] mt-1">داخل إطار التطبيق الحالي قد يحجب النظام إذن الإشعارات حتى النشر العام.</p>}
+              {!browserNotificationsSupported() && <p className="text-xs text-[#7A7264] mt-1">داخل إطار التطبيق الحالي قد يحجب النظام إذن الإشعارات حتى النشر العام.</p>}
             </div>
           </div>
 
           <button type="button" className="btn btn-ink w-full !py-3.5" disabled={busy}
             onClick={() => saveSettings(["soundCfg", "notificationSound"])}>حفظ خيارات الأصوات</button>
-          <p className="text-xs text-[#68766D] text-center">اختيارك ينطبق على هذا الجهاز فوراً، والحفظ يثبّته في حساب المشغل لكل الأجهزة.</p>
+          <p className="text-xs text-[#7A7264] text-center">اختيارك ينطبق على هذا الجهاز فوراً، والحفظ يثبّته في حساب المشغل لكل الأجهزة.</p>
         </section>
       )}
 
@@ -3238,7 +3247,7 @@ export function SettingsSection({ c }: Any) {
           </div>
           <Field label="قالب رسالة واتساب — المتغيرات: {name} {number} {status} {link}">
             <textarea aria-label="قالب واتساب" rows={3} value={s.whatsappTemplate || ""} onChange={(e) => set("whatsappTemplate", e.target.value)} /></Field>
-          <p className="text-xs text-[#68766D]">الإرسال الحالي يدوي عبر زر واتساب (wa.me) برسالة جاهزة. الإرسال الآلي يتطلب تكامل WhatsApp Business Platform الرسمي وقوالب معتمدة وموافقة العميل — غير مفعّل حالياً ولا يُدّعى خلاف ذلك.</p>
+          <p className="text-xs text-[#7A7264]">الإرسال الحالي يدوي عبر زر واتساب (wa.me) برسالة جاهزة. الإرسال الآلي يتطلب تكامل WhatsApp Business Platform الرسمي وقوالب معتمدة وموافقة العميل — غير مفعّل حالياً ولا يُدّعى خلاف ذلك.</p>
           <div>
             <label>أنواع التعديلات الجاهزة (سطر لكل نوع)</label>
             <textarea aria-label="أنواع التعديلات" rows={6} value={(s.alterationTypes || []).join("\n")}
@@ -3266,18 +3275,18 @@ export function SettingsSection({ c }: Any) {
               <article key={u.id} className="card3d p-4">
                 <div className="flex justify-between gap-2">
                   <div><h4 className="font-bold">{u.displayName}</h4>
-                    <p className="text-sm text-[#68766D]">{u.role === "super_admin" ? "مدير رئيسي Super Admin" : "موظف"}
+                    <p className="text-sm text-[#7A7264]">{u.role === "super_admin" ? "مدير رئيسي Super Admin" : "موظف"}
                       {u.branchId ? ` · ${state.branches.find((b: Any) => b.id === u.branchId)?.name || ""}` : ""}</p></div>
                   <span className={`badge ${u.active ? "b-ok" : "b-danger"}`}>{u.active ? "نشط" : "موقوف"}</span>
                 </div>
-                <p className="text-xs text-[#68766D] mt-2">{u.role === "super_admin" ? "كل الصلاحيات" : `${u.permissions.length} صلاحية مخصصة`}
+                <p className="text-xs text-[#7A7264] mt-2">{u.role === "super_admin" ? "كل الصلاحيات" : `${u.permissions.length} صلاحية مخصصة`}
                   {u.lastLoginAt ? ` · آخر دخول ${timeAr(u.lastLoginAt)}` : " · لم يسجل دخولاً بعد"}</p>
                 {c.can("manage_users") && <button type="button" className="btn btn-ghost w-full mt-3 !min-h-[42px]" onClick={() => setUserForm(u)}>
                   <Pencil size={15} /> تعديل</button>}
               </article>
             ))}
           </div>
-          <p className="text-xs text-[#68766D] mt-3">الدخول بكلمة المرور فقط دون اسم مستخدم: لكل موظف كلمة مرور خاصة تعرّفه ولا تتكرر بين الموظفين، وتُحفظ مجزّأة بملح. أنشئ الموظف وكلمته وصلاحياته من هنا. عزل الفروع يُفرض بصلاحية كل مستخدم وفرعه المعيّن.</p>
+          <p className="text-xs text-[#7A7264] mt-3">الدخول بكلمة المرور فقط دون اسم مستخدم: لكل موظف كلمة مرور خاصة تعرّفه ولا تتكرر بين الموظفين، وتُحفظ مجزّأة بملح. أنشئ الموظف وكلمته وصلاحياته من هنا. عزل الفروع يُفرض بصلاحية كل مستخدم وفرعه المعيّن.</p>
         </section>
       )}
 
@@ -3285,7 +3294,7 @@ export function SettingsSection({ c }: Any) {
         <section className="space-y-4">
           <div className="card3d p-5">
             <h3 className="font-bold mb-3">الفروع والمحلات</h3>
-            <ul className="divide-y divide-[#E4ECE6]">
+            <ul className="divide-y divide-[#EFE7D8]">
               {state.branches.map((b: Any) => (
                 <li key={b.id} className="flex justify-between py-2.5"><span className="font-semibold">{b.name}</span>
                   <span className={`badge ${b.active ? "b-ok" : "b-dim"}`}>{b.active ? "نشط" : "معطّل"}</span></li>
@@ -3302,10 +3311,10 @@ export function SettingsSection({ c }: Any) {
           </div>
           <div className="card3d p-5">
             <h3 className="font-bold mb-2">جلساتي والأجهزة المسجلة</h3>
-            <ul className="divide-y divide-[#E4ECE6] text-sm">
+            <ul className="divide-y divide-[#EFE7D8] text-sm">
               {state.sessions.filter((x: Any) => x.userId === user.id).slice(0, 10).map((x: Any) => (
                 <li key={x.id} className="flex justify-between py-2.5">
-                  <span>{x.device || "جهاز غير مسمّى"}<span className="block text-xs text-[#68766D]">{timeAr(x.createdAt)}</span></span>
+                  <span>{x.device || "جهاز غير مسمّى"}<span className="block text-xs text-[#7A7264]">{timeAr(x.createdAt)}</span></span>
                   <span className={`badge ${x.active ? "b-ok" : "b-dim"}`}>{x.active ? "نشطة" : "منتهية"}</span>
                 </li>
               ))}
@@ -3322,12 +3331,12 @@ export function SettingsSection({ c }: Any) {
         <section className="card3d p-5 space-y-3">
           <h3 className="font-bold text-lg">النسخ الاحتياطي والاستعادة</h3>
 
-          <div className="card3d p-4 !border-2 !border-[#0B5C46]/70">
+          <div className="card3d p-4 !border-2 !border-[#8C6D3F]/70">
             <h3 className="font-bold text-lg">ربط Gmail</h3>
-            <p className="text-sm text-[#4A5A51] mt-1">اكتب بريد Gmail الذي تريد ربط التطبيق به — النسخ الاحتياطية ورمز استعادة كلمة المرور يذهبان إلى هذا العنوان بالضبط.</p>
+            <p className="text-sm text-[#575046] mt-1">اكتب بريد Gmail الذي تريد ربط التطبيق به — النسخ الاحتياطية ورمز استعادة كلمة المرور يذهبان إلى هذا العنوان بالضبط.</p>
             {state.settings.gmailLink?.email
               ? <p className="mt-2"><span className="badge b-ok">مرتبط</span> <b className="num" dir="ltr">{state.settings.gmailLink.email}</b>
-                  {state.settings.gmailLink.lastBackupAt && <span className="block text-xs text-[#68766D] mt-1">آخر تصدير نسخة: {timeAr(state.settings.gmailLink.lastBackupAt)}</span>}</p>
+                  {state.settings.gmailLink.lastBackupAt && <span className="block text-xs text-[#7A7264] mt-1">آخر تصدير نسخة: {timeAr(state.settings.gmailLink.lastBackupAt)}</span>}</p>
               : <p className="mt-2"><span className="badge b-warn">غير مرتبط بعد</span></p>}
             <div className="grid sm:grid-cols-2 gap-3 mt-3">
               <Field label="بريد Gmail"><input aria-label="بريد Gmail المرتبط" dir="ltr" className="text-left" inputMode="email"
@@ -3393,10 +3402,10 @@ export function SettingsSection({ c }: Any) {
               await c.refresh();
               c.toast(status);
             }, "")}>نسخة احتياطية إلى Gmail</button>
-            <p className="text-xs text-[#68766D] mt-2">النسخة كاملة مع رمز تحقق SHA-256، وتُشفَّر دائماً بـAES-GCM بكلمة المرور التي تضعها — احفظها، فبدونها لا تُستعاد النسخة. الإرسال يتم عبر مشاركة الجهاز أو رسالة Gmail تُفتح لك — لا يُرسل شيء تلقائياً دون ضغطك إرسال.</p>
+            <p className="text-xs text-[#7A7264] mt-2">النسخة كاملة مع رمز تحقق SHA-256، وتُشفَّر دائماً بـAES-GCM بكلمة المرور التي تضعها — احفظها، فبدونها لا تُستعاد النسخة. الإرسال يتم عبر مشاركة الجهاز أو رسالة Gmail تُفتح لك — لا يُرسل شيء تلقائياً دون ضغطك إرسال.</p>
             <div className="stitch pt-3 mt-3">
               <h4 className="font-bold">رمز استعادة كلمة مرور لموظف (تسليم يدوي)</h4>
-              <p className="text-xs text-[#68766D] mt-1">الإرسال الآلي لرمز الاستعادة إلى Gmail بانتظار خدمة بريد إنتاجية؛ حتى تفعيلها أنشئ الرمز هنا وسلّمه للموظف، صالح 15 دقيقة ولمرة واحدة.</p>
+              <p className="text-xs text-[#7A7264] mt-1">الإرسال الآلي لرمز الاستعادة إلى Gmail بانتظار خدمة بريد إنتاجية؛ حتى تفعيلها أنشئ الرمز هنا وسلّمه للموظف، صالح 15 دقيقة ولمرة واحدة.</p>
               <div className="flex gap-2 mt-2 flex-wrap">
                 <select aria-label="الموظف لرمز الاستعادة" className="!w-auto flex-1 min-w-[160px]"
                   value={resetCodeUser} onChange={(e) => setResetCodeUser(e.target.value)}>
@@ -3415,9 +3424,9 @@ export function SettingsSection({ c }: Any) {
 
           <div className="card3d p-4 mb-4">
           <h3 className="font-bold">السحابة والعمل دون اتصال</h3>
-          <p className="text-sm text-[#4A5A51] mt-1">بياناتك محفوظة على الخادم (سحابياً) وهي المرجع الأساسي. عند انقطاع الإنترنت يعرض التطبيق آخر نسخة محفوظة على الجهاز، ويمكنك تسجيل الفواتير والدفعات فتُحفظ محلياً بمعرّف فريد وتُزامَن تلقائياً عند عودة الاتصال دون تكرار أو خصم مزدوج. الحد الصادق: بيئة الاستضافة الحالية لا تسمح بتثبيت التطبيق كاملاً كـPWA يعمل من الصفر دون نت، فيلزم فتحه مرة واحدة باتصال على الأقل لتحميله وحفظ آخر بياناته.</p>
+          <p className="text-sm text-[#575046] mt-1">بياناتك محفوظة على الخادم (سحابياً) وهي المرجع الأساسي. عند انقطاع الإنترنت يعرض التطبيق آخر نسخة محفوظة على الجهاز، ويمكنك تسجيل الفواتير والدفعات فتُحفظ محلياً بمعرّف فريد وتُزامَن تلقائياً عند عودة الاتصال دون تكرار أو خصم مزدوج. الحد الصادق: بيئة الاستضافة الحالية لا تسمح بتثبيت التطبيق كاملاً كـPWA يعمل من الصفر دون نت، فيلزم فتحه مرة واحدة باتصال على الأقل لتحميله وحفظ آخر بياناته.</p>
         </div>
-        <p className="text-sm text-[#4A5A51]">صدّر نسخة كاملة من بيانات التشغيل (فواتير، عملاء، مخزون، متاجر، موظفون، موردون، إعدادات) كملف JSON واحتفظ بها خارج النظام. الاستعادة تستبدل بيانات التشغيل ولا تمس حسابات المستخدمين.</p>
+        <p className="text-sm text-[#575046]">صدّر نسخة كاملة من بيانات التشغيل (فواتير، عملاء، مخزون، متاجر، موظفون، موردون، إعدادات) كملف JSON واحتفظ بها خارج النظام. الاستعادة تستبدل بيانات التشغيل ولا تمس حسابات المستخدمين.</p>
           <button type="button" className="btn btn-ink w-full" disabled={busy} onClick={() => run(async () => {
             const backup = await api.backupExport({ actorId: user.id });
             download(`خميلة-نسخة-احتياطية-${todayStr()}.json`, JSON.stringify(backup, null, 2), "application/json;charset=utf-8");
@@ -3445,7 +3454,7 @@ export function SettingsSection({ c }: Any) {
               }} />
             </label>
           )}
-          <div className="stitch pt-3 text-sm text-[#4A5A51] space-y-1.5">
+          <div className="stitch pt-3 text-sm text-[#575046] space-y-1.5">
             <p><b>حالة التكاملات بصدق:</b></p>
             <p>· واتساب: إرسال يدوي wa.me يعمل الآن؛ الإرسال الآلي يحتاج WhatsApp Business Platform.</p>
             <p>· ZATCA: تجهيز بنيوي فقط حتى التأهيل الرسمي وشهادة CSID.</p>
@@ -3458,11 +3467,11 @@ export function SettingsSection({ c }: Any) {
       {tab === "audit" && (
         <section className="card3d p-4">
           <h3 className="font-bold mb-2">سجل النشاط Audit Log</h3>
-          {state.audit.length === 0 ? <p className="text-sm text-[#68766D]">لا نشاط مسجل بعد.</p>
-            : <ul className="divide-y divide-[#E4ECE6] text-sm">{state.audit.slice(0, 60).map((a: Any) => (
+          {state.audit.length === 0 ? <p className="text-sm text-[#7A7264]">لا نشاط مسجل بعد.</p>
+            : <ul className="divide-y divide-[#EFE7D8] text-sm">{state.audit.slice(0, 60).map((a: Any) => (
                 <li key={a.id} className="py-2.5">
-                  <b>{a.action}</b> <span className="text-[#68766D]">· {a.actor} · {timeAr(a.createdAt)}{a.entityId ? ` · ${a.entity} ${a.entityId}` : ""}</span>
-                  {(a.before || a.after) && <span className="block text-xs text-[#68766D] break-all" dir="ltr">
+                  <b>{a.action}</b> <span className="text-[#7A7264]">· {a.actor} · {timeAr(a.createdAt)}{a.entityId ? ` · ${a.entity} ${a.entityId}` : ""}</span>
+                  {(a.before || a.after) && <span className="block text-xs text-[#7A7264] break-all" dir="ltr">
                     {a.before ? `قبل: ${a.before.slice(0, 160)} ` : ""}{a.after ? `بعد: ${a.after.slice(0, 160)}` : ""}</span>}
                 </li>))}</ul>}
         </section>
@@ -3485,7 +3494,7 @@ function UserForm({ c, initial, onClose }: Any) {
         <Field label={initial.id ? "كلمة مرور جديدة خاصة به (فارغة للإبقاء)" : "كلمة مرور الموظف الخاصة * — تعرّفه عند الدخول"}>
           <div className="relative">
             <input aria-label="كلمة المرور" type={showPw ? "text" : "password"} dir="ltr" className="text-left !pl-11" value={f.password || ""} onChange={(e) => set("password", e.target.value)} />
-            <button type="button" aria-label={showPw ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"} className="absolute left-1 top-1 w-10 h-10 grid place-items-center text-[#68766D]" onClick={() => setShowPw(!showPw)}>
+            <button type="button" aria-label={showPw ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"} className="absolute left-1 top-1 w-10 h-10 grid place-items-center text-[#7A7264]" onClick={() => setShowPw(!showPw)}>
               {showPw ? <EyeOff size={18} /> : <Eye size={18} />}</button>
           </div>
         </Field>
@@ -3507,9 +3516,9 @@ function UserForm({ c, initial, onClose }: Any) {
           </div>
           <div className="grid sm:grid-cols-2 gap-2 mt-2">
             {Object.entries(PERMISSION_AR).map(([p, label]) => (
-              <label key={p} className="!mb-0 flex items-center gap-2.5 bg-white border border-[#DCE4DE] rounded-xl px-3.5 py-2.5 cursor-pointer">
-                <input type="checkbox" aria-label={label} className="!w-5 !h-5 accent-[#0B5C46]" checked={f.permissions.includes(p)} onChange={() => togglePerm(p)} />
-                <span className="text-sm font-semibold text-[#0E1F18]">{label}</span>
+              <label key={p} className="!mb-0 flex items-center gap-2.5 bg-white border border-[#E4DCCB] rounded-xl px-3.5 py-2.5 cursor-pointer">
+                <input type="checkbox" aria-label={label} className="!w-5 !h-5 accent-[#8C6D3F]" checked={f.permissions.includes(p)} onChange={() => togglePerm(p)} />
+                <span className="text-sm font-semibold text-[#141210]">{label}</span>
               </label>
             ))}
           </div>

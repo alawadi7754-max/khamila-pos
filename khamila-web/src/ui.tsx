@@ -36,7 +36,7 @@ export const MEASURE_FIELDS: [string, string][] = [
 /* رسم خطي صغير على صورة عباية: الخط الذهبي يبيّن موضع القياس دون قراءة العربية */
 export function MeasureDiagram({ field, size = 30 }: { field: string; size?: number }) {
   const label = MEASURE_FIELDS.find(([k]) => k === field)?.[1] || field;
-  const gold = "#084A38";
+  const gold = "#6E5527";
   const line = { stroke: gold, strokeWidth: 3, strokeLinecap: "round" as const, fill: "none" };
   const tick = { stroke: gold, strokeWidth: 2, strokeLinecap: "round" as const };
   const dot = (cx: number, cy: number) => <circle cx={cx} cy={cy} r={2.1} fill={gold} stroke="#fff" strokeWidth={0.8} />;
@@ -53,8 +53,8 @@ export function MeasureDiagram({ field, size = 30 }: { field: string; size?: num
       className="shrink-0" style={{ WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" } as Any}>
       <title>{`قياس ${label}`}</title>
       <path d="M18 6 Q24 10 30 6 L36 9 L43 34 L37 36 L35 24 L39 50 Q24 54 9 50 L13 24 L11 36 L5 34 L12 9 Z"
-        fill="#FFFFFF" stroke="#0E1F18" strokeWidth={1.6} strokeLinejoin="round" />
-      <path d="M18 6 Q24 10 30 6" fill="none" stroke="#0E1F18" strokeWidth={1.4} />
+        fill="#FFFFFF" stroke="#141210" strokeWidth={1.6} strokeLinejoin="round" />
+      <path d="M18 6 Q24 10 30 6" fill="none" stroke="#141210" strokeWidth={1.4} />
       {mark[field] || null}
     </svg>
   );
@@ -84,10 +84,10 @@ export const PERMISSION_AR: Record<string, string> = {
 export function Logo({ size = 44, dark = false }: { size?: number; dark?: boolean }) {
   return (
     <div className="flex flex-col items-center leading-none select-none" aria-label="KHAMILA">
-      <div className="serif-latin" style={{ fontSize: size * 0.66, color: dark ? "#EDF3EE" : "#0E1F18", lineHeight: 1 }}>
-        K<span style={{ color: "#B08A4F" }}>H</span>
+      <div className="serif-latin" style={{ fontSize: size * 0.66, color: dark ? "#F5EFE2" : "#141210", lineHeight: 1 }}>
+        K<span className="gold-text">H</span>
       </div>
-      <div className="serif-latin" style={{ fontSize: Math.max(8, size * 0.2), letterSpacing: ".42em", marginTop: 3, color: dark ? "#D8B878" : "#0B5C46" }}>
+      <div className="serif-latin" style={{ fontSize: Math.max(8, size * 0.2), letterSpacing: ".42em", marginTop: 3, color: dark ? "#D8B878" : "#6E5527" }}>
         KHAMILA
       </div>
     </div>
@@ -96,9 +96,9 @@ export function Logo({ size = 44, dark = false }: { size?: number; dark?: boolea
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return (
-    <div className="fixed inset-0 z-50 bg-[var(--bg)]" role="dialog" aria-modal="true" aria-label={title} style={{ backgroundImage: "radial-gradient(900px 420px at 88% -10%, rgba(11,92,70,.18), transparent 60%)" }}>
+    <div className="fixed inset-0 z-50 bg-[var(--bg)]" role="dialog" aria-modal="true" aria-label={title} style={{ backgroundImage: "radial-gradient(900px 420px at 88% -10%, rgba(201,162,90,.20), transparent 60%)" }}>
       <div className="h-full w-full overflow-y-auto fade-up">
-        <div className="sticky top-0 z-10 bg-[#F2F5F2]/90 backdrop-blur-md border-b border-[#DCE4DE]">
+        <div className="sticky top-0 z-10 bg-[#F6F1E6]/90 backdrop-blur-md border-b border-[#E4DCCB]">
           <div className={`mx-auto ${wide ? "max-w-4xl" : "max-w-2xl"} flex items-center gap-3 px-4 sm:px-5 py-3`}>
             <button type="button" aria-label="رجوع خطوة للخلف" onClick={onClose} className="btn btn-ghost !min-h-[42px] !px-3 shrink-0">
               <X size={17} /> رجوع
@@ -119,9 +119,9 @@ export function Field({ label, children }: { label: string; children: ReactNode 
 export function Empty({ icon, title, hint, action }: { icon: ReactNode; title: string; hint?: string; action?: ReactNode }) {
   return (
     <div className="card3d p-8 text-center fade-up">
-      <div className="mx-auto w-16 h-16 rounded-[20px] grid place-items-center ink-panel text-[#CBE0D4]">{icon}</div>
+      <div className="mx-auto w-16 h-16 rounded-[20px] grid place-items-center ink-panel text-[#E3D3AC]">{icon}</div>
       <p className="font-bold text-lg mt-4">{title}</p>
-      {hint && <p className="text-[#68766D] text-sm mt-1 max-w-sm mx-auto">{hint}</p>}
+      {hint && <p className="text-[#7A7264] text-sm mt-1 max-w-sm mx-auto">{hint}</p>}
       {action && <div className="mt-5 flex justify-center">{action}</div>}
     </div>
   );
@@ -145,7 +145,7 @@ export function BarcodeBars({ code, height = 44 }: { code: string; height?: numb
   return (
     <div aria-label={`باركود ${code}`}>
       <div className="flex items-stretch justify-center gap-[2px]" style={{ height }} dir="ltr">
-        {bars.map((w, i) => <span key={i} style={{ width: w, background: i % 2 ? "transparent" : "#0E1F18" }} />)}
+        {bars.map((w, i) => <span key={i} style={{ width: w, background: i % 2 ? "transparent" : "#141210" }} />)}
       </div>
       <div className="text-center text-xs num mt-1 tracking-widest">{code}</div>
     </div>
@@ -156,13 +156,13 @@ export function QrImg({ text, size = 120 }: { text: string; size?: number }) {
   const [src, setSrc] = useState("");
   useEffect(() => {
     let live = true;
-    QRCode.toDataURL(text, { width: size * 2, margin: 1, color: { dark: "#0E1F18", light: "#FFFFFF" } })
+    QRCode.toDataURL(text, { width: size * 2, margin: 1, color: { dark: "#141210", light: "#FFFFFF" } })
       .then((u) => { if (live) setSrc(u); }).catch(() => {});
     return () => { live = false; };
   }, [text, size]);
   return src
-    ? <img src={src} alt="رمز QR للطلب" width={size} height={size} className="mx-auto rounded-lg border border-[#DCE4DE]" />
-    : <div style={{ width: size, height: size }} className="mx-auto rounded-lg bg-[#EFF3F0] grid place-items-center text-[#68766D] text-xs">QR</div>;
+    ? <img src={src} alt="رمز QR للطلب" width={size} height={size} className="mx-auto rounded-lg border border-[#E4DCCB]" />
+    : <div style={{ width: size, height: size }} className="mx-auto rounded-lg bg-[#F3EEE3] grid place-items-center text-[#7A7264] text-xs">QR</div>;
 }
 
 export function download(name: string, content: string, type = "text/plain;charset=utf-8") {
@@ -176,7 +176,7 @@ export function exportCsv(name: string, rows: (string | number)[][]) {
   download(name, csv, "text/csv;charset=utf-8");
 }
 export function exportExcel(name: string, title: string, rows: (string | number)[][]) {
-  const trs = rows.map((r, i) => `<tr>${r.map((c) => `<td style="${i === 0 ? "font-weight:bold;background:#EFF3F0" : ""}">${String(c ?? "").replace(/</g, "&lt;")}</td>`).join("")}</tr>`).join("");
+  const trs = rows.map((r, i) => `<tr>${r.map((c) => `<td style="${i === 0 ? "font-weight:bold;background:#F3EEE3" : ""}">${String(c ?? "").replace(/</g, "&lt;")}</td>`).join("")}</tr>`).join("");
   download(name, `<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body dir="rtl"><h3>${title}</h3><table border="1">${trs}</table></body></html>`,
     "application/vnd.ms-excel;charset=utf-8");
 }
@@ -212,7 +212,7 @@ export function ImagePicker({ label, url, onPick, busy, contain }: { label: stri
       <label>{label}</label>
       <label className="!mb-0 flex items-center gap-3 bg-white border border-dashed border-[#D8CBB2] rounded-xl p-3 cursor-pointer min-h-[52px]">
         {url && !broken ? <img src={url} alt={label} className={`h-12 rounded-lg ${contain ? "w-auto max-w-[140px] object-contain" : "w-12 object-cover"}`} onError={() => setBroken(true)} /> : null}
-        <span className="text-sm font-semibold text-[#084A38]">{busy ? "جارٍ الرفع…" : url ? "تغيير الصورة" : "اختيار صورة من الجهاز"}</span>
+        <span className="text-sm font-semibold text-[#6E5527]">{busy ? "جارٍ الرفع…" : url ? "تغيير الصورة" : "اختيار صورة من الجهاز"}</span>
         <input type="file" accept="image/*" className="hidden" aria-label={label}
           onChange={(e) => { const f = e.target.files?.[0]; if (f) onPick(f); e.target.value = ""; }} />
       </label>
@@ -221,7 +221,7 @@ export function ImagePicker({ label, url, onPick, busy, contain }: { label: stri
 }
 
 export function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
-  return <input aria-label={placeholder} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} className="!rounded-[18px] !py-3.5 !px-4 shadow-[0_10px_24px_-16px_rgba(14,47,36,.45)]" />;
+  return <input aria-label={placeholder} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} className="!rounded-[18px] !py-3.5 !px-4 shadow-[0_10px_24px_-16px_rgba(30,25,18,.45)]" />;
 }
 
 export function SectionHead({ title, sub, action }: { title: string; sub?: string; action?: ReactNode }) {
@@ -229,7 +229,7 @@ export function SectionHead({ title, sub, action }: { title: string; sub?: strin
     <div className="flex items-end justify-between gap-3 mb-4 fade-up">
       <div className="flex-1 min-w-0">
         <h2 className="text-[27px] font-bold leading-snug">{title}</h2>
-        {sub && <p className="text-[#68766D] text-sm mt-1">{sub}</p>}
+        {sub && <p className="text-[#7A7264] text-sm mt-1">{sub}</p>}
         <div className="gold-thread w-20 mt-2.5" />
       </div>
       {action && <div className="shrink-0">{action}</div>}
@@ -336,11 +336,11 @@ export function buttonsColor(yes: boolean, cfg: Any): string {
   return yes ? (cfg?.colors?.buttonsYes || "#1565C0") : (cfg?.colors?.buttonsNo || "#7C3AED");
 }
 export function ColorChip({ label, color, big }: Any) {
-  if (color === "neutral") return <span className={`inline-flex items-center rounded-lg border border-[#D8C9A8] bg-[#FFFFFF] text-[#0E1F18] px-2.5 py-1 font-bold ${big ? "text-base" : ""}`}>{label}</span>;
+  if (color === "neutral") return <span className={`inline-flex items-center rounded-lg border border-[#D8C9A8] bg-[#FFFFFF] text-[#141210] px-2.5 py-1 font-bold ${big ? "text-base" : ""}`}>{label}</span>;
   if (!color) return <span className="inline-flex items-center rounded-lg border-2 border-dashed border-[#C9BFA9] px-2.5 py-1 font-bold" style={{ WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" } as Any}>{label}</span>;
   const dark = color.toUpperCase() !== "#F5C518";
   return <span className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-bold ${big ? "text-base" : ""}`}
-    style={{ background: color, color: dark ? "#fff" : "#0E1F18", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" } as Any}>
+    style={{ background: color, color: dark ? "#fff" : "#141210", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" } as Any}>
     <span aria-hidden="true" className="w-3 h-3 rounded-full border-2 border-white/80 shrink-0" />{label}</span>;
 }
 export function PrintDot({ payload, withTime }: Any) {
@@ -359,8 +359,8 @@ export function ColorStripes({ payload, cfg }: Any) {
   const bar = (label: string, color: string | null, icon?: ReactNode) => (
     <div className="w-full min-w-0 text-center font-bold py-2 px-1.5 rounded-lg border border-black/15 flex items-center justify-center gap-1 leading-snug"
       style={(color
-        ? { background: color, color: color.toUpperCase() === "#F5C518" ? "#0E1F18" : "#fff", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }
-        : { background: "repeating-linear-gradient(45deg,#fff 0 8px,#EFE9DD 8px 16px)", color: "#4A5A51", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }) as Any}>
+        ? { background: color, color: color.toUpperCase() === "#F5C518" ? "#141210" : "#fff", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }
+        : { background: "repeating-linear-gradient(45deg,#fff 0 8px,#EFE9DD 8px 16px)", color: "#575046", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }) as Any}>
       {icon}<span className="min-w-0">{label}</span>
     </div>
   );
@@ -419,7 +419,7 @@ export function NeutralChips({ payload, cfg }: Any) {
   );
 }
 export const neutralChipCls = (on: boolean) =>
-  `chip justify-center !py-2.5 !rounded-[14px] font-bold min-w-0 ${on ? "!bg-[#0A1A13] !text-[#EDF3EE] !border-[#0B5C46] shadow-[0_0_0_3px_rgba(11,92,70,.35),0_12px_22px_-12px_rgba(8,26,19,.65)]" : "!bg-[#FFFFFF] !text-[#0E1F18] !border-[#D3DED6]"}`;
+  `chip justify-center !py-2.5 !rounded-[14px] font-bold min-w-0 ${on ? "!bg-[#100E0C] !text-[#F5EFE2] !border-[#8C6D3F] shadow-[0_0_0_3px_rgba(140,109,63,.35),0_12px_22px_-12px_rgba(16,13,10,.65)]" : "!bg-[#FFFFFF] !text-[#141210] !border-[#E0D6C2]"}`;
 
 /* تجهيز صورة موديل لتحليل AI: تصغير إلى 1280px JPEG حتى تصل بسرعة
    ووضوح كافٍ دون تجاوز حدود الإرسال، من الكاميرا أو المعرض. */
