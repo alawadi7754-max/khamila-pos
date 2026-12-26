@@ -1,0 +1,38 @@
+{
+  "name": "khamila-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "KH | KHAMILA — نسخة الويب المطابقة من تطبيق خميلة (نفس الكود والأصول، طبقة نقل Vercel فقط)",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "deploy:cloudflare": "node scripts/deploy-cloudflare.mjs"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.15.15",
+    "@tanstack/react-query": "5.100.10",
+    "@vercel/blob": "^2.0.0",
+    "drizzle-orm": "0.45.2",
+    "lucide-react": "^0.469.0",
+    "qrcode": "^1.5.4",
+    "react": "19.2.5",
+    "react-dom": "19.2.5",
+    "recharts": "2.15.3",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.13",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "4.1.13",
+    "tailwindcss-safe-area": "1.3.0",
+    "typescript": "5.6.3",
+    "vite": "^6.0.7"
+  }
+}

@@ -1,0 +1,225 @@
+/* محرك تشغيل الويب: ينفّذ نفس أكشنز خميلة المنسوخة حرفياً (server/actions.ts)
+   على قاعدة SQLite بنفس المخطط والترحيلات.
+   التخزين الدائم بأولوية:
+   1) Turso/libSQL عند توفر TURSO_DATABASE_URL (+ TURSO_AUTH_TOKEN) — الأفضل.
+   2) ملف SQLite مشفّر AES-256-GCM على Vercel Blob عند توفر BLOB_READ_WRITE_TOKEN
+      (الموجود أصلاً في مشروع Vercel الحالي) — يُنزَّل ويُرفع مع كل عملية كتابة.
+   3) ملف محلي ./khamila-local.db للتطوير فقط. */
+import { createClient, type Client } from "@libsql/client";
+import { drizzle } from "drizzle-orm/libsql";
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync, unlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import * as schema from "./schema.js";
+import { MIGRATIONS } from "./migrations.js";
+import type { Ctx } from "./sdk-shim.js";
+
+/* قاعدة البيانات تُحفظ بإصدارات: كل كتابة ملف جديد باسم فريد، والقراءة تأخذ
+   الأحدث دائماً. الاستبدال على الاسم نفسه كان يُقرأ أحياناً من ذاكرة CDN
+   قديمة فتختفي جلسة الدخول أو مصممة حُفظت للتو («انتهت الجلسة» /
+   «المصممة غير موجودة»). الاسم القديم khamila-db.enc يبقى مرشحاً للقراءة
+   حتى أول كتابة بالإصدار الجديد فلا تضيع البيانات الحالية. */
+const DB_BLOB_PATH = "khamila-db.enc";
+const DB_BLOB_PREFIX = "khamila-db-";
+let queue: Promise<unknown> = Promise.resolve();
+export function serialize<T>(fn: () => Promise<T>): Promise<T> {
+  const run = queue.then(fn, fn);
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+function blobToken() {
+  return process.env.BLOB_READ_WRITE_TOKEN || "";
+}
+function deriveKey() {
+  return createHash("sha256").update(blobToken() + "|khamila-db-v1", "utf8").digest();
+}
+function encryptDb(buf: Buffer): Buffer {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", deriveKey(), iv);
+  const data = Buffer.concat([cipher.update(buf), cipher.final()]);
+  return Buffer.from(JSON.stringify({
+    v: 1, iv: iv.toString("base64"),
+    tag: cipher.getAuthTag().toString("base64"), data: data.toString("base64"),
+  }), "utf8");
+}
+function decryptDb(buf: Buffer): Buffer {
+  const env = JSON.parse(buf.toString("utf8"));
+  const decipher = createDecipheriv("aes-256-gcm", deriveKey(), Buffer.from(env.iv, "base64"));
+  decipher.setAuthTag(Buffer.from(env.tag, "base64"));
+  return Buffer.concat([decipher.update(Buffer.from(env.data, "base64")), decipher.final()]);
+}
+
+async function listDbVersions() {
+  const { list } = await import("@vercel/blob");
+  const { blobs } = await list({ prefix: "khamila-db", limit: 100 });
+  return blobs
+    .filter((b) => b.pathname === DB_BLOB_PATH || (b.pathname.startsWith(DB_BLOB_PREFIX) && b.pathname.endsWith(".enc")))
+    .sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime()
+      || b.pathname.localeCompare(a.pathname));
+}
+async function downloadDbFile(path: string): Promise<boolean> {
+  const versions = await listDbVersions();
+  const found = versions[0];
+  if (!found) return false;
+  // رابط فريد لكل إصدار + كسر ذاكرة صريح: لا قراءة قديمة أبداً
+  const bust = `khv=${new Date(found.uploadedAt).getTime()}`;
+  const url = found.url + (found.url.includes("?") ? "&" : "?") + bust;
+  let res = await fetch(url, { cache: "no-store" });
+  if (!res.ok && found.downloadUrl) res = await fetch(found.downloadUrl, { cache: "no-store" });
+  if (!res.ok) throw new Error("تعذّر تحميل قاعدة البيانات من التخزين");
+  writeFileSync(path, decryptDb(Buffer.from(await res.arrayBuffer())));
+  return true;
+}
+async function uploadDbFile(path: string) {
+  const { put, del } = await import("@vercel/blob");
+  const name = `${DB_BLOB_PREFIX}${Date.now()}-${randomBytes(4).toString("hex")}.enc`;
+  await put(name, encryptDb(readFileSync(path)), {
+    access: "public", addRandomSuffix: false, allowOverwrite: false,
+    contentType: "application/octet-stream", cacheControlMaxAge: 0,
+  });
+  // تنظيف الإصدارات القديمة مع إبقاء أحدث 3 نسخ احتياطاً (أفضل جهد)
+  try {
+    const versions = await listDbVersions();
+    const stale = versions.slice(3);
+    if (stale.length) await del(stale.map((b) => b.url));
+  } catch { /* التنظيف لا يعطّل الحفظ */ }
+}
+
+async function applyMigrations(client: Client) {
+  await client.execute(
+    "CREATE TABLE IF NOT EXISTS kh_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)",
+  );
+  await client.execute(
+    "CREATE TABLE IF NOT EXISTS kh_blobs (key TEXT PRIMARY KEY, content_type TEXT NOT NULL, data TEXT NOT NULL)",
+  );
+  const done = await client.execute("SELECT name FROM kh_migrations");
+  const applied = new Set(done.rows.map((r) => String(r.name)));
+  for (const m of MIGRATIONS) {
+    if (applied.has(m.name)) continue;
+    for (const stmt of m.sql.split("--> statement-breakpoint")) {
+      const sql = stmt.trim();
+      if (!sql) continue;
+      try {
+        await client.execute(sql);
+      } catch (e: any) {
+        const msg = String(e?.message || e);
+        if (!/already exists|duplicate column/i.test(msg)) throw e;
+      }
+    }
+    await client.execute({
+      sql: "INSERT OR IGNORE INTO kh_migrations (name, applied_at) VALUES (?, ?)",
+      args: [m.name, new Date().toISOString()],
+    });
+  }
+}
+
+export interface DbSession {
+  ctx: Ctx;
+  client: Client;
+  commit: () => Promise<void>;
+  close: () => void;
+}
+
+export async function openSession(): Promise<DbSession> {
+  const tursoUrl = process.env.TURSO_DATABASE_URL || process.env.DATABASE_URL || "";
+  let client: Client;
+  let filePath = "";
+  let blobBacked = false;
+
+  if (tursoUrl) {
+    client = createClient({ url: tursoUrl, authToken: process.env.TURSO_AUTH_TOKEN || undefined });
+  } else if (blobToken()) {
+    blobBacked = true;
+    filePath = join(tmpdir(), `khamila-${process.pid}-${Date.now()}.db`);
+    await downloadDbFile(filePath);
+    client = createClient({ url: `file:${filePath}` });
+  } else {
+    filePath = process.env.KHAMILA_LOCAL_DB || join(process.cwd(), "khamila-local.db");
+    client = createClient({ url: `file:${filePath}` });
+  }
+
+  await applyMigrations(client);
+  const db = drizzle(client, { schema });
+
+  const ctx: Ctx = {
+    db: () => db,
+    blobs: {
+      async put(key, bytes, opts) {
+        await client.execute({
+          sql: "INSERT INTO kh_blobs (key, content_type, data) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET content_type = excluded.content_type, data = excluded.data",
+          args: [key, opts?.contentType || "application/octet-stream", Buffer.from(bytes).toString("base64")],
+        });
+      },
+      async getUrl(key) {
+        return `/api/blob?key=${encodeURIComponent(key)}`;
+      },
+    },
+    inference: {
+      async complete(prompt, opts) {
+        return inferenceComplete(prompt, opts);
+      },
+    },
+    invalidateQueries() {
+      /* على الويب يعيد العميل الجلب بعد كل عملية كما في الأصل */
+    },
+  };
+
+  return {
+    ctx,
+    client,
+    async commit() {
+      if (blobBacked && filePath && existsSync(filePath)) {
+        try { await client.execute("PRAGMA wal_checkpoint(TRUNCATE)"); } catch { /* لا WAL */ }
+        await uploadDbFile(filePath);
+      }
+    },
+    close() {
+      try { client.close(); } catch { /* مغلق */ }
+      if (blobBacked && filePath) {
+        for (const suffix of ["", "-wal", "-shm", "-journal"]) {
+          try { unlinkSync(filePath + suffix); } catch { /* غير موجود */ }
+        }
+      }
+    },
+  };
+}
+
+/* مساعد KH AI: يعمل عند ضبط AI_API_KEY (واجهة متوافقة مع OpenAI).
+   دون مفتاح يرمي خطأ فتظهر الإجابات الاحتياطية من البيانات الحقيقية
+   المكتوبة أصلاً داخل الأكشنز — لا إجابات مخترعة. */
+async function inferenceComplete(prompt: string, opts: {
+  schema: any; system?: string; images?: any[]; timeout_secs?: number;
+}): Promise<any> {
+  const apiKey = process.env.AI_API_KEY || process.env.OPENAI_API_KEY || "";
+  if (!apiKey) throw new Error("AI_NOT_CONFIGURED");
+  const base = (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
+  const model = process.env.AI_MODEL || "gpt-4o-mini";
+  const isText = !!opts.schema?.safeParse?.("x")?.success;
+  const content: any[] = [{ type: "text", text: prompt }];
+  for (const img of opts.images || []) {
+    content.push({
+      type: "image_url",
+      image_url: { url: `data:${img.mimeType};base64,${img.dataBase64}` },
+    });
+  }
+  const res = await fetch(`${base}/chat/completions`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+    signal: AbortSignal.timeout((opts.timeout_secs || 60) * 1000),
+    body: JSON.stringify({
+      model,
+      messages: [
+        ...(opts.system ? [{ role: "system", content: opts.system }] : []),
+        { role: "user", content },
+      ],
+      ...(isText ? {} : { response_format: { type: "json_object" } }),
+    }),
+  });
+  if (!res.ok) throw new Error(`AI_HTTP_${res.status}`);
+  const data: any = await res.json();
+  const text = data?.choices?.[0]?.message?.content || "";
+  if (isText) return text;
+  return opts.schema.parse(JSON.parse(text));
+}

@@ -1,0 +1,23 @@
+CREATE TABLE wholesale_docs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,
+  number TEXT NOT NULL UNIQUE,
+  customer_name TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  items TEXT NOT NULL DEFAULT '[]',
+  subtotal REAL NOT NULL DEFAULT 0,
+  discount REAL NOT NULL DEFAULT 0,
+  tax_amount REAL NOT NULL DEFAULT 0,
+  total REAL NOT NULL DEFAULT 0,
+  paid REAL NOT NULL DEFAULT 0,
+  remaining REAL NOT NULL DEFAULT 0,
+  prep_days INTEGER NOT NULL DEFAULT 0,
+  delivery_date TEXT NOT NULL DEFAULT '',
+  terms TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'active',
+  employee TEXT NOT NULL DEFAULT '',
+  branch_id INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);

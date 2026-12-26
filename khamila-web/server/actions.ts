@@ -1,0 +1,2823 @@
+import { defineAction, z, type ActionsModule, type Ctx } from "./sdk-shim.js";
+import { asc, desc, eq } from "drizzle-orm";
+import * as schema from "./schema.js";
+
+const anyRes = z.any();
+const loose = <T extends Record<string, z.ZodType>>(shape: T) => z.looseObject(shape);
+const num = z.number().optional();
+const str = z.string().optional();
+
+export const PERMISSIONS = [
+  "view_invoices","create_invoice","edit_invoice","cancel_invoice","view_prices","edit_prices",
+  "record_payment","refund_payment","deferred_payment","view_profits","view_expenses","close_day",
+  "manage_inventory","adjust_inventory","manage_staff","view_salaries","manage_suppliers",
+  "manage_stores","manage_settings","view_reports","export_data","manage_users",
+] as const;
+
+const DEFAULT_SETTINGS: Record<string, unknown> = {
+  businessName: "خميلة", invoiceLogoBlob: "", businessNameEn: "KHAMILA", phone: "", address: "", website: "",
+  vatNumber: "", taxEnabled: false, taxRate: 15, pricesIncludeTax: true, showTaxOnInvoice: true,
+  currency: "ر.س", lateDays: 7, notificationSound: true, printSize: "80", footerText: "شكراً لثقتكم بخميلة — Crafted for Excellence",
+  soundCfg: { v: 2, introEnabled: true, introStyle: "embroidery", introVolume: 85, notificationEnabled: true,
+    notificationStyle: "royal", notificationVolume: 85, vibration: true },
+  showRemainingInTracking: true, zatcaStatus: "not_onboarded",
+  whatsappTemplate: "مرحباً {name}، طلبك في خميلة رقم {number} حالته: {status}. رابط المتابعة: {link}",
+  alterationTypes: ["تعديل الطول","تعديل العرض","تعديل طول الكم","تعديل الكلوش","تعديل الأساور","تركيب أزرار","تركيب سحاب","إقفال العباية","تعديل فتحة الكم","تعديل الكتف","تعديل الخصر","تعديل إضافات أخرى"],
+  expenseCategories: ["إيجار","كهرباء","ماء","إنترنت","صيانة","مشتريات","نقل وشحن","أدوات خياطة","مصروفات تشغيلية","مصروفات إدارية","ضيافة وإكراميات","أخرى"],
+  formCfg: {},
+  invoice: { showLogo: true, showPhone: true, showAddress: true, showWebsite: true, showTaxNumber: true,
+    showBarcode: true, showQr: true, showMeasurements: true, showAdditions: true, showPayment: true,
+    showRemaining: true, showCustomerPhone: true, showDueDate: true, showNotes: true, showModelImage: true,
+    fontScale: 100, copies: 1, autoPrintTailoring: false, autoPrintAlteration: false, autoPrintStore: true,
+    whatsappPrompt: true, showColorLegend: true,
+    colors: { veilEdge: "#2E9E5B", veilPlain: "#D32F2F", buttonsYes: "#1565C0", buttonsNo: "#7C3AED", klosh: "#E65100" }, fieldOrder: ["customer", "details", "items", "totals", "barcode"] },
+  print: { size: "80", sizeTailoring: "", sizeAlteration: "", sizeStore: "", customWidthMm: 80, customHeightMm: 0, marginMm: 4 },
+  scanner: { cameraEnabled: true, wedgeEnabled: true, suffix: "enter", speedThresholdMs: 50,
+    preferredCamera: "environment", beep: true, vibrate: true, confirmAdvance: true },
+  /* جدول مقاسات العبايات بالإنش (الطول الكلي/محيط الصدر الكامل/طول الكم) — داخلي للمساعد فقط، لا يظهر في الواجهة.
+     صفوف 50–60 هي جدول المستخدم الرسمي حرفياً (src:"user"). صفوف الأربعينات وما فوق 60 مكمّلة (src:"ref")
+     من جداول مقاسات عبايات خليجية منشورة ومتسقة مع نمط جدول المستخدم: رقم المقاس = الطول بالإنش،
+     طول الكم يزيد 1 إنش لكل مقاسين، ومحيط الصدر يتدرج بنحو 2–3 إنش لكل مقاسين
+     (مصادر: app.mqas.app/templates/abaya-size-chart، emarati.co.uk جداول 50–62، alishbahabaya.com، store.nafisashams.com).
+     الكتف/فتحة الكم قيم مرافقة تقديرية في كل الصفوف. */
+  sizeChart: [
+    { size: 40, length: 40, chest: 34, sleeve: 20, shoulder: 13, sleeveOpening: 7, src: "ref" },
+    { size: 42, length: 42, chest: 36, sleeve: 21, shoulder: 13.5, sleeveOpening: 7, src: "ref" },
+    { size: 44, length: 44, chest: 38, sleeve: 22, shoulder: 14, sleeveOpening: 7.5, src: "ref" },
+    { size: 46, length: 46, chest: 40, sleeve: 23, shoulder: 14.5, sleeveOpening: 7.5, src: "ref" },
+    { size: 48, length: 48, chest: 42, sleeve: 24, shoulder: 14.5, sleeveOpening: 8, src: "ref" },
+    { size: 50, length: 50, chest: 44, sleeve: 25, shoulder: 15, sleeveOpening: 8, src: "user" },
+    { size: 52, length: 52, chest: 46, sleeve: 26, shoulder: 15.5, sleeveOpening: 8.5, src: "user" },
+    { size: 54, length: 54, chest: 50, sleeve: 27, shoulder: 16, sleeveOpening: 8.5, src: "user" },
+    { size: 56, length: 56, chest: 52, sleeve: 28, shoulder: 16.5, sleeveOpening: 9, src: "user" },
+    { size: 58, length: 58, chest: 56, sleeve: 29, shoulder: 17, sleeveOpening: 9, src: "user" },
+    { size: 60, length: 60, chest: 58, sleeve: 30, shoulder: 17.5, sleeveOpening: 9.5, src: "user" },
+    { size: 61, length: 61, chest: 59.5, sleeve: 30.5, shoulder: 17.8, sleeveOpening: 9.5, src: "ref" },
+    { size: 62, length: 62, chest: 61, sleeve: 31, shoulder: 18, sleeveOpening: 10, src: "ref" },
+    { size: 64, length: 64, chest: 64, sleeve: 32, shoulder: 18.5, sleeveOpening: 10, src: "ref" },
+    { size: 66, length: 66, chest: 67, sleeve: 33, shoulder: 19, sleeveOpening: 10.5, src: "ref" },
+  ],
+  registeredDevices: [],
+  gmailLink: { email: "", linkedAt: "", autoBackup: "off", lastBackupAt: "" },
+};
+
+function parse<T>(s: string | null | undefined, fallback: T): T {
+  if (!s) return fallback;
+  try { return JSON.parse(s) as T; } catch { return fallback; }
+}
+function randomUUID(): string {
+  const c = (globalThis as any).crypto;
+  if (c?.randomUUID) return c.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (ch) => {
+    const r = Math.floor(Math.random() * 16);
+    return (ch === "x" ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+function hashCode(code: string, salt: string) {
+  // تجزئة بطيئة متكررة لرمز قصير حتى لا يُخترق بالتخمين دون اتصال
+  let h = code;
+  for (let i = 0; i < 60; i++) h = hashPw(h, salt + i);
+  return h;
+}
+function hashPw(password: string, salt: string) {
+  // Salted, iterated cyrb53 — passwords never stored in plain text.
+  let h1 = 0xdeadbeef ^ salt.length, h2 = 0x41c6ce57 ^ salt.length;
+  const str = `${salt}:${password}`;
+  for (let round = 0; round < 4000; round++) {
+    for (let i = 0; i < str.length; i++) {
+      const ch = str.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  }
+  return (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0");
+}
+/* منع تكرار عمليات المزامنة: علامة فريدة لكل عملية تُختم بنتيجتها بعد النجاح
+   (انظر مغلّف الأكشنز أسفل الملف). علامة بلا نتيجة = محاولة فشلت/انقطعت قبل
+   الاكتمال، فتُحذف وتُعاد المحاولة بدل اعتبارها منجزة وضياع البيانات. */
+async function dupOp(ctx: Ctx, args: any, actorId: number): Promise<boolean> {
+  const opId = args?.clientOpId ? String(args.clientOpId) : "";
+  if (!opId) return false;
+  const db = ctx.db<typeof schema>();
+  const rows = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, opId));
+  const mine = rows.filter((r) => r.entity === "offline-op" && r.actor === String(actorId));
+  if (mine.some((r) => r.after)) return true;
+  for (const r of mine) await db.delete(schema.auditLog).where(eq(schema.auditLog.id, r.id));
+  await db.insert(schema.auditLog).values({ actor: String(actorId), action: "offline-op", entity: "offline-op", entityId: opId });
+  return false;
+}
+function normPhone(p: string) {
+  let d = (p || "").replace(/[^\d+]/g, "");
+  if (d.startsWith("+966")) d = "0" + d.slice(4);
+  else if (d.startsWith("966") && d.length > 9) d = "0" + d.slice(3);
+  return d;
+}
+const r2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
+
+async function getSettings(ctx: Ctx): Promise<Record<string, any>> {
+  const db = ctx.db<typeof schema>();
+  const rows = await db.select().from(schema.settings);
+  const out: Record<string, any> = { ...DEFAULT_SETTINGS };
+  for (const r of rows) out[r.k] = parse(r.v, r.v);
+  return out;
+}
+const SECRET_SETTING_KEYS = ["passwordReset", "portal_code_guard", "portal_sessions", "login_guard", "sizeChart", "session_secret"];
+function publicSettings(s: Record<string, any>): Record<string, any> {
+  const out = { ...s };
+  for (const k of SECRET_SETTING_KEYS) delete out[k];
+  return out;
+}
+async function audit(ctx: Ctx, actor: string, action: string, entity: string, entityId: string | number, before: unknown, after: unknown) {
+  const db = ctx.db<typeof schema>();
+  await db.insert(schema.auditLog).values({
+    actor, action, entity, entityId: String(entityId),
+    before: before ? JSON.stringify(before).slice(0, 4000) : "",
+    after: after ? JSON.stringify(after).slice(0, 4000) : "",
+  });
+}
+type UserRow = typeof schema.users.$inferSelect;
+/* توكن جلسة موقّع من الخادم: kh1.<userId>.<issuedMs>.<uuid>.<sig>
+   التوقيع مربوط بسرّ خادمي وببصمة كلمة مرور المستخدم، فتغيير كلمة المرور
+   يُبطل كل التوكنات. فائدته: إن ضاع سجل الجلسة من قاعدة البيانات (استبدال
+   ملف القاعدة بنسخة أقدم في استضافة الويب) يُعاد إنشاؤه تلقائياً بدل أن
+   يفاجأ المستخدم بـ«انتهت الجلسة» وهو داخل التطبيق. الجلسة المُلغاة صراحة
+   (تسجيل خروج/إنهاء جهاز/استعادة كلمة مرور) سجلها موجود وغير نشط فلا تُشفى. */
+async function sessionSecret(ctx: Ctx): Promise<string> {
+  let secret = await getSecretSetting(ctx, "session_secret", "");
+  if (!secret || typeof secret !== "string" || secret.length < 16) {
+    secret = randomUUID() + randomUUID();
+    await setSecretSetting(ctx, "session_secret", secret);
+  }
+  return secret;
+}
+function signSession(secret: string, user: UserRow, issued: number, uuid: string) {
+  return hashCode(`${user.id}.${issued}.${uuid}.${user.passwordHash.slice(0, 16)}`, secret);
+}
+async function createSession(ctx: Ctx, user: UserRow, device: string): Promise<string> {
+  const db = ctx.db<typeof schema>();
+  const issued = Date.now();
+  const uuid = randomUUID();
+  const sessionId = `kh1.${user.id}.${issued}.${uuid}.${signSession(await sessionSecret(ctx), user, issued, uuid)}`;
+  await db.insert(schema.sessions).values({ id: sessionId, userId: user.id, device: device || "" });
+  return sessionId;
+}
+async function healSession(ctx: Ctx, user: UserRow, sessionId: string): Promise<boolean> {
+  const m = /^kh1\.(\d+)\.(\d+)\.([0-9a-f-]{36})\.([0-9a-f]{16})$/.exec(sessionId);
+  if (!m || Number(m[1]) !== user.id) return false;
+  const issued = Number(m[2]);
+  if (!issued || Date.now() - issued > 90 * 24 * 60 * 60_000 || issued > Date.now() + 60_000) return false;
+  if (signSession(await sessionSecret(ctx), user, issued, m[3]!) !== m[4]) return false;
+  const db = ctx.db<typeof schema>();
+  await db.insert(schema.sessions).values({ id: sessionId, userId: user.id, device: "" })
+    .onConflictDoNothing();
+  const [row] = await db.select().from(schema.sessions).where(eq(schema.sessions.id, sessionId));
+  return !!row && !!row.active && row.userId === user.id;
+}
+async function requireActor(ctx: Ctx, args: { actorId?: number; sessionId?: string }, permission?: string): Promise<UserRow> {
+  const db = ctx.db<typeof schema>();
+  const all = await db.select().from(schema.users);
+  if (all.length === 0) throw new Error("لم يتم إنشاء حساب المدير بعد");
+  const user = all.find((u) => u.id === args.actorId);
+  if (!user || !user.active) throw new Error("جلسة غير صالحة، سجّل الدخول من جديد");
+  // The actor is only trusted with the server-issued session token from login.
+  if (!args.sessionId) throw new Error("جلسة غير موثّقة، سجّل الدخول من جديد");
+  const [session] = await db.select().from(schema.sessions).where(eq(schema.sessions.id, args.sessionId));
+  if (!session) {
+    // سجل الجلسة مفقود (لا مُلغى): توكن موقّع صحيح يُعيد إنشاءه ويكمل العمل
+    if (!(await healSession(ctx, user, args.sessionId)))
+      throw new Error("انتهت الجلسة، سجّل الدخول من جديد");
+  } else if (!session.active || session.userId !== user.id) {
+    throw new Error("انتهت الجلسة، سجّل الدخول من جديد");
+  } else if (Date.now() - new Date(session.lastSeenAt).getTime() > 5 * 60_000) {
+    // تجديد الجلسة أثناء الاستخدام، بكتابة متباعدة لا مع كل طلب
+    await db.update(schema.sessions).set({ lastSeenAt: new Date() }).where(eq(schema.sessions.id, session.id));
+  }
+  if (permission && user.role !== "super_admin") {
+    const perms = parse<string[]>(user.permissions, []);
+    if (!perms.includes(permission)) throw new Error("ليس لديك صلاحية تنفيذ هذه العملية");
+  }
+  return user;
+}
+async function requireAny(ctx: Ctx, args: { actorId?: number; sessionId?: string }, permissions: string[]): Promise<UserRow> {
+  const user = await requireActor(ctx, args);
+  if (user.role !== "super_admin") {
+    const perms = parse<string[]>(user.permissions, []);
+    if (!permissions.some((p) => perms.includes(p))) throw new Error("ليس لديك صلاحية تنفيذ هذه العملية");
+  }
+  return user;
+}
+function assertBranch(actor: UserRow, branchId: number | null | undefined) {
+  if (actor.role !== "super_admin" && actor.branchId != null && branchId != null && actor.branchId !== branchId) {
+    throw new Error("هذا السجل يخص فرعاً آخر");
+  }
+}
+function publicUser(u: UserRow) {
+  return { id: u.id, displayName: u.displayName, role: u.role,
+    permissions: parse<string[]>(u.permissions, []), branchId: u.branchId, active: !!u.active,
+    lastLoginAt: u.lastLoginAt?.toISOString() ?? null, createdAt: u.createdAt.toISOString() };
+}
+/* الدخول بكلمة المرور فقط: كلمة كل موظف تعرّفه، لذا تُمنع الكلمات المكررة
+   بين الموظفين عند الإنشاء/التغيير/الاستعادة، وتبقى مجزّأة بملح لكل حساب. */
+function passwordMatches(u: UserRow, pw: string) {
+  return hashPw(pw, u.salt) === u.passwordHash || hashPw(pw.trim(), u.salt) === u.passwordHash;
+}
+function assertPasswordUnique(all: UserRow[], pw: string, excludeId?: number) {
+  if (all.some((u) => u.id !== excludeId && passwordMatches(u, pw)))
+    throw new Error("كلمة المرور مستخدمة لموظف آخر — لكل موظف كلمة مرور مختلفة تعرّفه عند الدخول");
+}
+/* خانة دخول واحدة: كلمة المرور تحدد موظفاً أو متجراً، فلا تتكرر كلمة
+   بين موظف ومتجر أبداً حتى لا يلتبس الدخول. */
+async function assertPasswordNotStoreCode(ctx: Ctx, pw: string) {
+  const db = ctx.db<typeof schema>();
+  const norm = normPortalCode(pw);
+  const stores = await db.select().from(schema.stores);
+  const clash = stores.find((st) => st.portalCodeHash && st.portalCodeSalt
+    && hashPw(norm, st.portalCodeSalt) === st.portalCodeHash);
+  if (clash) throw new Error(`كلمة المرور مستخدمة رمزاً لمتجر «${clash.name}» — اختر كلمة مختلفة لأن خانة الدخول واحدة`);
+}
+async function assertCodeNotUserPassword(ctx: Ctx, code: string) {
+  const db = ctx.db<typeof schema>();
+  const users = await db.select().from(schema.users);
+  if (users.some((u) => passwordMatches(u, code)))
+    throw new Error("هذا الرمز مستخدم كلمة مرور لموظف — اختر رمزاً مختلفاً لأن خانة الدخول واحدة");
+}
+async function blobUrl(ctx: Ctx, key: string | null) {
+  if (!key) return null;
+  try { return await ctx.blobs.getUrl(key); } catch { return null; }
+}
+
+async function fullState(ctx: Ctx, actor: UserRow) {
+  const db = ctx.db<typeof schema>();
+  const [settingsObj, branches, users, sessions, customers, history, stores, models, items, movements,
+    invoices, payments, expenses, staff, staffTx, suppliers, purchases, supplierPayments, closings, auditRows, settlements, advances, notifReads, wholesale] =
+    await Promise.all([
+      getSettings(ctx),
+      db.select().from(schema.branches).orderBy(asc(schema.branches.id)),
+      db.select().from(schema.users).orderBy(asc(schema.users.id)),
+      db.select().from(schema.sessions).orderBy(desc(schema.sessions.id)).limit(50),
+      db.select().from(schema.customers).orderBy(desc(schema.customers.updatedAt)),
+      db.select().from(schema.measurementHistory).orderBy(desc(schema.measurementHistory.id)).limit(500),
+      db.select().from(schema.stores).orderBy(asc(schema.stores.id)),
+      db.select().from(schema.models).orderBy(desc(schema.models.id)),
+      db.select().from(schema.inventoryItems).orderBy(asc(schema.inventoryItems.name)),
+      db.select().from(schema.stockMovements).orderBy(desc(schema.stockMovements.id)).limit(500),
+      db.select().from(schema.invoices).orderBy(desc(schema.invoices.id)).limit(2000),
+      db.select().from(schema.payments).orderBy(desc(schema.payments.id)).limit(3000),
+      db.select().from(schema.expenses).orderBy(desc(schema.expenses.id)).limit(1000),
+      db.select().from(schema.staff).orderBy(asc(schema.staff.name)),
+      db.select().from(schema.staffTx).orderBy(desc(schema.staffTx.id)).limit(2000),
+      db.select().from(schema.suppliers).orderBy(asc(schema.suppliers.name)),
+      db.select().from(schema.purchases).orderBy(desc(schema.purchases.id)).limit(1000),
+      db.select().from(schema.supplierPayments).orderBy(desc(schema.supplierPayments.id)).limit(1000),
+      db.select().from(schema.closings).orderBy(desc(schema.closings.id)).limit(200),
+      db.select().from(schema.auditLog).orderBy(desc(schema.auditLog.id)).limit(300),
+      db.select().from(schema.storeSettlements).orderBy(desc(schema.storeSettlements.id)).limit(1000),
+      db.select().from(schema.storeAdvances).orderBy(desc(schema.storeAdvances.id)).limit(1000),
+      db.select().from(schema.notificationReads).where(eq(schema.notificationReads.userId, actor.id)),
+      db.select().from(schema.wholesaleDocs).orderBy(desc(schema.wholesaleDocs.id)).limit(1000),
+    ]);
+  // Server-side permission + branch scoping: never ship data the user may not see.
+  const perms = parse<string[]>(actor.permissions, []);
+  const isSuper = actor.role === "super_admin";
+  const canSee = (p: string) => isSuper || perms.includes(p);
+  const canCustomers = canSee("view_invoices") || canSee("create_invoice");
+  const canStores = canSee("manage_stores") || canSee("view_invoices") || canSee("create_invoice");
+  const canPrices = canSee("view_prices") || canSee("manage_stores") || canSee("create_invoice");
+  const canSuppliers = canSee("manage_suppliers") || canSee("view_profits") || canSee("view_reports");
+  const canClosings = canSee("close_day") || canSee("view_reports") || canSee("view_profits");
+  const canInventory = canSee("manage_inventory") || canSee("adjust_inventory") || canSee("create_invoice") || canSee("view_invoices");
+  const canStaff = canSee("manage_staff") || canSee("view_salaries");
+  const scopedInvoices = !canSee("view_invoices") ? []
+    : (!isSuper && actor.branchId) ? invoices.filter((i) => i.branchId === actor.branchId)
+    : invoices;
+  const scopedInvoiceIds = new Set(scopedInvoices.map((i) => i.id));
+  const scopedPayments = payments.filter((p) => scopedInvoiceIds.has(p.invoiceId));
+  const iso = (d: Date) => d.toISOString();
+  return {
+    settings: { ...publicSettings(settingsObj), invoiceLogoUrl: await blobUrl(ctx, settingsObj.invoiceLogoBlob || null) } as Record<string, any>,
+    branches: branches.map((b) => ({ ...b, active: !!b.active, createdAt: iso(b.createdAt) })),
+    users: (canSee("manage_users") ? users : users.filter((u) => u.id === actor.id)).map(publicUser),
+    sessions: (canSee("manage_users") ? sessions : sessions.filter((x) => x.userId === actor.id)).map((s) => ({ ...s, active: !!s.active, createdAt: iso(s.createdAt), lastSeenAt: iso(s.lastSeenAt) })),
+    customers: (canCustomers ? customers : []).map((c) => ({ ...c, measurements: parse(c.measurements, {}), usualAdditions: parse(c.usualAdditions, []), createdAt: iso(c.createdAt), updatedAt: iso(c.updatedAt) })),
+    measurementHistory: (canCustomers ? history : []).map((h) => ({ ...h, measurements: parse(h.measurements, {}), createdAt: iso(h.createdAt) })),
+    stores: await Promise.all((canStores ? stores : []).map(async (s) => { const { shareToken: _t, portalCodeHash: _h, portalCodeSalt: _salt, ...rest } = s;
+      return { ...rest, hasPortalCode: !!s.portalCodeHash, portalCodeSetAt: s.portalCodeSetAt ? iso(s.portalCodeSetAt) : null,
+        shareShowPrice: !!s.shareShowPrice, logoUrl: await blobUrl(ctx, s.logoBlob), createdAt: iso(s.createdAt) }; })),
+    models: await Promise.all((canStores ? models : []).map(async (m) => ({ ...m, basePrice: canPrices ? m.basePrice : 0, imageUrl: await blobUrl(ctx, m.imageBlob),
+      extraImages: parse<string[]>(m.extraImages, []), versions: parse(m.versions, []),
+      createdAt: iso(m.createdAt), updatedAt: iso(m.updatedAt) }))),
+    inventory: (canInventory ? items : []).map((i) => ({ ...i, createdAt: iso(i.createdAt) })),
+    movements: (canInventory ? movements : []).map((m) => ({ ...m, createdAt: iso(m.createdAt) })),
+    invoices: await Promise.all(scopedInvoices.map(async (i) => {
+      const payload: any = parse(i.payload, {});
+      // صورة الموديل مع الطلب دائماً: رابط جديد من مفتاح الصورة المحفوظ أو من الموديل نفسه
+      if (i.type === "store") {
+        const snap = payload.modelSnapshot || {};
+        const md = models.find((m) => m.id === i.modelId);
+        const key = snap.imageBlob || md?.imageBlob || null;
+        payload.modelSnapshot = { ...snap, name: snap.name || md?.name || "", sku: snap.sku || md?.sku || "",
+          description: snap.description || md?.description || "", imageBlob: key || "", imageUrl: await blobUrl(ctx, key) };
+      }
+      return { ...i, cancelled: !!i.cancelled, payload, createdAt: iso(i.createdAt), updatedAt: iso(i.updatedAt) };
+    })),
+    payments: scopedPayments.map((p) => ({ ...p, createdAt: iso(p.createdAt) })),
+    expenses: canSee("view_expenses") ? await Promise.all(expenses.map(async (e) => ({ ...e, receiptUrl: await blobUrl(ctx, e.receiptBlob), createdAt: iso(e.createdAt) }))) : [],
+    staff: (canStaff ? staff : []).map((s) => ({ ...s, salary: canSee("view_salaries") ? s.salary : 0, createdAt: iso(s.createdAt) })),
+    staffTx: (canSee("view_salaries") ? staffTx : []).map((t) => ({ ...t, createdAt: iso(t.createdAt) })),
+    suppliers: (canSuppliers ? suppliers : []).map((s) => ({ ...s, createdAt: iso(s.createdAt) })),
+    purchases: await Promise.all((canSuppliers ? purchases : []).map(async (p) => ({ ...p, imageUrl: await blobUrl(ctx, p.imageBlob), createdAt: iso(p.createdAt) }))),
+    supplierPayments: (canSuppliers ? supplierPayments : []).map((p) => ({ ...p, createdAt: iso(p.createdAt) })),
+    closings: (canClosings ? closings : []).map((c) => ({ ...c, summary: parse(c.summary, {}), createdAt: iso(c.createdAt) })),
+    audit: (isSuper ? auditRows : []).map((a) => ({ ...a, createdAt: iso(a.createdAt) })),
+    settlements: (canStores ? settlements : []).map((x) => ({ ...x, createdAt: iso(x.createdAt) })),
+    advances: canStores ? await Promise.all(advances.map(async (x) => ({ ...x,
+      remaining: r2(x.amount - x.paidAmount), receiptUrl: await blobUrl(ctx, x.receiptBlob),
+      createdAt: iso(x.createdAt), updatedAt: iso(x.updatedAt) }))) : [],
+    notificationReads: notifReads.map((r) => r.notifKey),
+    wholesale: (canSee("view_invoices") || canSee("create_invoice"))
+      ? wholesale.filter((w) => isSuper || !actor.branchId || !w.branchId || w.branchId === actor.branchId)
+        .map((w) => ({ ...w, items: parse(w.items, []), createdAt: iso(w.createdAt), updatedAt: iso(w.updatedAt) }))
+      : [],
+  };
+}
+
+
+/* إجابة مقاس من جدول مقاسات العبايات المحفوظ — أرقام الجدول حرفياً بالإنش،
+   بلا نموذج وبلا تخمين. ترجع null إن لم يكن السؤال عن مقاس محدد. */
+function sizeChartRows(settings: Record<string, any>): any[] {
+  // دمج: الصفوف المحفوظة (إن وجدت) تتقدم، والصفوف المكمّلة الافتراضية تملأ الأربعينات وما فوق 60
+  const stored = Array.isArray(settings.sizeChart) ? settings.sizeChart : [];
+  const bySize = new Map<number, any>();
+  for (const r of DEFAULT_SETTINGS.sizeChart as any[]) bySize.set(Number(r.size), r);
+  for (const r of stored) if (Number(r?.size) > 0) bySize.set(Number(r.size), { ...bySize.get(Number(r.size)), ...r });
+  return [...bySize.values()].filter((r: any) => Number(r?.size) > 0)
+    .map((r: any) => {
+      const chest = Number(r.chest) || (Number(r.width) ? Number(r.width) * 2 : 0);
+      return { size: Number(r.size), length: Number(r.length) || Number(r.size),
+        chest, width: chest ? Math.round((chest / 2) * 10) / 10 : Number(r.width) || 0,
+        shoulder: Number(r.shoulder) || 0, sleeve: Number(r.sleeve) || 0,
+        sleeveOpening: Number(r.sleeveOpening) || 0,
+        src: r.src === "user" || (Number(r.size) >= 50 && Number(r.size) <= 60 && r.src !== "ref") ? "user" : "ref" };
+    })
+    .sort((a: any, b: any) => a.size - b.size);
+}
+function sizeChartAnswer(settings: Record<string, any>, question: string): { answer: string; basis: string; confidence: string; needsClearer: boolean } | null {
+  const q = String(question || "").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+  if (/جدول المقاسات|الجدول كامل|كل المقاسات|جميع المقاسات|اعرض الجدول|أرسل الجدول/.test(q))
+    return { answer: "جدول المقاسات داخلي ولا يُعرض كاملاً. اسألني عن مقاس واحد محدد (مثال: مقاس 52 كم العرض وطول الكم؟) وأجيبك فوراً بالإنش.",
+      basis: "سياسة حماية جدول المقاسات الداخلي", confidence: "عالية", needsClearer: false };
+  if (!/مقاس|قياس|عرض|صدر|كتف|كم|طول/.test(q)) return null;
+  const m = q.match(/(?:مقاس|قياس)\s*(\d{2,3})/) || q.match(/\b(3\d|4\d|5\d|6\d|7\d)\b/);
+  if (!m) return null;
+  const size = Number(m[1]);
+  const rows = sizeChartRows(settings);
+  if (!rows.length) return null;
+  let row = rows.find((r) => r.size === size);
+  let extended = false;
+  if (!row) {
+    // امتداد النمط لأصغر/أكبر أو مقاس فردي بين صفين — مع تنبيه صريح أنه امتداد تقديري
+    extended = true;
+    const lo = [...rows].reverse().find((r) => r.size < size);
+    const hi = rows.find((r) => r.size > size);
+    const interp = (a: any, b: any, k: string) =>
+      Math.round((a[k] + (b[k] - a[k]) * (size - a.size) / (b.size - a.size)) * 10) / 10;
+    if (lo && hi) {
+      row = { size, length: size, chest: interp(lo, hi, "chest"), sleeve: interp(lo, hi, "sleeve"),
+        shoulder: interp(lo, hi, "shoulder"), sleeveOpening: interp(lo, hi, "sleeveOpening") };
+    } else {
+      const edge = (lo || hi)!;
+      const other = lo ? rows[rows.length - 2] : rows[1];
+      const slope = (k: string) => other ? (edge[k] - other[k]) / (edge.size - other.size) : 0;
+      const ext = (k: string) => Math.round((edge[k] + slope(k) * (size - edge.size)) * 10) / 10;
+      row = { size, length: size, chest: ext("chest"), sleeve: ext("sleeve"),
+        shoulder: ext("shoulder"), sleeveOpening: ext("sleeveOpening") };
+    }
+    row.width = Math.round((row.chest / 2) * 10) / 10;
+  }
+  const wants = (re: RegExp) => re.test(q);
+  const specific = wants(/طول|عرض|صدر|كتف|الكم|فتحة/);
+  const parts: string[] = [];
+  if (!specific || wants(/طول/)) parts.push(`الطول الكلي: ${row.length} إنش`);
+  if (!specific || wants(/صدر/)) parts.push(`محيط الصدر الكامل: ${row.chest} إنش`);
+  if (!specific || wants(/عرض/)) parts.push(`العرض: ${row.width} إنش (مستنتج: نصف محيط الصدر ${row.chest} ÷ 2)`);
+  if (!specific || wants(/طول الكم|الكم/)) parts.push(`طول الكم: ${row.sleeve} إنش`);
+  if (!specific || wants(/كتف/)) parts.push(`الكتف: ${row.shoulder} إنش (تقديري مرافق للجدول)`);
+  if (!specific || wants(/فتحة/)) parts.push(`فتحة الكم: ${row.sleeveOpening} إنش (تقديرية مرافقة للجدول)`);
+  const fromUser = !extended && row.src === "user";
+  const note = extended
+    ? "\nتنبيه: هذا المقاس خارج صفوف الجدول (40–66)، والقيم امتداد تقديري بنفس النمط."
+    : fromUser ? "" : "\nملاحظة: هذا الصف مكمّل من جداول مقاسات عبايات خليجية منشورة ومتسق مع نمط جدول خميلة الرسمي (50–60)، وليس من صفوف الجدول الرسمي نفسه.";
+  return {
+    answer: `مقاس ${row.size} ${fromUser ? "من جدول مقاسات خميلة الرسمي" : "من جدول مقاسات خميلة المكمّل"}:\n${parts.map((x) => `• ${x}`).join("\n")}\nكلها بالإنش.${note} المقاس الفعلي للعميلة يُؤكَّد قبل القص إن اختلف جسمها عن القياسي.`,
+    basis: extended
+      ? "امتداد تقديري بنمط جدول مقاسات خميلة (الطول/محيط الصدر/طول الكم)"
+      : fromUser
+        ? "جدول مقاسات خميلة الرسمي (الطول الكلي/محيط الصدر الكامل/طول الكم)، والعرض مستنتج كنصف محيط الصدر"
+        : "صف مكمّل من جداول مقاسات عبايات خليجية منشورة (رقم المقاس = الطول بالإنش، الكم +1 لكل مقاسين، الصدر يتدرج 2–3 إنش) متسقاً مع جدول خميلة الرسمي 50–60، والعرض مستنتج كنصف محيط الصدر",
+    confidence: fromUser ? "عالية" : "متوسطة", needsClearer: false,
+  };
+}
+
+function paymentStatus(paid: number, total: number) {
+  if (total <= 0 || paid >= total - 0.001) return "paid";
+  if (paid > 0) return "partial";
+  return "unpaid";
+}
+
+// Deduct (or adjust) fabric for an invoice exactly once per item.
+async function applyFabric(ctx: Ctx, actor: UserRow, invoiceId: number, payload: any, invoiceType: string, storeId: number | null) {
+  const db = ctx.db<typeof schema>();
+  const itemId = Number(payload?.fabricItemId) || 0;
+  const wantQty = r2(Number(payload?.fabricQty) || 0);
+  const existing = await db.select().from(schema.stockMovements).where(eq(schema.stockMovements.invoiceId, invoiceId));
+  const prev = existing.find((m) => m.kind === "consumption");
+  if (!itemId || wantQty <= 0) {
+    if (prev) { // fabric removed on edit: restock
+      const [item] = await db.select().from(schema.inventoryItems).where(eq(schema.inventoryItems.id, prev.itemId));
+      if (item) await db.update(schema.inventoryItems).set({ qty: r2(item.qty + prev.qty) }).where(eq(schema.inventoryItems.id, item.id));
+      await db.delete(schema.stockMovements).where(eq(schema.stockMovements.id, prev.id));
+    }
+    return;
+  }
+  const [item] = await db.select().from(schema.inventoryItems).where(eq(schema.inventoryItems.id, itemId));
+  if (!item) throw new Error("صنف القماش المختار غير موجود في المخزون");
+  if (invoiceType === "store") {
+    if (item.ownerType !== "store" || item.storeId !== storeId) throw new Error("القماش يجب أن يكون من مخزون هذا المتجر فقط");
+  } else if (item.ownerType !== "workshop") {
+    throw new Error("قماش التفصيل يجب أن يكون من مخزون المشغل");
+  }
+  const already = prev && prev.itemId === itemId ? prev.qty : 0;
+  const delta = r2(wantQty - already);
+  if (delta > 0 && item.qty + already < wantQty) {
+    const perms = parse<string[]>(actor.permissions, []);
+    if (actor.role !== "super_admin" && !perms.includes("adjust_inventory")) {
+      throw new Error(`الكمية غير متوفرة: المتاح ${r2(item.qty + already)} ${item.unit} والمطلوب ${wantQty}`);
+    }
+    if (!payload?.stockOverrideReason) throw new Error("الكمية غير متوفرة — أضف سبب تجاوز المخزون للمتابعة بصلاحيتك");
+  }
+  if (prev && prev.itemId !== itemId) { // switched fabric: restock old
+    const [old] = await db.select().from(schema.inventoryItems).where(eq(schema.inventoryItems.id, prev.itemId));
+    if (old) await db.update(schema.inventoryItems).set({ qty: r2(old.qty + prev.qty) }).where(eq(schema.inventoryItems.id, old.id));
+    await db.delete(schema.stockMovements).where(eq(schema.stockMovements.id, prev.id));
+  }
+  await db.update(schema.inventoryItems).set({ qty: r2(item.qty - delta) }).where(eq(schema.inventoryItems.id, itemId));
+  if (prev && prev.itemId === itemId) {
+    await db.update(schema.stockMovements).set({ qty: wantQty }).where(eq(schema.stockMovements.id, prev.id));
+  } else {
+    await db.insert(schema.stockMovements).values({ itemId, kind: "consumption", qty: wantQty,
+      reason: payload?.stockOverrideReason ? `استهلاك فاتورة — تجاوز: ${payload.stockOverrideReason}` : "استهلاك فاتورة",
+      invoiceId, actor: actor.displayName });
+  }
+}
+
+
+/* بوابة طلبات المتجر: نطاق صارم لمتجر واحد، والسعر يُحسب خادمياً دائماً */
+const PORTAL_MEASURES = ["length", "width", "shoulder", "sleeveLength", "cloosh", "sleeveOpening"];
+const MEASURE_AR: Record<string, string> = { length: "الطول", width: "العرض", shoulder: "الكتف", sleeveLength: "طول الكم", cloosh: "الكلوش", sleeveOpening: "فتحة الكم" };
+const NEW_COLORS = { veilEdge: "#2E9E5B", veilPlain: "#D32F2F", buttonsYes: "#1565C0", buttonsNo: "#7C3AED", klosh: "#E65100" };
+const KLOSH_OPTIONS = ["ستريت", "ربع كلوش", "نص كلوش", "كلوش كامل", "دبل كلوش", "ترابل كلوش"];
+function portalColors(settings: Record<string, any>) {
+  const saved = settings.invoice?.colors || {};
+  const legacy: Record<string, string[]> = { veilEdge: ["#F5C518"], veilPlain: ["#2E9E5B"], buttonsYes: ["#7C3AED"], buttonsNo: ["#8D6E63", "#795548", "#6D4C41"] };
+  const out: Record<string, string> = { ...NEW_COLORS };
+  for (const k of Object.keys(NEW_COLORS)) {
+    const v = String(saved[k] || "").toUpperCase();
+    if (/^#[0-9A-F]{6}$/.test(v) && !(legacy[k] || []).includes(v)) out[k] = v;
+  }
+  return out;
+}
+export const normPortalCode = (c: string) => String(c || "").trim().replace(/\s+/g, "").toLowerCase();
+/* دخول بوابة المتجر برمز خاص يضعه الأدمن لكل متجر — يُحفظ مجزّأً بملح،
+   ومحاولات التخمين محدودة: 10 محاولات خاطئة خلال 10 دقائق تقفل الدخول 5 دقائق. */
+
+async function getSecretSetting(ctx: Ctx, k: string, fallback: any) {
+  const db = ctx.db<typeof schema>();
+  const rows = await db.select().from(schema.settings).where(eq(schema.settings.k, k));
+  return parse<any>(rows[0]?.v, fallback);
+}
+async function setSecretSetting(ctx: Ctx, k: string, v: any) {
+  const db = ctx.db<typeof schema>();
+  const val = JSON.stringify(v);
+  await db.insert(schema.settings).values({ k, v: val })
+    .onConflictDoUpdate({ target: schema.settings.k, set: { v: val } });
+}
+async function createPortalSession(ctx: Ctx, storeId: number): Promise<string> {
+  const all = await getSecretSetting(ctx, "portal_sessions", {});
+  const now = Date.now();
+  for (const k of Object.keys(all)) if (!all[k] || all[k].exp < now) delete all[k];
+  const token = `ps_${randomUUID()}`;
+  all[token] = { storeId, exp: now + 12 * 60 * 60_000 };
+  await setSecretSetting(ctx, "portal_sessions", all);
+  return token;
+}
+async function revokeStorePortalSessions(ctx: Ctx, storeId: number) {
+  const all = await getSecretSetting(ctx, "portal_sessions", {});
+  for (const k of Object.keys(all)) if (all[k]?.storeId === storeId) delete all[k];
+  await setSecretSetting(ctx, "portal_sessions", all);
+}
+async function portalStore(ctx: Ctx, code: string) {
+  const db = ctx.db<typeof schema>();
+  if (String(code || "").startsWith("ps_")) {
+    const sessions = await getSecretSetting(ctx, "portal_sessions", {});
+    const sess = sessions[code];
+    if (sess && sess.exp > Date.now()) {
+      const [store] = await db.select().from(schema.stores).where(eq(schema.stores.id, sess.storeId));
+      if (store && store.status === "active" && store.portalCodeHash) return store;
+    }
+    throw new Error("انتهت جلسة البوابة — أدخلي كلمة مرور متجرك من جديد");
+  }
+  const guardRow = await db.select().from(schema.settings).where(eq(schema.settings.k, "portal_code_guard"));
+  const guard = parse<any>(guardRow[0]?.v, { fails: [], lockedUntil: 0 });
+  const now = Date.now();
+  if (guard.lockedUntil > now) throw new Error("محاولات كثيرة خاطئة — انتظري دقائق ثم حاولي برمزك الصحيح");
+  const norm = normPortalCode(code);
+  const all = await db.select().from(schema.stores);
+  const store = norm.length >= 4
+    ? all.find((st) => st.portalCodeHash && st.portalCodeSalt && hashPw(norm, st.portalCodeSalt) === st.portalCodeHash)
+    : undefined;
+  if (!store || store.status !== "active") {
+    const fails = [...(Array.isArray(guard.fails) ? guard.fails : []).filter((t: number) => now - t < 10 * 60_000), now];
+    const lockedUntil = fails.length >= 10 ? now + 5 * 60_000 : 0;
+    await db.insert(schema.settings).values({ k: "portal_code_guard", v: JSON.stringify({ fails: lockedUntil ? [] : fails, lockedUntil }) })
+      .onConflictDoUpdate({ target: schema.settings.k, set: { v: JSON.stringify({ fails: lockedUntil ? [] : fails, lockedUntil }) } });
+    throw new Error("رمز بوابة المتجر غير صحيح — تأكدي من الرمز الذي أعطاك إياه المشغل");
+  }
+  if (guard.fails?.length) {
+    await db.insert(schema.settings).values({ k: "portal_code_guard", v: JSON.stringify({ fails: [], lockedUntil: 0 }) })
+      .onConflictDoUpdate({ target: schema.settings.k, set: { v: JSON.stringify({ fails: [], lockedUntil: 0 }) } });
+  }
+  return store;
+}
+function buildStoreOrder(settings: Record<string, any>, store: any, md: any, args: any, existing?: any) {
+  const cfg = (settings.formCfg || {}).store || {};
+  const hidden: string[] = Array.isArray(cfg.hidden) ? cfg.hidden : [];
+  const required: string[] = Array.isArray(cfg.required) ? cfg.required : [];
+  const shown = (k: string) => !hidden.includes(k);
+  const measurements: Record<string, string> = {};
+  for (const k of PORTAL_MEASURES) {
+    if (!shown(`m:${k}`)) continue;
+    const v = String(args.measurements?.[k] ?? "").trim().slice(0, 40);
+    if (v) measurements[k] = v;
+    else if (required.includes(`m:${k}`)) throw new Error(`قياس ${MEASURE_AR[k]} إلزامي`);
+  }
+  const veilType = !shown("veil") ? "بدون طرحة"
+    : ["طرحة طرفية", "طرحة سادة", "بدون طرحة"].includes(String(args.veilType)) ? String(args.veilType) : "بدون طرحة";
+  // السعر المسجل للموديل شامل الطرحة؛ بدون طرحة يُخصم 5 ريال فقط
+  const veilPrice = veilType === "بدون طرحة" ? -5 : 0;
+  const customVals: Record<string, string> = {};
+  let customTotal = 0;
+  for (const f of (Array.isArray(cfg.custom) ? cfg.custom : [])) {
+    const v = String(args.customVals?.[f.id] ?? "").trim().slice(0, 200);
+    if (f.required && !v) throw new Error(`خانة «${f.label}» إلزامية`);
+    if (v && f.kind === "choice" && Array.isArray(f.options) && f.options.length && !f.options.includes(v))
+      throw new Error(`اختيار «${f.label}» غير صحيح`);
+    if (v) { customVals[f.id] = v; customTotal = r2(customTotal + (Number(f.price) || 0)); }
+  }
+  const kloshChoice = KLOSH_OPTIONS.includes(String(args.kloshChoice)) ? String(args.kloshChoice)
+    : KLOSH_OPTIONS.includes(String(md.cloosh)) ? String(md.cloosh) : "";
+  if (!kloshChoice) throw new Error("اختاري نوع الكلوش: ستريت، ربع، نص، كامل، دبل أو ترابل");
+  const modelPrice = r2(Number(md.basePrice) || 0);
+  const total = r2(Math.max(0, modelPrice + veilPrice) + customTotal);
+  const prev = existing ? parse<any>(existing.payload, {}) : {};
+  const payload = { measurements, additions: [], items: [],
+    basePrice: total, modelPrice, veilPrice, veil: veilType !== "بدون طرحة", veilType,
+    buttons: shown("buttons") ? !!args.buttons : false, discount: 0,
+    notes: shown("notes") ? String(args.notes || "").trim().slice(0, 1000) : "",
+    customVals, customTotal, source: "store_portal",
+    printed: !!prev.printed, printCount: Number(prev.printCount || 0), lastPrintedAt: prev.lastPrintedAt || "",
+    clientOpId: prev.clientOpId || (args.clientOpId ? String(args.clientOpId).slice(0, 80) : ""),
+    fabricName: md.fabric || "", fabricColor: "", fabricSource: "من مخزون المصممة",
+    fabricItemId: prev.fabricItemId ?? null, fabricQty: Number(md.fabricQty) || 0, stockOverrideReason: "",
+    cloosh: kloshChoice, kloshChoice,
+    modelSnapshot: { name: md.name, sku: md.sku, imageBlob: md.imageBlob || "", fabric: md.fabric, cloosh: md.cloosh, description: md.description, notes: md.notes },
+    storeName: store.name };
+  return { payload, total, modelPrice, veilPrice, customTotal };
+}
+async function editablePortalOrder(ctx: Ctx, token: string, invoiceId: number) {
+  const store = await portalStore(ctx, token);
+  const db = ctx.db<typeof schema>();
+  const [inv] = await db.select().from(schema.invoices).where(eq(schema.invoices.id, invoiceId));
+  if (!inv || inv.type !== "store" || inv.storeId !== store.id || inv.cancelled)
+    throw new Error("هذا الطلب لا يخص متجرك");
+  const payload = parse<any>(inv.payload, {});
+  if (payload.source !== "store_portal") throw new Error("هذا الطلب سجّله المشغل — للتعديل تواصلي معه");
+  if (payload.printed) throw new Error("طُبع هذا الطلب في المشغل وأصبح مقفلاً — لا يمكن تعديله أو حذفه");
+  if (inv.paid > 0.001) throw new Error("سُوّي جزء من حساب هذا الطلب — للتعديل تواصلي مع المشغل");
+  return { store, inv, payload };
+}
+
+
+/* تسوية حساب متجر واحدة للبوابة والأدمن: توزيع على الفواتير + سجل فترة، بلا ازدواج */
+async function advancesDue(ctx: Ctx, storeId: number) {
+  const db = ctx.db<typeof schema>();
+  const rows = await db.select().from(schema.storeAdvances).where(eq(schema.storeAdvances.storeId, storeId));
+  return r2(rows.reduce((a, x) => a + Math.max(0, x.amount - x.paidAmount), 0));
+}
+async function allocateStoreSettlement(ctx: Ctx, opts: {
+  storeId: number; amount: number; method: string; date: string; note: string; employee: string;
+  source: string; verified: number; upToInvoiceId?: number | null; clientOpId?: string;
+}) {
+  const db = ctx.db<typeof schema>();
+  const method = ["cash", "card", "transfer"].includes(opts.method) ? opts.method : "cash";
+  let amount = r2(opts.amount);
+  if (amount <= 0) throw new Error("أدخل مبلغ الدفعة");
+  const invs = (await db.select().from(schema.invoices).where(eq(schema.invoices.storeId, opts.storeId)))
+    .filter((i) => !i.cancelled && i.remaining > 0.001 && (opts.upToInvoiceId == null || i.id <= opts.upToInvoiceId))
+    .sort((a, b) => a.id - b.id);
+  const advs = (await db.select().from(schema.storeAdvances).where(eq(schema.storeAdvances.storeId, opts.storeId)))
+    .filter((x) => x.amount - x.paidAmount > 0.001)
+    .sort((a, b) => a.id - b.id);
+  // التوزيع زمنياً على الفواتير والمشتريات المقدمة معاً دون ازدواج
+  type DueItem = { kind: "invoice" | "advance"; id: number; at: number; remaining: number; number: string };
+  const dueItems: DueItem[] = [
+    ...invs.map((i) => ({ kind: "invoice" as const, id: i.id, at: i.createdAt.getTime(), remaining: i.remaining, number: i.number })),
+    ...advs.map((x) => ({ kind: "advance" as const, id: x.id, at: x.createdAt.getTime(), remaining: r2(x.amount - x.paidAmount), number: x.name })),
+  ].sort((a, b) => a.at - b.at || a.id - b.id);
+  const due = r2(dueItems.reduce((a, i) => a + i.remaining, 0));
+  if (amount > due + 0.001) throw new Error(`المبلغ أكبر من المستحق على المصممة (${due})`);
+  const prevSettlements = (await db.select().from(schema.storeSettlements)
+    .where(eq(schema.storeSettlements.storeId, opts.storeId))).sort((a, b) => b.id - a.id);
+  const periodFrom = prevSettlements[0]?.date || (dueItems[0] ? new Date(dueItems[0].at).toISOString().slice(0, 10) : opts.date);
+  let cashLeft = method === "cash" ? amount : 0;
+  const covered: { invoiceId?: number; advanceId?: number; number: string; amount: number; paymentId: number }[] = [];
+  for (const item of dueItems) {
+    if (amount <= 0.001) break;
+    const pay = Math.min(amount, item.remaining);
+    amount = r2(amount - pay);
+    if (item.kind === "invoice") {
+      const inv = invs.find((i) => i.id === item.id)!;
+      const payCash = Math.min(cashLeft, pay);
+      const payCard = r2(pay - payCash);
+      cashLeft = r2(cashLeft - payCash);
+      const [payRow] = await db.insert(schema.payments).values(
+        { invoiceId: inv.id, cash: payCash, card: payCard, employee: opts.employee }).returning();
+      const paid = r2(inv.paid + pay);
+      await db.update(schema.invoices).set({ paid, remaining: r2(inv.total - paid),
+        paymentStatus: paymentStatus(paid, inv.total), updatedAt: new Date() }).where(eq(schema.invoices.id, inv.id));
+      covered.push({ invoiceId: inv.id, number: inv.number, amount: pay, paymentId: payRow?.id ?? 0 });
+    } else {
+      const adv = advs.find((x) => x.id === item.id)!;
+      cashLeft = r2(cashLeft - Math.min(cashLeft, pay));
+      await db.update(schema.storeAdvances)
+        .set({ paidAmount: r2(adv.paidAmount + pay), updatedAt: new Date() })
+        .where(eq(schema.storeAdvances.id, adv.id));
+      covered.push({ advanceId: adv.id, number: adv.name, amount: pay, paymentId: 0 });
+    }
+  }
+  const upTo = opts.upToInvoiceId != null
+    ? (await db.select().from(schema.invoices).where(eq(schema.invoices.id, opts.upToInvoiceId)))[0]
+    : r2(opts.amount) >= due - 0.001 ? invs[invs.length - 1] : undefined;
+  const [settlement] = await db.insert(schema.storeSettlements).values({
+    storeId: opts.storeId, amount: r2(opts.amount), method, date: opts.date, note: opts.note,
+    employee: opts.employee, clientOpId: opts.clientOpId || "", source: opts.source, verified: opts.verified,
+    upToInvoiceId: upTo?.id ?? null, upToNumber: upTo?.number || "",
+    ordersCount: covered.filter((c) => c.invoiceId).length, periodFrom, covered: JSON.stringify(covered),
+  }).returning();
+  const balanceAfter = r2((await db.select().from(schema.invoices).where(eq(schema.invoices.storeId, opts.storeId)))
+    .filter((i) => !i.cancelled).reduce((a, i) => a + i.remaining, 0) + await advancesDue(ctx, opts.storeId));
+  return { settlement, covered, balanceAfter, dueBefore: due, periodFrom };
+}
+
+export const Actions = {
+  bootstrap: defineAction({
+    description: "حالة البداية: هل يلزم إنشاء حساب المدير، وإعدادات المنشأة العامة.",
+    request: z.object({}),
+    response: anyRes,
+    async handler(ctx) {
+      const db = ctx.db<typeof schema>();
+      const users = await db.select().from(schema.users);
+      const s = await getSettings(ctx);
+      return { needsSetup: users.length === 0, businessName: s.businessName, phone: s.phone, appVersion: "2026.12.26-2" };
+    },
+  }),
+
+  setupAdmin: defineAction({
+    description: "إنشاء حساب المدير الرئيسي Super Admin عند أول تشغيل.",
+    request: loose({ displayName: z.string().trim().min(1), password: z.string().min(4), device: str }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const existing = await db.select().from(schema.users);
+      if (existing.length > 0) throw new Error("حساب المدير موجود مسبقاً");
+      const salt = randomUUID();
+      const [branch] = await db.insert(schema.branches).values({ name: "الفرع الرئيسي" }).returning();
+      const [user] = await db.insert(schema.users).values({
+        username: `user-${randomUUID().slice(0, 8)}`, displayName: args.displayName, salt,
+        passwordHash: hashPw(args.password.trim(), salt), role: "super_admin",
+        permissions: JSON.stringify([...PERMISSIONS]), branchId: branch?.id ?? null,
+        lastLoginAt: new Date(),
+      }).returning();
+      if (!user) throw new Error("تعذّر إنشاء الحساب");
+      const sessionId = await createSession(ctx, user, args.device || "");
+      await audit(ctx, user.displayName, "إنشاء حساب المدير الرئيسي", "user", user.id, null, null);
+      ctx.invalidateQueries();
+      return { kind: "employee", user: publicUser(user), sessionId };
+    },
+  }),
+
+  login: defineAction({
+    description: "دخول موحد بخانة كلمة مرور واحدة: كلمة الموظف تفتح نظام المشغل بصلاحياته، ورمز المتجر يفتح بوابته — الكلمة نفسها تحدد نوع الحساب.",
+    request: loose({ password: z.string().min(1), device: str }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const guard = await getSecretSetting(ctx, "login_guard", { fails: [], lockedUntil: 0 });
+      const now = Date.now();
+      if (Number(guard.lockedUntil || 0) > now) {
+        const mins = Math.max(1, Math.ceil((Number(guard.lockedUntil) - now) / 60000));
+        throw new Error(`تم قفل الدخول مؤقتاً بعد محاولات فاشلة كثيرة — حاول بعد ${mins} دقيقة`);
+      }
+      const all = await db.select().from(schema.users);
+      const owners = all.filter((u) => passwordMatches(u, args.password));
+      const activeOwners = owners.filter((u) => u.active);
+      const user = activeOwners.length === 1 ? activeOwners[0]
+        : activeOwners.filter((u) => u.role === "super_admin").length === 1
+          ? activeOwners.find((u) => u.role === "super_admin") : undefined;
+      if (!user) {
+        if (owners.length && !activeOwners.length) throw new Error("هذا الحساب موقوف — راجع المدير");
+        if (activeOwners.length > 1)
+          throw new Error("كلمة المرور مكررة بين أكثر من موظف — راجع المدير ليغيّر كلمات المرور من الإعدادات");
+        // ليست كلمة موظف: جرّبها رمز متجر — خانة واحدة تحدد النوع
+        const norm = normPortalCode(args.password);
+        const allStores = await db.select().from(schema.stores);
+        const store = norm.length >= 4
+          ? allStores.find((st) => st.portalCodeHash && st.portalCodeSalt
+              && hashPw(norm, st.portalCodeSalt) === st.portalCodeHash)
+          : undefined;
+        if (store && store.status === "active") {
+          if (guard.fails?.length || guard.lockedUntil)
+            await setSecretSetting(ctx, "login_guard", { fails: [], lockedUntil: 0 });
+          const token = await createPortalSession(ctx, store.id);
+          await audit(ctx, store.name, "دخول بوابة المتجر بكلمة المرور الموحدة", "store", store.id, null, null);
+          return { kind: "store", token, storeName: store.name };
+        }
+        if (store && store.status !== "active") throw new Error("هذا المتجر موقوف — تواصلي مع المشغل");
+        const fails = [...(Array.isArray(guard.fails) ? guard.fails : []).filter((t: number) => now - t < 10 * 60_000), now];
+        const lockedUntil = fails.length >= 10 ? now + 5 * 60_000 : 0;
+        await setSecretSetting(ctx, "login_guard", { fails: lockedUntil ? [] : fails, lockedUntil });
+        throw new Error("كلمة المرور غير صحيحة");
+      }
+      const LOCK_MS = 10 * 60 * 1000;
+      const lastFail = user.lastFailedAt ? new Date(user.lastFailedAt).getTime() : 0;
+      if (user.failedAttempts >= 8 && now - lastFail < LOCK_MS) {
+        const mins = Math.max(1, Math.ceil((LOCK_MS - (now - lastFail)) / 60000));
+        throw new Error(`تم قفل الدخول مؤقتاً بعد محاولات فاشلة كثيرة — حاول بعد ${mins} دقيقة`);
+      }
+      const patch: Record<string, unknown> = { failedAttempts: 0, lastFailedAt: null, lastLoginAt: new Date() };
+      if (hashPw(args.password.trim(), user.salt) !== user.passwordHash || args.password !== args.password.trim()) {
+        patch.salt = randomUUID(); patch.passwordHash = hashPw(args.password.trim(), patch.salt as string);
+      }
+      await db.update(schema.users).set(patch).where(eq(schema.users.id, user.id));
+      if (guard.fails?.length || guard.lockedUntil)
+        await setSecretSetting(ctx, "login_guard", { fails: [], lockedUntil: 0 });
+      const sessionId = await createSession(ctx, user, args.device || "");
+      await audit(ctx, user.displayName, "تسجيل دخول بكلمة المرور", "session", sessionId, null, { device: args.device || "" });
+      return { user: publicUser(user), sessionId };
+    },
+  }),
+
+  logout: defineAction({
+    description: "تسجيل الخروج وإنهاء الجلسة الحالية أو كل الجلسات الأخرى.",
+    request: loose({ actorId: z.number(), sessionId: str, endOthers: z.boolean().optional() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const user = await requireActor(ctx, args);
+      const mine = await db.select().from(schema.sessions).where(eq(schema.sessions.userId, user.id));
+      for (const s of mine) {
+        if (args.endOthers ? s.id !== args.sessionId : s.id === args.sessionId) {
+          await db.update(schema.sessions).set({ active: 0 }).where(eq(schema.sessions.id, s.id));
+        }
+      }
+      await audit(ctx, user.displayName, args.endOthers ? "إنهاء الجلسات الأخرى" : "تسجيل خروج", "session", args.sessionId || "", null, null);
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  refreshSession: defineAction({
+    description: "تجديد جلسة الدخول تلقائياً أثناء الاستخدام حتى لا تنتهي والمستخدم داخل التطبيق.",
+    request: loose({ actorId: z.number(), sessionId: str, device: str }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const user = await requireActor(ctx, args);
+      const db = ctx.db<typeof schema>();
+      const sessionId = await createSession(ctx, user, args.device || "");
+      // الجلسة القديمة تُنهى بعد إصدار الجديدة حتى لا تتراكم جلسات الجهاز نفسه
+      if (args.sessionId && args.sessionId !== sessionId)
+        await db.update(schema.sessions).set({ active: 0 }).where(eq(schema.sessions.id, args.sessionId));
+      return { ok: true, sessionId };
+    },
+  }),
+
+  renameSession: defineAction({
+    description: "تسمية جهاز مسجّل (جلستي أو أي جلسة بصلاحية إدارة المستخدمين).",
+    request: loose({ actorId: z.number(), targetSessionId: z.string().trim().min(1), name: z.string().trim().max(80) }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args);
+      const db = ctx.db<typeof schema>();
+      const [target] = await db.select().from(schema.sessions).where(eq(schema.sessions.id, args.targetSessionId));
+      if (!target) throw new Error("الجلسة غير موجودة");
+      if (target.userId !== actor.id && actor.role !== "super_admin" && !parse<string[]>(actor.permissions, []).includes("manage_users"))
+        throw new Error("لا تملك صلاحية تعديل أجهزة مستخدم آخر");
+      await db.update(schema.sessions).set({ name: args.name }).where(eq(schema.sessions.id, target.id));
+      await audit(ctx, actor.displayName, "تسمية جهاز", "session", target.id, null, { name: args.name });
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  revokeSession: defineAction({
+    description: "إنهاء جلسة جهاز مسجّل (جلستي الأخرى أو أي جلسة بصلاحية إدارة المستخدمين).",
+    request: loose({ actorId: z.number(), targetSessionId: z.string().trim().min(1) }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args);
+      const db = ctx.db<typeof schema>();
+      const [target] = await db.select().from(schema.sessions).where(eq(schema.sessions.id, args.targetSessionId));
+      if (!target) throw new Error("الجلسة غير موجودة");
+      if (target.userId !== actor.id && actor.role !== "super_admin" && !parse<string[]>(actor.permissions, []).includes("manage_users"))
+        throw new Error("لا تملك صلاحية إنهاء جلسات مستخدم آخر");
+      await db.update(schema.sessions).set({ active: 0 }).where(eq(schema.sessions.id, target.id));
+      await audit(ctx, actor.displayName, "إنهاء جلسة جهاز", "session", target.id, null, null);
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+
+  getState: defineAction({
+    description: "كل بيانات النظام للمستخدم المسجّل: فواتير، عملاء، مخزون، متاجر، موظفون، موردون، إعدادات وتدقيق.",
+    request: loose({ actorId: z.number() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args);
+      return fullState(ctx, actor);
+    },
+  }),
+
+  markNotificationsRead: defineAction({
+    description: "تعليم تنبيهات كمقروءة للمستخدم الحالي (حالة القراءة محفوظة لكل مستخدم).",
+    request: loose({ actorId: z.number(), keys: z.array(z.string().max(160)).max(300) }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args);
+      const db = ctx.db<typeof schema>();
+      const existing = await db.select().from(schema.notificationReads).where(eq(schema.notificationReads.userId, actor.id));
+      const have = new Set(existing.map((r) => r.notifKey));
+      for (const k of args.keys) {
+        if (!have.has(k)) await db.insert(schema.notificationReads).values({ userId: actor.id, notifKey: k });
+      }
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  getStoreShare: defineAction({
+    description: "بوابة طلبات المتجر: موديلات هذا المتجر فقط وطلباته هو فقط، دون أي بيانات مالية أو متاجر أخرى.",
+    request: loose({ token: z.string().min(4) }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const store = await portalStore(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const settings = await getSettings(ctx);
+      const all = await db.select().from(schema.models);
+      const mine = all.filter((m) => m.storeId === store.id);
+      const myInvoices = (await db.select().from(schema.invoices).where(eq(schema.invoices.storeId, store.id)))
+        .filter((i) => !i.cancelled && parse<any>(i.payload, {}).source === "store_portal")
+        .sort((a, b) => b.id - a.id).slice(0, 50);
+      const accountInvoices = (await db.select().from(schema.invoices).where(eq(schema.invoices.storeId, store.id)))
+        .filter((i) => !i.cancelled).sort((a, b) => a.id - b.id);
+      const myAdvances = (await db.select().from(schema.storeAdvances).where(eq(schema.storeAdvances.storeId, store.id)))
+        .sort((a, b) => b.id - a.id);
+      const advancesRemaining = r2(myAdvances.reduce((a, x) => a + Math.max(0, x.amount - x.paidAmount), 0));
+      const balance = r2(accountInvoices.reduce((a, i) => a + i.remaining, 0) + advancesRemaining);
+      const lastOrder = accountInvoices[accountInvoices.length - 1];
+      const unpaidOrders = accountInvoices.filter((i) => i.remaining > 0.001).length;
+      const settlements = (await db.select().from(schema.storeSettlements)
+        .where(eq(schema.storeSettlements.storeId, store.id))).sort((a, b) => b.id - a.id).slice(0, 50);
+      return {
+        businessName: settings.businessName, currency: settings.currency, showPrice: !!store.shareShowPrice,
+        account: { balance, unpaidOrders, advancesRemaining,
+          unpaidAdvances: myAdvances.filter((x) => x.amount - x.paidAmount > 0.001).length,
+          lastOrderNumber: lastOrder?.number || "",
+          lastOrderAt: lastOrder ? lastOrder.createdAt.toISOString() : "" },
+        advances: await Promise.all(myAdvances.map(async (x) => ({ id: x.id, name: x.name, amount: x.amount,
+          paidAmount: x.paidAmount, remaining: r2(x.amount - x.paidAmount), date: x.date, note: x.note,
+          receiptUrl: await blobUrl(ctx, x.receiptBlob), createdAt: x.createdAt.toISOString() }))),
+        paymentHistory: settlements.map((x) => ({ id: x.id, amount: x.amount, method: x.method, date: x.date,
+          source: x.source, verified: !!x.verified, upToNumber: x.upToNumber, ordersCount: x.ordersCount,
+          periodFrom: x.periodFrom, note: x.note, createdAt: x.createdAt.toISOString() })),
+        formCfg: (settings.formCfg || {}).store || {}, colors: portalColors(settings), kloshSizes: settings.invoice?.kloshSizes || {},
+        myOrders: await Promise.all(myInvoices.map(async (i) => {
+          const pl = parse<any>(i.payload, {});
+          const md = mine.find((m) => m.id === i.modelId);
+          return { id: i.id, number: i.number, modelId: i.modelId, customerName: i.customerName,
+            modelName: pl.modelSnapshot?.name || md?.name || "",
+            imageUrl: await blobUrl(ctx, md?.imageBlob || null),
+            modelDescription: pl.modelSnapshot?.description || md?.description || md?.notes || "",
+            measurements: pl.measurements || {},
+            veilType: pl.veilType || "بدون طرحة", buttons: !!pl.buttons, kloshChoice: pl.kloshChoice || pl.cloosh || "", notes: pl.notes || "",
+            customVals: pl.customVals || {}, productionStatus: i.productionStatus,
+            printed: !!pl.printed, printCount: Number(pl.printCount || 0), lastPrintedAt: pl.lastPrintedAt || "",
+            canEdit: !pl.printed && i.paid <= 0.001,
+            total: store.shareShowPrice ? i.total : null, createdAt: i.createdAt.toISOString() };
+        })),
+        store: { name: store.name, logoUrl: await blobUrl(ctx, store.logoBlob) },
+        models: await Promise.all(mine.map(async (m) => ({
+          id: m.id, name: m.name, sku: m.sku, cloosh: m.cloosh, fabric: m.fabric, color: m.color,
+          cut: m.cut, sleeve: m.sleeve, additions: m.additions, description: m.description, notes: m.notes,
+          price: store.shareShowPrice ? m.basePrice : null,
+          imageUrl: await blobUrl(ctx, m.imageBlob),
+          extraImageUrls: await Promise.all(parse<string[]>(m.extraImages, []).map((k) => blobUrl(ctx, k))),
+        }))),
+      };
+    },
+  }),
+
+  manageStoreShare: defineAction({
+    description: "ضبط رمز بوابة متجر خاص يضعه الأدمن بنفسه (يُحفظ مجزّأً) أو إلغاؤه، وضبط إظهار السعر في البوابة.",
+    request: loose({ actorId: z.number(), storeId: z.number(), op: z.enum(["setCode", "revoke", "setShowPrice"]), code: str, showPrice: z.boolean().optional() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "manage_stores");
+      const db = ctx.db<typeof schema>();
+      const [store] = await db.select().from(schema.stores).where(eq(schema.stores.id, args.storeId));
+      if (!store) throw new Error("المصممة غير موجودة");
+      const patch: Record<string, unknown> = {
+        shareShowPrice: args.op === "setShowPrice" ? (args.showPrice ? 1 : 0) : store.shareShowPrice,
+      };
+      if (args.op === "setCode") {
+        const code = normPortalCode(args.code || "");
+        if (code.length < 4 || code.length > 32) throw new Error("رمز البوابة من 4 إلى 32 حرفاً أو رقماً");
+        const all = await db.select().from(schema.stores);
+        const clash = all.find((st) => st.id !== store.id && st.portalCodeHash && st.portalCodeSalt
+          && hashPw(code, st.portalCodeSalt) === st.portalCodeHash);
+        if (clash) throw new Error(`هذا الرمز مستخدم لمتجر «${clash.name}» — اختر رمزاً خاصاً بهذا المتجر`);
+        await assertCodeNotUserPassword(ctx, code);
+        const salt = randomUUID();
+        patch.portalCodeSalt = salt;
+        patch.portalCodeHash = hashPw(code, salt);
+        patch.portalCodeSetAt = new Date();
+        patch.shareToken = null; patch.shareRevoked = 0;
+      }
+      if (args.op === "revoke") {
+        patch.portalCodeHash = null; patch.portalCodeSalt = null; patch.portalCodeSetAt = null;
+        patch.shareToken = null; patch.shareRevoked = 1;
+      }
+      await db.update(schema.stores).set(patch).where(eq(schema.stores.id, store.id));
+      if (args.op === "setCode" || args.op === "revoke") await revokeStorePortalSessions(ctx, store.id);
+      await audit(ctx, actor.displayName,
+        args.op === "setCode" ? "ضبط رمز بوابة متجر" : args.op === "revoke" ? "إلغاء رمز بوابة متجر" : "ضبط إظهار السعر في بوابة المصممة",
+        "store", store.id, null, { showPrice: args.showPrice ?? !!store.shareShowPrice });
+      ctx.invalidateQueries();
+      return { ok: true, hasPortalCode: args.op === "revoke" ? false : args.op === "setCode" ? true : !!store.portalCodeHash,
+        shareShowPrice: args.op === "setShowPrice" ? !!args.showPrice : !!store.shareShowPrice };
+    },
+  }),
+
+  submitStoreOrder: defineAction({
+    description: "بوابة المتجر: تسجل المصممة طلبها بنفسها من موديلاتها فقط فيصل المشغل فاتورة جاهزة على حسابها دون دفع.",
+    request: loose({ token: z.string().min(4), modelId: z.number(), customerName: z.string().trim().min(1).max(120),
+      measurements: z.record(z.string(), z.any()).optional(), veilType: str, buttons: z.boolean().optional(),
+      notes: str, kloshChoice: str, customVals: z.record(z.string(), z.any()).optional(), clientOpId: str }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const store = await portalStore(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      if (args.clientOpId) {
+        const dup = (await db.select().from(schema.invoices).where(eq(schema.invoices.storeId, store.id)))
+          .find((i) => parse<any>(i.payload, {}).clientOpId === args.clientOpId);
+        if (dup) return { ok: true, id: dup.id, number: dup.number, total: store.shareShowPrice ? dup.total : null, duplicate: true };
+      }
+      const [md] = await db.select().from(schema.models).where(eq(schema.models.id, args.modelId));
+      if (!md || md.storeId !== store.id) throw new Error("هذا الموديل لا يخص متجرك");
+      const settings = await getSettings(ctx);
+      const { payload, total } = buildStoreOrder(settings, store, md, args);
+      const sameType = await db.select().from(schema.invoices).where(eq(schema.invoices.type, "store"));
+      const seq = Math.max(0, ...sameType.map((i) => Number(i.number.split("-").pop()) || 0)) + 1;
+      const wantNumber = String(args.clientNumber || "");
+      const number = /^KH-S-\d{4,}$/.test(wantNumber) && !sameType.some((i) => i.number === wantNumber)
+        ? wantNumber : `KH-S-${String(seq).padStart(4, "0")}`;
+      const wantBarcode = String(args.clientBarcode || "");
+      const barcode = /^KH\d{6,}$/.test(wantBarcode) && !sameType.some((i) => i.barcode === wantBarcode)
+        ? wantBarcode : `KH${String(Date.now()).slice(-8)}${seq}`;
+      const [inv] = await db.insert(schema.invoices).values({
+        number, type: "store", customerId: null, customerName: args.customerName.trim(), phone: "",
+        storeId: store.id, modelId: md.id, branchId: null, employee: `بوابة ${store.name}`,
+        subtotal: total, discount: 0, taxAmount: 0, total, paid: 0, remaining: total,
+        productionStatus: "in_progress", receiptStatus: "not_received", paymentStatus: "unpaid",
+        barcode, trackingToken: randomUUID().replace(/-/g, ""),
+        dueDate: "", payload: JSON.stringify(payload),
+      }).returning();
+      if (!inv) throw new Error("تعذّر تسجيل الطلب");
+      await audit(ctx, `بوابة ${store.name}`, "طلب جديد من بوابة المتجر", "invoice", number, null,
+        { store: store.name, model: md.name, customer: args.customerName, total });
+      ctx.invalidateQueries();
+      return { ok: true, id: inv.id, number, total: store.shareShowPrice ? total : null };
+    },
+  }),
+
+  updateStoreOrder: defineAction({
+    description: "بوابة المتجر: تعديل المصممة طلبها ما دام غير مطبوع؛ بعد الطباعة يُقفل خادمياً.",
+    request: loose({ token: z.string().min(4), invoiceId: z.number(), modelId: z.number(),
+      customerName: z.string().trim().min(1).max(120),
+      measurements: z.record(z.string(), z.any()).optional(), veilType: str, buttons: z.boolean().optional(),
+      notes: str, kloshChoice: str, customVals: z.record(z.string(), z.any()).optional() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const { store, inv } = await editablePortalOrder(ctx, args.token, args.invoiceId);
+      const db = ctx.db<typeof schema>();
+      const [md] = await db.select().from(schema.models).where(eq(schema.models.id, args.modelId));
+      if (!md || md.storeId !== store.id) throw new Error("هذا الموديل لا يخص متجرك");
+      const settings = await getSettings(ctx);
+      const { payload, total } = buildStoreOrder(settings, store, md, args, inv);
+      await db.update(schema.invoices).set({ customerName: args.customerName.trim(), modelId: md.id,
+        subtotal: total, total, remaining: total, paymentStatus: "unpaid",
+        payload: JSON.stringify(payload), updatedAt: new Date() }).where(eq(schema.invoices.id, inv.id));
+      await audit(ctx, `بوابة ${store.name}`, "تعديل طلب من بوابة المتجر قبل الطباعة", "invoice", inv.number,
+        { total: inv.total, customer: inv.customerName }, { total, customer: args.customerName, model: md.name });
+      ctx.invalidateQueries();
+      return { ok: true, id: inv.id, number: inv.number, total: store.shareShowPrice ? total : null };
+    },
+  }),
+
+  deleteStoreOrder: defineAction({
+    description: "بوابة المتجر: حذف المصممة طلبها ما دام غير مطبوع؛ بعد الطباعة يُقفل خادمياً.",
+    request: loose({ token: z.string().min(4), invoiceId: z.number() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const { store, inv } = await editablePortalOrder(ctx, args.token, args.invoiceId);
+      const db = ctx.db<typeof schema>();
+      const movements = await db.select().from(schema.stockMovements).where(eq(schema.stockMovements.invoiceId, inv.id));
+      for (const mv of movements) {
+        if (mv.kind === "consumption") {
+          const [item] = await db.select().from(schema.inventoryItems).where(eq(schema.inventoryItems.id, mv.itemId));
+          if (item) await db.update(schema.inventoryItems).set({ qty: r2(item.qty + mv.qty) }).where(eq(schema.inventoryItems.id, item.id));
+        }
+        await db.delete(schema.stockMovements).where(eq(schema.stockMovements.id, mv.id));
+      }
+      await db.delete(schema.payments).where(eq(schema.payments.invoiceId, inv.id));
+      await db.delete(schema.invoices).where(eq(schema.invoices.id, inv.id));
+      await audit(ctx, `بوابة ${store.name}`, "حذف طلب من بوابة المتجر قبل الطباعة", "invoice", inv.number,
+        { total: inv.total, customer: inv.customerName }, null);
+      ctx.invalidateQueries();
+      return { ok: true, number: inv.number };
+    },
+  }),
+
+  reportStorePayment: defineAction({
+    description: "بوابة المتجر: دفع كامل للمبلغ المتبقي أو مبلغ معين منه دون تحديد طلبات؛ المتبقي يرحّل للدفعة القادمة، وتُسجَّل تسوية مبلغ عنها بانتظار تأكيد الأدمن.",
+    request: loose({ token: z.string().min(4), amount: z.number().optional(), full: z.boolean().optional(), method: str, clientOpId: str }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const store = await portalStore(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      if (args.clientOpId) {
+        const [dup] = await db.select().from(schema.storeSettlements)
+          .where(eq(schema.storeSettlements.clientOpId, String(args.clientOpId)));
+        if (dup && dup.storeId === store.id) return { ok: true, duplicate: true, amount: dup.amount, upToNumber: dup.upToNumber };
+      }
+      const balance = r2((await db.select().from(schema.invoices).where(eq(schema.invoices.storeId, store.id)))
+        .filter((i) => !i.cancelled).reduce((a, i) => a + i.remaining, 0) + await advancesDue(ctx, store.id));
+      if (balance <= 0.001) throw new Error("لا مبلغ متبقٍ عليك — حسابك مصفّر أصلاً");
+      const amount = args.full || args.amount == null ? balance : r2(Number(args.amount) || 0);
+      if (amount <= 0.001) throw new Error("أدخلي مبلغ الدفعة");
+      if (amount > balance + 0.001) throw new Error(`المبلغ أكبر من المتبقي عليك (${balance})`);
+      const today = new Date().toISOString().slice(0, 10);
+      const { settlement, covered, balanceAfter, periodFrom } = await allocateStoreSettlement(ctx, {
+        storeId: store.id, amount, method: args.method || "transfer", date: today,
+        note: amount >= balance - 0.001 ? "دفع كامل مبلغ عنه من بوابة المتجر" : "دفعة جزئية مبلغ عنها من بوابة المتجر",
+        employee: `بوابة ${store.name}`,
+        source: "store_portal", verified: 0,
+        clientOpId: args.clientOpId ? String(args.clientOpId).slice(0, 80) : "",
+      });
+      await audit(ctx, `بوابة ${store.name}`, amount >= balance - 0.001 ? "دفع كامل من بوابة المتجر" : "دفعة جزئية من بوابة المتجر", "store", store.id, null,
+        { amount, ordersCount: covered.length, periodFrom, date: today, balanceAfter });
+      ctx.invalidateQueries();
+      return { ok: true, settlementId: settlement?.id, amount,
+        ordersCount: covered.length, periodFrom, date: today, balanceAfter,
+        full: balanceAfter <= 0.001 };
+    },
+  }),
+
+  storeAiAsk: defineAction({
+    description: "مساعد خميلة AI داخل بوابة المتجر: مقاسات وطلباتها المتأخرة وحسابها ونصائح قماش/قصّة، من بيانات متجرها فقط مع أساس وثقة.",
+    request: loose({ token: z.string().min(4), question: z.string().trim().min(2).max(500),
+      image: z.object({ dataBase64: z.string(), mimeType: z.string() }).optional() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const store = await portalStore(ctx, args.token);
+      if (args.image && !["image/jpeg", "image/png"].includes(args.image.mimeType))
+        throw new Error("الصورة يجب أن تكون JPG أو PNG");
+      const db = ctx.db<typeof schema>();
+      const settings = await getSettings(ctx);
+      const lateDays = Number(settings.lateDays) || 7;
+      const myModels = (await db.select().from(schema.models).where(eq(schema.models.storeId, store.id)))
+        .map((m) => ({ name: m.name, fabric: m.fabric, cloosh: m.cloosh,
+          ...(store.shareShowPrice ? { price: m.basePrice } : {}) }));
+      const myInvoices = (await db.select().from(schema.invoices).where(eq(schema.invoices.storeId, store.id)))
+        .filter((i) => !i.cancelled).sort((a, b) => b.id - a.id);
+      const ageDays = (i: any) => Math.floor((Date.now() - i.createdAt.getTime()) / 86400000);
+      const late = myInvoices.filter((i) => { if (i.receiptStatus === "received") return false;
+        const pl = parse<any>(i.payload, {});
+        return pl.printed ? (Date.now() - new Date(pl.lastPrintedAt || i.createdAt).getTime()) / 86400000 >= lateDays : ageDays(i) >= lateDays; });
+      const settlements = (await db.select().from(schema.storeSettlements)
+        .where(eq(schema.storeSettlements.storeId, store.id))).sort((a, b) => b.id - a.id);
+      // إحصاءات فترات حقيقية من طلباتها هي بتوقيت الرياض (UTC+3 ثابت)
+      const RIYADH = 3 * 3600000;
+      const nowR = new Date(Date.now() + RIYADH);
+      const startOf = (y: number, m: number, d: number) => Date.UTC(y, m, d) - RIYADH;
+      const y = nowR.getUTCFullYear(), mo = nowR.getUTCMonth(), da = nowR.getUTCDate();
+      const weekStart = startOf(y, mo, da - nowR.getUTCDay()); // الأسبوع يبدأ الأحد
+      const period = (from: number, to: number) => {
+        const rows = myInvoices.filter((i) => i.createdAt.getTime() >= from && i.createdAt.getTime() < to);
+        return { orders: rows.length, amount: r2(rows.reduce((a, i) => a + i.total, 0)),
+          unpaidRemaining: r2(rows.reduce((a, i) => a + i.remaining, 0)) };
+      };
+      const periods = {
+        today: period(startOf(y, mo, da), startOf(y, mo, da + 1)),
+        yesterday: period(startOf(y, mo, da - 1), startOf(y, mo, da)),
+        thisWeek: period(weekStart, weekStart + 7 * 86400000),
+        lastWeek: period(weekStart - 7 * 86400000, weekStart),
+        thisMonth: period(startOf(y, mo, 1), startOf(y, mo + 1, 1)),
+        lastMonth: period(startOf(y, mo - 1, 1), startOf(y, mo, 1)),
+        last30Days: period(Date.now() - 30 * 86400000, Date.now() + 86400000),
+        thisYear: period(startOf(y, 0, 1), startOf(y + 1, 0, 1)),
+      };
+      const monthlySeries = Array.from({ length: 6 }, (_, k) => {
+        const back = 5 - k;
+        const from = startOf(y, mo - back, 1), to = startOf(y, mo - back + 1, 1);
+        const label = new Date(from + RIYADH).toISOString().slice(0, 7);
+        return { month: label, ...period(from, to) };
+      });
+      const modelRows = (await db.select().from(schema.models).where(eq(schema.models.storeId, store.id)));
+      const modelStats = modelRows.map((m) => {
+        const rows = myInvoices.filter((i) => i.modelId === m.id);
+        const inRange = (from: number, to: number) => rows.filter((i) => i.createdAt.getTime() >= from && i.createdAt.getTime() < to).length;
+        return { model: m.name, orders: rows.length, amount: r2(rows.reduce((a, i) => a + i.total, 0)),
+          thisMonth: inRange(startOf(y, mo, 1), startOf(y, mo + 1, 1)),
+          lastMonth: inRange(startOf(y, mo - 1, 1), startOf(y, mo, 1)) };
+      }).sort((a, b) => b.orders - a.orders);
+      const orderedStats = modelStats.filter((m) => m.orders > 0);
+      const facts = {
+        storeName: store.name, currency: settings.currency, lateDays,
+        todayRiyadh: nowR.toISOString().slice(0, 10), periods, monthlySeries,
+        modelStats,
+        mostOrderedModel: orderedStats[0] || null,
+        leastOrderedModel: modelStats.length ? modelStats[modelStats.length - 1] : null,
+        leastAmongOrderedModel: orderedStats.length ? orderedStats[orderedStats.length - 1] : null,
+        thisVsLastMonth: { ordersDiff: periods.thisMonth.orders - periods.lastMonth.orders,
+          amountDiff: r2(periods.thisMonth.amount - periods.lastMonth.amount) },
+        models: myModels,
+        orders: { total: myInvoices.length,
+          unprinted: myInvoices.filter((i) => !parse<any>(i.payload, {}).printed).length,
+          inProgress: myInvoices.filter((i) => i.productionStatus !== "ready" && i.receiptStatus !== "received").length,
+          ready: myInvoices.filter((i) => i.productionStatus === "ready" && i.receiptStatus !== "received").length,
+          received: myInvoices.filter((i) => i.receiptStatus === "received").length },
+        lateOrders: late.slice(0, 20).map((i) => ({ number: i.number, customer: i.customerName,
+          model: parse<any>(i.payload, {}).modelSnapshot?.name || "", ageDays: ageDays(i),
+          printed: !!parse<any>(i.payload, {}).printed, productionStatus: i.productionStatus })),
+        recentOrders: myInvoices.slice(0, 10).map((i) => ({ number: i.number, customer: i.customerName,
+          model: parse<any>(i.payload, {}).modelSnapshot?.name || "", ageDays: ageDays(i),
+          printed: !!parse<any>(i.payload, {}).printed, productionStatus: i.productionStatus, receiptStatus: i.receiptStatus })),
+        balance: r2(myInvoices.reduce((a, i) => a + i.remaining, 0) + await advancesDue(ctx, store.id)),
+        advances: (await db.select().from(schema.storeAdvances).where(eq(schema.storeAdvances.storeId, store.id)))
+          .map((x) => ({ name: x.name, amount: x.amount, paidAmount: x.paidAmount,
+            remaining: r2(x.amount - x.paidAmount), date: x.date })),
+        unpaidOrders: myInvoices.filter((i) => i.remaining > 0.001).length,
+        lastPayment: settlements[0] ? { amount: settlements[0].amount, date: settlements[0].date,
+          verified: !!settlements[0].verified } : null,
+        howToOrder: "اضغطي صورة الموديل فتظهر خانة القياسات وخيارات التسجيل (الطرحة/الطقطق/الكلوش/الملاحظات) ثم حفظ وإرسال. قبل طباعة المشغل تقدرين تعدّلين الطلب أو تحذفينه من طلباتي، وبعد الطباعة يُقفل. الدفع: دفع كامل أو مبلغ معين دون تحديد طلبات، والمتبقي يرحّل.",
+      };
+      if (!args.image) {
+        const fromChart = sizeChartAnswer(await getSettings(ctx), args.question);
+        if (fromChart) return fromChart;
+      }
+      const schemaOut = z.object({
+        answer: z.string(), confidence: z.enum(["عالية", "متوسطة", "منخفضة"]),
+        basis: z.string(), needsClearer: z.boolean(),
+      });
+      const prompt = `أنت مساعد خميلة AI داخل بوابة متجر «${store.name}» لمشغل عبايات نسائية. أجب بالعربية باختصار ودقة.
+قواعد صارمة:
+- بيانات هذا المتجر فقط في الأسفل؛ لا تتحدث عن متاجر أخرى أو أموال المشغل أو عملاء المشغل، وإن سُئلت عنها اعتذر بأنها خارج بوابتك.
+- لا تخترع أرقاماً أو حالات طلبات؛ أرقام الطلبات والحساب من البيانات فقط. أسئلة الفترات (هذا الشهر/الشهر الماضي/الأسبوع/اليوم/المقارنات) تُجاب حصراً من periods وmonthlySeries وthisVsLastMonth بعدد الطلبات ومبلغها والفرق بين الشهرين، مع تسمية الشهر/الفترة صراحة. الأكثر/الأقل طلباً وعدد طلبات موديل معين من modelStats وmostOrderedModel وleastOrderedModel بالأرقام، وإن كان الأقل صفراً اذكر أيضاً الأقل بين الموديلات المطلوبة فعلاً.
+- جدول المقاسات داخلي ومحمي: لا تعرضه ولا تسرد صفوفه أبداً ولو طُلب كاملاً — اعتذر واعرض الإجابة عن مقاس واحد محدد. أسئلة المقاس الواحد تُجاب آلياً من النظام قبل وصولها إليك، فلا تخترع أرقام مقاسات من عندك\n- مقاسات العباية رقمية وبالإنش فقط (الطول والعرض والكتف والكم وفتحة الكم كلها بالإنش، لا تستخدم السنتيمتر أبداً في اقتراح المقاسات) — لا تستخدم S/M/L. المقاس غير مقيّد بـ50–60: أي طول ووزن يُعطى التقدير المناسب له ولو كان المقاس أصغر من 50 (…44، 46، 48) أو أكبر من 60 (62، 64، 66…) بتمديد السلم الرقمي الزوجي. أي مقاس مقترح تقدير بنطاق يُؤكَّد بالمقاس الفعلي قبل القص، واذكر أساس الحساب.
+- نصائح القماش/القصّة/الكلوش مهنية مع سببها. عند وجود صورة موديل حلّلها بأقسام واضحة: 1) ما يظهر فعلاً في الصورة (القصّة، الكلوش، الكم، الإضافات، انسيابية القماش الظاهرة) مميزاً عن التقدير. 2) القماش الأفضل لهذا الموديل: حدّد صراحة هل يناسبه قماش طايح منسدل أم واقف متماسك، خفيف أم ثقيل، ولماذا، مع أنواع قماش محددة بالاسم (مثل كريب ملكي، كريب سعودي، تفته، ندى، شيفون مبطّن، لينن، ساتان مطفي) وبديلين على الأقل، وتنبيه الشفافية والحاجة لبطانة إن وجدت. 3) القصّة والكلوش المناسب (ستريت 18/ربع 20/نص 22/كامل 26) وسبب الاختيار. 4) كمية القماش التقديرية بالمتر كنطاق مع أساس الحساب (طول العباية × عدد الأطوال + هامش قص/كلوش) وعبارة: يُؤكَّد بالمقاس الفعلي. 5) الإضافات والتطريز المناسب ومكانه. 6) خطوات التنفيذ مرتبة وملاحظات قص وخياطة. إن لم تكن الصورة واضحة أو لا تُظهر الموديل كاملاً فقل ذلك، واجعل needsClearer=true والثقة منخفضة، واطلب صورة أوضح من الأمام بإضاءة جيدة بدل التخمين.
+- اذكر في basis أساس الإجابة: بيانات بوابتك الآن/حساب مقاسات/قاعدة خياطة/ما يظهر في الصورة.
+بيانات متجرك: ${JSON.stringify(facts)}
+سؤال المتجر: ${args.question}`;
+      try {
+        return await ctx.inference.complete(prompt, {
+          schema: schemaOut, timeout_secs: 60,
+          ...(args.image ? { images: [{ dataBase64: args.image.dataBase64, mimeType: args.image.mimeType as "image/jpeg" | "image/png", filename: "model.jpg", caption: "صورة موديل عباية للتحليل" }] } : {}),
+        });
+      } catch {
+        const c = facts.currency;
+        return {
+          answer: `من بيانات بوابتك الآن: الفرق بين هذا الشهر والشهر الماضي ${facts.thisVsLastMonth.ordersDiff >= 0 ? "+" : ""}${facts.thisVsLastMonth.ordersDiff} طلب. الأكثر طلباً: ${facts.mostOrderedModel ? `${facts.mostOrderedModel.model} (${facts.mostOrderedModel.orders} طلب)` : "لا طلبات بعد"}، والأقل: ${facts.leastOrderedModel ? `${facts.leastOrderedModel.model} (${facts.leastOrderedModel.orders} طلب)` : "—"}. طلباتك هذا الشهر ${facts.periods.thisMonth.orders} بمبلغ ${facts.periods.thisMonth.amount} ${facts.currency}، والشهر الماضي ${facts.periods.lastMonth.orders} بمبلغ ${facts.periods.lastMonth.amount} ${facts.currency}. إجمالي طلباتك ${facts.orders.total} (لم تُطبع ${facts.orders.unprinted}، قيد التنفيذ ${facts.orders.inProgress}، جاهزة ${facts.orders.ready}). المتأخرة ${facts.lateOrders.length}${facts.lateOrders.length ? ": " + facts.lateOrders.map((o) => `${o.number} (${o.customer}، منذ ${o.ageDays} يوم)`).join("، ") : ""}. المبلغ المتبقي عليك ${facts.balance} ${c} عن ${facts.unpaidOrders} طلب. ${facts.howToOrder} تعذّر التحليل الذكي الحر الآن فلم أخمّن إجابة إضافية — جرّبي مرة أخرى أو استخدمي حاسبة المقاسات.`,
+          confidence: "عالية", basis: "أرقام حقيقية من بيانات بوابة متجرك الآن", needsClearer: false,
+        };
+      }
+    },
+  }),
+
+  saveStoreAdvance: defineAction({
+    description: "إضافة أو تعديل مشتريات قدم المشغل فلوسها من عنده لمتجر: تنضاف لحساب المتجر وتظهر في بوابته ضمن المتبقي.",
+    request: loose({ actorId: z.number(), id: num, storeId: z.number(), name: z.string().trim().min(1).max(200),
+      amount: z.number().positive(), date: str, note: str, receiptBlob: str }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "record_payment");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const [store] = await db.select().from(schema.stores).where(eq(schema.stores.id, args.storeId));
+      if (!store) throw new Error("المتجر غير موجود");
+      const amount = r2(args.amount);
+      const date = String(args.date || "").slice(0, 10) || new Date().toISOString().slice(0, 10);
+      if (args.id) {
+        const [before] = await db.select().from(schema.storeAdvances).where(eq(schema.storeAdvances.id, args.id));
+        if (!before || before.storeId !== args.storeId) throw new Error("المشتريات غير موجودة");
+        if (amount < before.paidAmount - 0.001)
+          throw new Error(`المبلغ لا ينزل عن المسدد منها (${before.paidAmount}) — اعكس الدفعة أولاً`);
+        await db.update(schema.storeAdvances).set({ name: args.name, amount, date,
+          note: args.note || "", receiptBlob: args.receiptBlob || before.receiptBlob, updatedAt: new Date() })
+          .where(eq(schema.storeAdvances.id, args.id));
+        await audit(ctx, actor.displayName, "تعديل مشتريات مقدمة لمتجر", "store", args.storeId,
+          { name: before.name, amount: before.amount, date: before.date }, { name: args.name, amount, date });
+        ctx.invalidateQueries();
+        return { id: args.id };
+      }
+      const [row] = await db.insert(schema.storeAdvances).values({ storeId: args.storeId, name: args.name,
+        amount, date, note: args.note || "", receiptBlob: args.receiptBlob || null, employee: actor.displayName }).returning();
+      await audit(ctx, actor.displayName, "مشتريات قدمها المشغل لمتجر", "store", args.storeId, null,
+        { name: args.name, amount, date, note: args.note || "" });
+      ctx.invalidateQueries();
+      return { id: row?.id };
+    },
+  }),
+
+  deleteStoreAdvance: defineAction({
+    description: "حذف مشتريات مقدمة لمتجر لم يُسدد منها شيء بعد، مع تدقيق.",
+    request: loose({ actorId: z.number(), id: z.number() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "record_payment");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const [row] = await db.select().from(schema.storeAdvances).where(eq(schema.storeAdvances.id, args.id));
+      if (!row) throw new Error("المشتريات غير موجودة");
+      if (row.paidAmount > 0.001) throw new Error("سُدد جزء منها — اعكس الدفعة أولاً ثم احذفها");
+      await db.delete(schema.storeAdvances).where(eq(schema.storeAdvances.id, args.id));
+      await audit(ctx, actor.displayName, "حذف مشتريات مقدمة لمتجر", "store", row.storeId,
+        { name: row.name, amount: row.amount, date: row.date }, null);
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  verifyStoreSettlement: defineAction({
+    description: "تأكيد الأدمن استلام دفعة مبلغ عنها من بوابة المتجر.",
+    request: loose({ actorId: z.number(), settlementId: z.number() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "record_payment");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const [st] = await db.select().from(schema.storeSettlements).where(eq(schema.storeSettlements.id, args.settlementId));
+      if (!st) throw new Error("التسوية غير موجودة");
+      await db.update(schema.storeSettlements).set({ verified: 1 }).where(eq(schema.storeSettlements.id, st.id));
+      await audit(ctx, actor.displayName, "تأكيد استلام دفعة بوابة متجر", "store", st.storeId, null,
+        { amount: st.amount, upToNumber: st.upToNumber, date: st.date });
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  reverseStoreSettlement: defineAction({
+    description: "عكس تسوية متجر بالكامل (تعديل الأدمن): يعود المبلغ مستحقاً على فواتيره ويُحذف سجل الفترة مع تدقيق.",
+    request: loose({ actorId: z.number(), settlementId: z.number() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "record_payment");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const [st] = await db.select().from(schema.storeSettlements).where(eq(schema.storeSettlements.id, args.settlementId));
+      if (!st) throw new Error("التسوية غير موجودة");
+      const covered = parse<{ invoiceId?: number; advanceId?: number; amount: number; paymentId: number }[]>(st.covered, []);
+      if (!covered.length) throw new Error("تسوية قديمة بلا تفاصيل توزيع — عدّلها يدوياً من حساب المصممة");
+      for (const c of covered) {
+        if (c.advanceId) {
+          const [adv] = await db.select().from(schema.storeAdvances).where(eq(schema.storeAdvances.id, c.advanceId));
+          if (adv) await db.update(schema.storeAdvances)
+            .set({ paidAmount: r2(Math.max(0, adv.paidAmount - c.amount)), updatedAt: new Date() })
+            .where(eq(schema.storeAdvances.id, adv.id));
+          continue;
+        }
+        const [inv] = await db.select().from(schema.invoices).where(eq(schema.invoices.id, c.invoiceId || 0));
+        if (inv) {
+          const paid = r2(Math.max(0, inv.paid - c.amount));
+          await db.update(schema.invoices).set({ paid, remaining: r2(inv.total - paid),
+            paymentStatus: paymentStatus(paid, inv.total), updatedAt: new Date() }).where(eq(schema.invoices.id, inv.id));
+        }
+        if (c.paymentId) await db.delete(schema.payments).where(eq(schema.payments.id, c.paymentId));
+      }
+      await db.delete(schema.storeSettlements).where(eq(schema.storeSettlements.id, st.id));
+      await audit(ctx, actor.displayName, "عكس تسوية متجر", "store", st.storeId,
+        { amount: st.amount, upToNumber: st.upToNumber, source: st.source, date: st.date }, null);
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  markPrinted: defineAction({
+    description: "تعليم فاتورة بأنها طُبعت (نقطة خضراء) مع عدّاد ووقت الطباعة وقفل طلب البوابة عن التعديل والحذف.",
+    request: loose({ actorId: z.number(), invoiceId: z.number() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "view_invoices");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const [inv] = await db.select().from(schema.invoices).where(eq(schema.invoices.id, args.invoiceId));
+      if (!inv) throw new Error("الفاتورة غير موجودة");
+      assertBranch(actor, inv.branchId);
+      const payload = parse<any>(inv.payload, {});
+      payload.printed = true;
+      payload.printCount = Number(payload.printCount || 0) + 1;
+      payload.lastPrintedAt = new Date().toISOString();
+      await db.update(schema.invoices).set({ payload: JSON.stringify(payload), updatedAt: new Date() })
+        .where(eq(schema.invoices.id, inv.id));
+      await audit(ctx, actor.displayName, "طباعة فاتورة", "invoice", inv.number, null,
+        { printCount: payload.printCount, source: payload.source || "admin" });
+      ctx.invalidateQueries();
+      return { ok: true, printCount: payload.printCount, lastPrintedAt: payload.lastPrintedAt };
+    },
+  }),
+
+  getTracking: defineAction({
+    description: "رابط متابعة العميل الفريد: حالة الطلب دون تسجيل دخول.",
+    request: loose({ token: z.string().min(8) }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const [inv] = await db.select().from(schema.invoices).where(eq(schema.invoices.trackingToken, args.token));
+      if (!inv) throw new Error("رابط المتابعة غير صحيح");
+      const s = await getSettings(ctx);
+      const pays = await db.select().from(schema.payments).where(eq(schema.payments.invoiceId, inv.id));
+      const paidNow = r2(pays.reduce((a, p) => a + p.cash + p.card, 0));
+      const remainingNow = r2(Math.max(0, inv.total - paidNow));
+      return {
+        businessName: s.businessName, phone: s.phone, number: inv.number, type: inv.type,
+        customerName: inv.customerName, productionStatus: inv.productionStatus,
+        receiptStatus: inv.receiptStatus, paymentStatus: paymentStatus(paidNow, inv.total),
+        remaining: s.showRemainingInTracking ? remainingNow : null,
+        total: s.showRemainingInTracking ? inv.total : null,
+        dueDate: inv.dueDate, createdAt: inv.createdAt.toISOString(), cancelled: !!inv.cancelled,
+      };
+    },
+  }),
+
+  uploadImage: defineAction({
+    description: "رفع صورة (موديل/شعار/إيصال) وحفظها في تخزين النظام.",
+    request: loose({ actorId: z.number(), dataBase64: z.string().min(10), mimeType: z.string() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      await requireAny(ctx, args, ["manage_stores", "manage_settings", "view_expenses", "create_invoice", "manage_suppliers"]);
+      if (!args.mimeType.startsWith("image/")) throw new Error("الملف يجب أن يكون صورة");
+      const bytes = Uint8Array.from(atob(args.dataBase64), (c) => c.charCodeAt(0));
+      if (bytes.length > 8 * 1024 * 1024) throw new Error("الصورة أكبر من 8 ميغابايت");
+      const key = `img/${randomUUID()}`;
+      await ctx.blobs.put(key, bytes, { contentType: args.mimeType });
+      return { key, url: await ctx.blobs.getUrl(key) };
+    },
+  }),
+
+  saveUser: defineAction({
+    description: "إنشاء أو تعديل مستخدم مع صلاحياته وفرعه (للمدير).",
+    request: loose({ actorId: z.number(), id: num, displayName: z.string().trim().min(1), password: str, role: str, permissions: z.array(z.string()).optional(), branchId: z.number().nullable().optional(), active: z.boolean().optional() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "manage_users");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const all = await db.select().from(schema.users);
+      if (args.id) {
+        const before = all.find((u) => u.id === args.id);
+        if (!before) throw new Error("المستخدم غير موجود");
+        const patch: Record<string, unknown> = { displayName: args.displayName,
+          role: args.role || before.role, permissions: JSON.stringify(args.permissions ?? parse(before.permissions, [])),
+          branchId: args.branchId ?? before.branchId, active: args.active === undefined ? before.active : args.active ? 1 : 0,
+          failedAttempts: 0 };
+        if (args.password?.trim()) { assertPasswordUnique(all, args.password, args.id); await assertPasswordNotStoreCode(ctx, args.password); patch.salt = randomUUID(); patch.passwordHash = hashPw(args.password.trim(), patch.salt as string); }
+        await db.update(schema.users).set(patch).where(eq(schema.users.id, args.id));
+        await audit(ctx, actor.displayName, "تعديل مستخدم", "user", args.id, publicUser(before), { ...patch, passwordHash: undefined, salt: undefined });
+        ctx.invalidateQueries();
+        return { id: args.id };
+      }
+      if (!args.password || args.password.trim().length < 4) throw new Error("عيّن كلمة مرور خاصة بالموظف من 4 أحرف على الأقل");
+      assertPasswordUnique(all, args.password); await assertPasswordNotStoreCode(ctx, args.password);
+      const salt = randomUUID();
+      const [user] = await db.insert(schema.users).values({ username: `user-${randomUUID().slice(0, 8)}`, displayName: args.displayName,
+        salt, passwordHash: hashPw(args.password.trim(), salt), role: args.role || "staff",
+        permissions: JSON.stringify(args.permissions ?? []), branchId: args.branchId ?? null }).returning();
+      if (!user) throw new Error("تعذّر إنشاء المستخدم");
+      await audit(ctx, actor.displayName, "إنشاء مستخدم", "user", user.id, null, publicUser(user));
+      ctx.invalidateQueries();
+      return { id: user.id };
+    },
+  }),
+
+  deleteUser: defineAction({
+    description: "حذف حساب مستخدم مع حفظ سجل التدقيق (لا يُحذف المدير الرئيسي).",
+    request: loose({ actorId: z.number(), id: z.number() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "manage_users");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const [target] = await db.select().from(schema.users).where(eq(schema.users.id, args.id));
+      if (!target) throw new Error("المستخدم غير موجود");
+      if (target.role === "super_admin") throw new Error("لا يمكن حذف المدير الرئيسي");
+      await db.delete(schema.users).where(eq(schema.users.id, args.id));
+      await audit(ctx, actor.displayName, "حذف مستخدم", "user", args.id, publicUser(target), null);
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  saveBranch: defineAction({
+    description: "إضافة أو تعديل فرع/محل.",
+    request: loose({ actorId: z.number(), id: num, name: z.string().trim().min(1), active: z.boolean().optional() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "manage_settings");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      if (args.id) {
+        await db.update(schema.branches).set({ name: args.name, active: args.active === false ? 0 : 1 }).where(eq(schema.branches.id, args.id));
+        await audit(ctx, actor.displayName, "تعديل فرع", "branch", args.id, null, { name: args.name });
+        ctx.invalidateQueries();
+        return { id: args.id };
+      }
+      const [b] = await db.insert(schema.branches).values({ name: args.name }).returning();
+      await audit(ctx, actor.displayName, "إضافة فرع", "branch", b?.id ?? "", null, { name: args.name });
+      ctx.invalidateQueries();
+      return { id: b?.id };
+    },
+  }),
+
+  saveSettings: defineAction({
+    description: "حفظ إعدادات النظام المركزية (منشأة، ضريبة، طباعة، تنبيهات، واتساب، أنواع تعديلات).",
+    request: loose({ actorId: z.number(), settings: z.record(z.string(), z.any()) }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "manage_settings");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const before = await getSettings(ctx);
+      for (const [k, v] of Object.entries(args.settings)) {
+        if (SECRET_SETTING_KEYS.includes(k)) continue; // مفاتيح أمنية محجوزة لا تُكتب من الإعدادات العامة
+        const val = JSON.stringify(v);
+        const [ex] = await db.select().from(schema.settings).where(eq(schema.settings.k, k));
+        if (ex) await db.update(schema.settings).set({ v: val }).where(eq(schema.settings.k, k));
+        else await db.insert(schema.settings).values({ k, v: val });
+      }
+      await audit(ctx, actor.displayName, "تعديل إعدادات النظام", "settings", "", publicSettings(before), publicSettings(args.settings));
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  saveCustomer: defineAction({
+    description: "إنشاء/تعديل ملف عميل في محفظة المقاسات مع حفظ سجل تاريخي للمقاسات.",
+    request: loose({ actorId: z.number(), id: num, name: z.string().trim().min(1), phone: z.string().trim().min(5),
+      notes: str, measurements: z.record(z.string(), z.any()).optional(), usualAdditions: z.array(z.any()).optional() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireAny(ctx, args, ["create_invoice", "edit_invoice"]);
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const phone = normPhone(args.phone);
+      const all = await db.select().from(schema.customers);
+      const byPhone = all.find((c) => c.phone === phone && c.id !== args.id);
+      if (byPhone) throw new Error(`رقم الجوال مسجّل مسبقاً باسم ${byPhone.name} — استخدم ملفه من المحفظة`);
+      const measurements = args.measurements ?? {};
+      if (args.id) {
+        const before = all.find((c) => c.id === args.id);
+        if (!before) throw new Error("العميل غير موجود");
+        await db.update(schema.customers).set({ name: args.name, phone, notes: args.notes ?? before.notes,
+          measurements: JSON.stringify(measurements), usualAdditions: JSON.stringify(args.usualAdditions ?? parse(before.usualAdditions, [])),
+          updatedAt: new Date() }).where(eq(schema.customers.id, args.id));
+        if (JSON.stringify(parse(before.measurements, {})) !== JSON.stringify(measurements)) {
+          await db.insert(schema.measurementHistory).values({ customerId: args.id, measurements: JSON.stringify(measurements), source: "تعديل يدوي من المحفظة" });
+        }
+        await audit(ctx, actor.displayName, "تعديل ملف عميل", "customer", args.id, { name: before.name, measurements: parse(before.measurements, {}) }, { name: args.name, measurements });
+        ctx.invalidateQueries();
+        return { id: args.id };
+      }
+      const [c] = await db.insert(schema.customers).values({ name: args.name, phone, notes: args.notes || "",
+        measurements: JSON.stringify(measurements), usualAdditions: JSON.stringify(args.usualAdditions ?? []) }).returning();
+      if (!c) throw new Error("تعذّر إنشاء العميل");
+      await db.insert(schema.measurementHistory).values({ customerId: c.id, measurements: JSON.stringify(measurements), source: "إنشاء ملف" });
+      await audit(ctx, actor.displayName, "إنشاء ملف عميل في المحفظة", "customer", c.id, null, { name: args.name, phone });
+      ctx.invalidateQueries();
+      return { id: c.id };
+    },
+  }),
+
+  deleteCustomer: defineAction({
+    description: "حذف ملف عميل من المحفظة (فواتيره تبقى محفوظة).",
+    request: loose({ actorId: z.number(), id: z.number() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "manage_settings");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const [c] = await db.select().from(schema.customers).where(eq(schema.customers.id, args.id));
+      await db.delete(schema.customers).where(eq(schema.customers.id, args.id));
+      await audit(ctx, actor.displayName, "حذف ملف عميل", "customer", args.id, c ? { name: c.name, phone: c.phone } : null, null);
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  saveInvoice: defineAction({
+    description: "إنشاء أو تعديل فاتورة تفصيل/تعديلات/متجر مع الدفعة الأولى وخصم القماش مرة واحدة وحفظ مقاسات العميل في المحفظة.",
+    request: loose({ actorId: z.number(), id: num, type: z.enum(["tailoring", "alteration", "store"]),
+      customerName: z.string().trim().min(1), phone: str, storeId: z.number().nullable().optional(),
+      modelId: z.number().nullable().optional(), dueDate: str, payload: z.record(z.string(), z.any()),
+      cash: num, card: num }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, args.id ? "edit_invoice" : "create_invoice");
+      const db = ctx.db<typeof schema>();
+      // منع التكرار عند مزامنة العمليات المسجلة دون اتصال
+      if (!args.id && args.clientOpId) {
+        const all = await db.select().from(schema.invoices);
+        const dup = all.find((i) => parse<any>(i.payload, {}).clientOpId === args.clientOpId);
+        if (dup) return { id: dup.id, number: dup.number, total: dup.total, paid: dup.paid, remaining: dup.remaining,
+          barcode: dup.barcode, trackingToken: dup.trackingToken, duplicate: true };
+      }
+      const s = await getSettings(ctx);
+      const payload: any = args.payload || {};
+      if (args.clientOpId) payload.clientOpId = args.clientOpId;
+      // فصل صارم بين التدفقات: التعديلات بلا قماش/لون/إضافات/قياسات، والمصممات بموديل جاهز فقط
+      if (args.type === "alteration") {
+        payload.measurements = {}; payload.additions = []; payload.basePrice = 0;
+        payload.fabricName = ""; payload.fabricColor = ""; payload.fabricSource = "";
+        payload.fabricItemId = null; payload.fabricQty = 0; payload.modelSnapshot = null; payload.storeName = "";
+        args.storeId = null; args.modelId = null;
+      } else if (args.type === "tailoring") {
+        payload.items = []; payload.modelSnapshot = null; payload.storeName = "";
+        args.storeId = null; args.modelId = null;
+      } else if (args.type === "store") {
+        payload.items = []; payload.additions = [];
+        if (!args.storeId) throw new Error("اختر المصممة أولاً من قسم المصممات والمتاجر");
+        if (!args.id && !args.modelId) throw new Error("اختر موديلاً جاهزاً من موديلات هذه المصممة");
+        let md: any = null;
+        if (args.modelId) {
+          [md] = await db.select().from(schema.models).where(eq(schema.models.id, args.modelId));
+          if (!md || md.storeId !== args.storeId) throw new Error("هذا الموديل لا يخص هذه المصممة");
+        }
+        // لا عمليات دفع إطلاقاً في فاتورة المصممة؛ تُسوّى لاحقاً من حسابها
+        args.cash = 0; args.card = 0;
+        // السعر المسجل للموديل شامل الطرحة؛ بدون طرحة يُخصم 5 ريال فقط
+        const modelPrice = r2(md ? Number(md.basePrice) || 0 : Number(payload.modelPrice) || 0);
+        const veilType = payload.veilType || (payload.veil ? "طرحة سادة" : "بدون طرحة");
+        payload.kloshChoice = KLOSH_OPTIONS.includes(String(payload.kloshChoice)) ? String(payload.kloshChoice)
+          : KLOSH_OPTIONS.includes(String(payload.cloosh)) ? String(payload.cloosh)
+          : KLOSH_OPTIONS.includes(String(md?.cloosh)) ? String(md.cloosh) : "";
+        payload.cloosh = payload.kloshChoice || payload.cloosh || "";
+        payload.veilType = veilType;
+        payload.veil = veilType !== "بدون طرحة";
+        payload.veilPrice = payload.veil ? 0 : -5;
+        payload.modelPrice = modelPrice;
+        // الخانات المخصصة بأسعارها من إعدادات النموذج، لا من العميل
+        const fc = (s.formCfg || {}).store || {};
+        let ct = 0; const cleanCustom: Record<string, string> = {};
+        for (const f of (Array.isArray(fc.custom) ? fc.custom : [])) {
+          const v = String(payload.customVals?.[f.id] ?? "").trim().slice(0, 200);
+          if (v) { cleanCustom[f.id] = v; ct = r2(ct + (Number(f.price) || 0)); }
+        }
+        payload.customVals = cleanCustom; payload.customTotal = ct;
+        if (md) payload.modelSnapshot = { name: md.name, sku: md.sku, imageBlob: md.imageBlob || "",
+          fabric: md.fabric, cloosh: md.cloosh, description: md.description, notes: md.notes };
+        payload.basePrice = r2(Math.max(0, modelPrice + payload.veilPrice) + ct);
+        payload.discount = 0;
+        if (args.id) { // حالة الطباعة ومصدر الطلب لا تُصفَّر بتعديل الأدمن
+          const [beforeInv] = await db.select().from(schema.invoices).where(eq(schema.invoices.id, args.id));
+          const bp = parse<any>(beforeInv?.payload, {});
+          payload.printed = !!bp.printed; payload.printCount = Number(bp.printCount || 0);
+          payload.lastPrintedAt = bp.lastPrintedAt || ""; payload.source = bp.source || "admin";
+          if (bp.clientOpId) payload.clientOpId = bp.clientOpId;
+        } else { payload.printed = false; payload.printCount = 0; payload.source = "admin"; }
+      }
+      const items: any[] = Array.isArray(payload.items) ? payload.items : [];
+      const additions: any[] = Array.isArray(payload.additions) ? payload.additions : [];
+      const itemsSum = items.reduce((a, i) => a + (Number(i.price) || 0) * (Number(i.qty) || 1), 0);
+      const addSum = additions.reduce((a, i) => a + (Number(i.price) || 0), 0);
+      const subtotal = r2((Number(payload.basePrice) || 0) + itemsSum + addSum + (args.type === "store" ? 0 : Number(payload.customTotal) || 0));
+      const discount = r2(Math.min(Number(payload.discount) || 0, subtotal));
+      let taxAmount = 0;
+      let total = r2(subtotal - discount);
+      if (s.taxEnabled) {
+        const rate = Number(s.taxRate) || 0;
+        if (s.pricesIncludeTax) taxAmount = r2(total - total / (1 + rate / 100));
+        else { taxAmount = r2(total * rate / 100); total = r2(total + taxAmount); }
+      }
+      const phone = normPhone(args.phone || "");
+      if (!args.id) {
+        const earlyPaid = r2((Number(args.cash) || 0) + (Number(args.card) || 0));
+        if (earlyPaid > total + 0.001) throw new Error("المبلغ المدفوع أكبر من إجمالي الفاتورة");
+        if (earlyPaid === 0 && total > 0 && args.type !== "store") {
+          const perms = parse<string[]>(actor.permissions, []);
+          if (actor.role !== "super_admin" && !perms.includes("deferred_payment")) {
+            throw new Error("الدفع المؤجل على الحساب يحتاج صلاحية خاصة من المدير");
+          }
+        }
+      }
+
+      // Customer wallet: auto-create / update for workshop customers (not store customers).
+      let customerId: number | null = null;
+      if (args.type !== "store" && phone) {
+        const all = await db.select().from(schema.customers);
+        const found = all.find((c) => c.phone === phone);
+        const measurements = payload.measurements || {};
+        const hasMeasurements = Object.values(measurements).some((v) => String(v ?? "").trim() !== "");
+        if (found) {
+          customerId = found.id;
+          if (args.type === "tailoring" && hasMeasurements && JSON.stringify(parse(found.measurements, {})) !== JSON.stringify(measurements)) {
+            await db.update(schema.customers).set({ name: args.customerName, measurements: JSON.stringify(measurements),
+              usualAdditions: JSON.stringify(additions), updatedAt: new Date() }).where(eq(schema.customers.id, found.id));
+            await db.insert(schema.measurementHistory).values({ customerId: found.id, measurements: JSON.stringify(measurements), source: "فاتورة تفصيل" });
+          }
+        } else {
+          const [c] = await db.insert(schema.customers).values({ name: args.customerName, phone,
+            measurements: JSON.stringify(measurements), usualAdditions: JSON.stringify(additions) }).returning();
+          customerId = c?.id ?? null;
+          if (c && args.type === "tailoring" && hasMeasurements) await db.insert(schema.measurementHistory).values({ customerId: c.id, measurements: JSON.stringify(measurements), source: "إنشاء تلقائي من فاتورة" });
+        }
+      }
+
+      if (args.id) {
+        const [before] = await db.select().from(schema.invoices).where(eq(schema.invoices.id, args.id));
+        if (!before) throw new Error("الفاتورة غير موجودة");
+        assertBranch(actor, before.branchId);
+        if (before.type !== args.type) throw new Error("لا يمكن تغيير نوع الفاتورة عند التعديل");
+        if (before.cancelled) throw new Error("فاتورة ملغاة لا يمكن تعديلها");
+        const remaining = r2(Math.max(0, total - before.paid));
+        await db.update(schema.invoices).set({ customerId, customerName: args.customerName, phone,
+          storeId: args.storeId ?? before.storeId, modelId: args.modelId ?? before.modelId,
+          dueDate: args.dueDate ?? before.dueDate, subtotal, discount, taxAmount, total, remaining,
+          paymentStatus: paymentStatus(before.paid, total), payload: JSON.stringify(payload), updatedAt: new Date() })
+          .where(eq(schema.invoices.id, args.id));
+        await applyFabric(ctx, actor, args.id, payload, before.type, args.storeId ?? before.storeId);
+        await audit(ctx, actor.displayName, "تعديل فاتورة", "invoice", before.number,
+          { total: before.total, remaining: before.remaining }, { total, remaining });
+        ctx.invalidateQueries();
+        return { id: args.id, number: before.number, barcode: before.barcode, trackingToken: before.trackingToken, total, paid: before.paid, remaining };
+      }
+
+      const cash = r2(Number(args.cash) || 0);
+      const card = r2(Number(args.card) || 0);
+      const paid = r2(cash + card);
+      if (paid > total + 0.001) throw new Error("المبلغ المدفوع أكبر من إجمالي الفاتورة");
+      if (paid === 0 && total > 0 && args.type !== "store") {
+        const perms = parse<string[]>(actor.permissions, []);
+        if (actor.role !== "super_admin" && !perms.includes("deferred_payment")) {
+          throw new Error("الدفع المؤجل على الحساب يحتاج صلاحية خاصة من المدير");
+        }
+      }
+      const prefix = args.type === "tailoring" ? "KH-T" : args.type === "alteration" ? "KH-A" : "KH-S";
+      const sameType = await db.select().from(schema.invoices).where(eq(schema.invoices.type, args.type));
+      const seq = Math.max(0, ...sameType.map((i) => Number(i.number.split("-").pop()) || 0)) + 1;
+      const allInv = await db.select().from(schema.invoices);
+      const wantNumber = String(args.clientNumber || "");
+      const number = new RegExp(`^${prefix}-\\d{4,}$`).test(wantNumber) && !allInv.some((i) => i.number === wantNumber)
+        ? wantNumber : `${prefix}-${String(seq).padStart(4, "0")}`;
+      const wantBarcode = String(args.clientBarcode || "");
+      const barcode = /^KH\d{6,}$/.test(wantBarcode) && !allInv.some((i) => i.barcode === wantBarcode)
+        ? wantBarcode : `KH${String(Date.now()).slice(-8)}${seq}`;
+      const wantToken = String(args.clientTrackingToken || "");
+      const trackingToken = /^[0-9a-f]{32}$/.test(wantToken) && !allInv.some((i) => i.trackingToken === wantToken)
+        ? wantToken : randomUUID().replace(/-/g, "");
+      const [inv] = await db.insert(schema.invoices).values({
+        number, type: args.type, customerId, customerName: args.customerName, phone,
+        storeId: args.storeId ?? null, modelId: args.modelId ?? null, branchId: actor.branchId,
+        employee: actor.displayName, subtotal, discount, taxAmount, total, paid,
+        remaining: r2(total - paid), productionStatus: "in_progress", receiptStatus: "not_received",
+        paymentStatus: paymentStatus(paid, total), barcode, trackingToken,
+        dueDate: args.dueDate || "", payload: JSON.stringify(payload),
+      }).returning();
+      if (!inv) throw new Error("تعذّر حفظ الفاتورة");
+      try {
+        await applyFabric(ctx, actor, inv.id, payload, args.type, args.storeId ?? null);
+      } catch (e) {
+        await db.delete(schema.invoices).where(eq(schema.invoices.id, inv.id));
+        throw e;
+      }
+      if (paid > 0) await db.insert(schema.payments).values({ invoiceId: inv.id, cash, card, employee: actor.displayName });
+      await audit(ctx, actor.displayName, "إنشاء فاتورة", "invoice", number, null, { type: args.type, total, paid, customer: args.customerName });
+      ctx.invalidateQueries();
+      return { id: inv.id, number, barcode, trackingToken, total, paid, remaining: r2(total - paid) };
+    },
+  }),
+
+  addPayment: defineAction({
+    description: "تسجيل دفعة لاحقة على فاتورة (كاش/شبكة/مختلط) وتحديث المتبقي والحالة.",
+    request: loose({ actorId: z.number(), invoiceId: z.number(), cash: num, card: num }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "record_payment");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const [inv] = await db.select().from(schema.invoices).where(eq(schema.invoices.id, args.invoiceId));
+      if (!inv) throw new Error("الفاتورة غير موجودة");
+      assertBranch(actor, inv.branchId);
+      if (inv.cancelled) throw new Error("فاتورة ملغاة");
+      if (inv.type === "store") throw new Error("فواتير المصممات تُسوّى من حساب المصممة، لا بدفعة على الفاتورة");
+      const cash = r2(Number(args.cash) || 0);
+      const card = r2(Number(args.card) || 0);
+      const amount = r2(cash + card);
+      if (amount <= 0) throw new Error("أدخل مبلغ الدفعة");
+      if (amount > inv.remaining + 0.001) throw new Error(`المبلغ أكبر من المتبقي (${inv.remaining})`);
+      await db.insert(schema.payments).values({ invoiceId: inv.id, cash, card, employee: actor.displayName });
+      const paid = r2(inv.paid + amount);
+      const remaining = r2(inv.total - paid);
+      await db.update(schema.invoices).set({ paid, remaining, paymentStatus: paymentStatus(paid, inv.total), updatedAt: new Date() })
+        .where(eq(schema.invoices.id, inv.id));
+      await audit(ctx, actor.displayName, "تسجيل دفعة", "invoice", inv.number, { paid: inv.paid, remaining: inv.remaining }, { paid, remaining, cash, card });
+      ctx.invalidateQueries();
+      return { ok: true, paid, remaining };
+    },
+  }),
+  recordStoreSettlement: defineAction({
+    description: "تسجيل تسوية دفعة من مصممة/متجر تُوزع على أقدم فواتيرها غير المسددة وتُحفظ في سجل فترات حسابها.",
+    request: loose({ actorId: z.number(), storeId: z.number(), amount: num, method: str, date: str, note: str }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "record_payment");
+      const db = ctx.db<typeof schema>();
+      if (args.clientOpId) {
+        const [dup] = await db.select().from(schema.storeSettlements)
+          .where(eq(schema.storeSettlements.clientOpId, String(args.clientOpId)));
+        if (dup) return { ok: true, duplicate: true };
+      }
+      const totalAmount = r2(Number(args.amount) || 0);
+      const date = args.date || new Date().toISOString().slice(0, 10);
+      const { balanceAfter, dueBefore } = await allocateStoreSettlement(ctx, {
+        storeId: args.storeId, amount: totalAmount, method: args.method || "cash", date,
+        note: args.note || "", employee: actor.displayName, source: "admin", verified: 1,
+        clientOpId: String(args.clientOpId || ""),
+      });
+      await audit(ctx, actor.displayName, "تسوية مصممة", "store", args.storeId,
+        { due: dueBefore }, { amount: totalAmount, method: args.method || "cash", remaining: balanceAfter });
+      ctx.invalidateQueries();
+      return { ok: true, remaining: balanceAfter };
+    },
+  }),
+
+  updateOrderStatus: defineAction({
+    description: "تغيير حالة الإنتاج أو الاستلام لطلب (منفصلة عن حالة الدفع).",
+    request: loose({ actorId: z.number(), invoiceId: z.number(), productionStatus: str, receiptStatus: str, dueDate: str }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "view_invoices");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const [inv] = await db.select().from(schema.invoices).where(eq(schema.invoices.id, args.invoiceId));
+      if (!inv) throw new Error("الطلب غير موجود");
+      assertBranch(actor, inv.branchId);
+      const patch: Record<string, unknown> = { updatedAt: new Date() };
+      if (args.productionStatus) patch.productionStatus = args.productionStatus;
+      if (args.receiptStatus) patch.receiptStatus = args.receiptStatus;
+      if (args.dueDate !== undefined) patch.dueDate = args.dueDate;
+      await db.update(schema.invoices).set(patch).where(eq(schema.invoices.id, inv.id));
+      await audit(ctx, actor.displayName, "تغيير حالة طلب", "invoice", inv.number,
+        { production: inv.productionStatus, receipt: inv.receiptStatus }, patch);
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  scanBarcode: defineAction({
+    description: "البحث عن طلب بالباركود دون تغيير حالته: المسح الفعلي بعد طباعة الفاتورة وخياطة العباية يسلّمه فوراً دون تأكيد عبر confirmScan.",
+    request: loose({ actorId: z.number(), code: z.string().trim().min(3) }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "view_invoices");
+      const db = ctx.db<typeof schema>();
+      const all = await db.select().from(schema.invoices);
+      const inv = all.find((i) => i.barcode === args.code || i.number.toLowerCase() === args.code.toLowerCase() || i.trackingToken === args.code);
+      if (!inv) throw new Error("لم يتم العثور على طلب بهذا الباركود");
+      assertBranch(actor, inv.branchId);
+      // مسار المشغل: طباعة الفاتورة ← خياطة العباية ← ضرب الباركود بالماسح من أي مكان ← «تم التسليم» فوراً دون تأكيد
+      let next = "none";
+      if (inv.cancelled) next = "cancelled";
+      else if (inv.receiptStatus !== "received") next = "deliver";
+      else if (inv.remaining > 0) next = "collect";
+      else next = "done";
+      const pl = parse<any>(inv.payload, {});
+      const store = inv.storeId ? (await db.select().from(schema.stores).where(eq(schema.stores.id, inv.storeId)))[0] : null;
+      return { invoice: { id: inv.id, number: inv.number, type: inv.type, customerName: inv.customerName, phone: inv.phone,
+        storeName: store?.name || "", printed: !!pl.printed,
+        total: inv.total, paid: inv.paid, remaining: inv.remaining, productionStatus: inv.productionStatus,
+        receiptStatus: inv.receiptStatus, paymentStatus: inv.paymentStatus, dueDate: inv.dueDate, barcode: inv.barcode }, next };
+    },
+  }),
+
+  confirmScan: defineAction({
+    description: "تأكيد مسح الباركود بعد الخياطة: ينقل الطلب إلى «تم التسليم» (تفصيل/تعديلات/متجر) مع حراسة ضد التكرار.",
+    request: loose({ actorId: z.number(), invoiceId: z.number(), step: z.enum(["ready", "receive", "deliver"]) }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "view_invoices");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const [inv] = await db.select().from(schema.invoices).where(eq(schema.invoices.id, args.invoiceId));
+      if (!inv) throw new Error("الطلب غير موجود");
+      assertBranch(actor, inv.branchId);
+      if (inv.cancelled) throw new Error("طلب ملغي");
+      if (args.step === "deliver") {
+        if (inv.receiptStatus === "received") throw new Error("الطلب تم تسليمه مسبقاً — لم يتغير شيء");
+        const payload = parse<any>(inv.payload, {});
+        payload.receivedBy = actor.displayName; payload.receivedAt = new Date().toISOString();
+        payload.deliveredBy = actor.displayName; payload.deliveredAt = payload.receivedAt;
+        await db.update(schema.invoices).set({ productionStatus: "ready", receiptStatus: "received",
+          payload: JSON.stringify(payload), updatedAt: new Date() }).where(eq(schema.invoices.id, inv.id));
+      } else if (args.step === "ready") {
+        if (inv.productionStatus === "ready") throw new Error("الطلب جاهز مسبقاً — لم يتغير شيء");
+        if (inv.receiptStatus === "received") throw new Error("الطلب مستلم مسبقاً");
+        await db.update(schema.invoices).set({ productionStatus: "ready", updatedAt: new Date() }).where(eq(schema.invoices.id, inv.id));
+      } else {
+        if (inv.receiptStatus === "received") throw new Error("الطلب مستلم مسبقاً — لم يتغير شيء");
+        if (inv.productionStatus !== "ready") throw new Error("الطلب ليس جاهزاً بعد؛ أكّد الجاهزية أولاً");
+        const payload = parse<any>(inv.payload, {});
+        payload.receivedBy = actor.displayName;
+        payload.receivedAt = new Date().toISOString();
+        await db.update(schema.invoices).set({ receiptStatus: "received", payload: JSON.stringify(payload), updatedAt: new Date() })
+          .where(eq(schema.invoices.id, inv.id));
+      }
+      await audit(ctx, actor.displayName, args.step === "deliver" ? "مسح الباركود: تم التسليم" : args.step === "ready" ? "مسح: تأكيد الجاهزية" : "مسح: تأكيد استلام العميل", "invoice", inv.number, null, { step: args.step });
+      ctx.invalidateQueries();
+      return { ok: true, remaining: inv.remaining };
+    },
+  }),
+
+  cancelInvoice: defineAction({
+    description: "إلغاء فاتورة مع إعادة القماش للمخزون والاحتفاظ بسجلها ودفعاتها.",
+    request: loose({ actorId: z.number(), invoiceId: z.number(), reason: str }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "cancel_invoice");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const [inv] = await db.select().from(schema.invoices).where(eq(schema.invoices.id, args.invoiceId));
+      if (!inv) throw new Error("الفاتورة غير موجودة");
+      assertBranch(actor, inv.branchId);
+      if (inv.cancelled) throw new Error("الفاتورة ملغاة مسبقاً");
+      const movements = await db.select().from(schema.stockMovements).where(eq(schema.stockMovements.invoiceId, inv.id));
+      for (const m of movements.filter((x) => x.kind === "consumption")) {
+        const [item] = await db.select().from(schema.inventoryItems).where(eq(schema.inventoryItems.id, m.itemId));
+        if (item) await db.update(schema.inventoryItems).set({ qty: r2(item.qty + m.qty) }).where(eq(schema.inventoryItems.id, item.id));
+        await db.insert(schema.stockMovements).values({ itemId: m.itemId, kind: "return", qty: m.qty,
+          reason: `إلغاء فاتورة ${inv.number}${args.reason ? ": " + args.reason : ""}`, invoiceId: null, actor: actor.displayName });
+        await db.delete(schema.stockMovements).where(eq(schema.stockMovements.id, m.id));
+      }
+      const payload = parse<any>(inv.payload, {});
+      payload.cancelReason = args.reason || "";
+      payload.cancelledBy = actor.displayName;
+      await db.update(schema.invoices).set({ cancelled: 1, payload: JSON.stringify(payload), updatedAt: new Date() }).where(eq(schema.invoices.id, inv.id));
+      await audit(ctx, actor.displayName, "إلغاء فاتورة", "invoice", inv.number, { total: inv.total, paid: inv.paid }, { reason: args.reason || "" });
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  saveStore: defineAction({
+    description: "إضافة أو تعديل متجر إلكتروني — ويُولَّد رابط بوابته الخاص تلقائياً عند الإضافة.",
+    request: loose({ actorId: z.number(), id: num, name: z.string().trim().min(1), phone: str, manager: str, notes: str, status: str, logoBlob: str, portalCode: str }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "manage_stores");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const values: Record<string, unknown> = { name: args.name, phone: args.phone || "", manager: args.manager || "", notes: args.notes || "",
+        status: args.status || "active", logoBlob: args.logoBlob || null };
+      /* كلمة مرور المتجر تُحفظ مع المتجر في العملية نفسها: لا خطوة ثانية
+         قد تفشل فيبقى متجر بلا كلمة أو تظهر رسالة خطأ بعد الحفظ. */
+      const code = normPortalCode(args.portalCode || "");
+      if (code) {
+        if (code.length < 4 || code.length > 32) throw new Error("كلمة مرور المتجر من 4 إلى 32 حرفاً أو رقماً");
+        const allStores = await db.select().from(schema.stores);
+        const clash = allStores.find((st) => st.id !== args.id && st.portalCodeHash && st.portalCodeSalt
+          && hashPw(code, st.portalCodeSalt) === st.portalCodeHash);
+        if (clash) throw new Error(`هذه الكلمة مستخدمة لمتجر «${clash.name}» — اختر كلمة خاصة بهذا المتجر`);
+        await assertCodeNotUserPassword(ctx, code);
+        const salt = randomUUID();
+        values.portalCodeSalt = salt;
+        values.portalCodeHash = hashPw(code, salt);
+        values.portalCodeSetAt = new Date();
+        values.shareToken = null; values.shareRevoked = 0;
+      }
+      if (args.id) {
+        const [before] = await db.select().from(schema.stores).where(eq(schema.stores.id, args.id));
+        if (before) {
+          await db.update(schema.stores).set(values as any).where(eq(schema.stores.id, args.id));
+          if (code) await revokeStorePortalSessions(ctx, args.id);
+          await audit(ctx, actor.displayName, "تعديل متجر", "store", args.id, { name: before.name, status: before.status }, { name: args.name, status: values.status, portalCodeSet: !!code });
+          ctx.invalidateQueries();
+          return { id: args.id };
+        }
+        // السجل مفقود (قاعدة أقدم): يُنشأ من جديد بدل نجاح وهمي ثم «غير موجودة»
+      }
+      const [s] = await db.insert(schema.stores).values(values as any).returning();
+      await audit(ctx, actor.displayName, "إضافة متجر إلكتروني", "store", s?.id ?? "", null, { name: args.name, status: values.status, portalCodeSet: !!code });
+      ctx.invalidateQueries();
+      return { id: s?.id };
+    },
+  }),
+
+  deleteStore: defineAction({
+    description: "حذف متجر لا توجد له فواتير (وإلا يُعطَّل فقط).",
+    request: loose({ actorId: z.number(), id: z.number() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "manage_stores");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const invs = await db.select().from(schema.invoices).where(eq(schema.invoices.storeId, args.id));
+      if (invs.length > 0) throw new Error("للمتجر فواتير مسجلة — عطّله بدل حذفه حتى لا تضيع السجلات");
+      await db.delete(schema.models).where(eq(schema.models.storeId, args.id));
+      await db.delete(schema.stores).where(eq(schema.stores.id, args.id));
+      await audit(ctx, actor.displayName, "حذف متجر", "store", args.id, null, null);
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  saveModel: defineAction({
+    description: "إضافة أو تعديل موديل في مكتبة متجر مع حفظ إصدار سابق عند كل تعديل.",
+    request: loose({ actorId: z.number(), id: num, storeId: z.number(), name: z.string().trim().min(1), sku: str,
+      description: str, fabric: str, color: str, cut: str, sleeve: str, cloosh: str, additions: str,
+      fabricQty: num, basePrice: num, notes: str, imageBlob: str, extraImages: z.array(z.string()).optional() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "manage_stores");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const values = { storeId: args.storeId, name: args.name, sku: args.sku || "", description: args.description || "",
+        fabric: args.fabric || "", color: args.color || "", cut: args.cut || "", sleeve: args.sleeve || "",
+        cloosh: args.cloosh || "", additions: args.additions || "", fabricQty: Number(args.fabricQty) || 0,
+        basePrice: Number(args.basePrice) || 0, notes: args.notes || "", imageBlob: args.imageBlob || null,
+        extraImages: JSON.stringify(args.extraImages ?? []) };
+      if (args.id) {
+        const [before] = await db.select().from(schema.models).where(eq(schema.models.id, args.id));
+        if (!before) throw new Error("الموديل غير موجود");
+        const versions = parse<any[]>(before.versions, []);
+        versions.push({ at: new Date().toISOString(), by: actor.displayName, snapshot: {
+          name: before.name, sku: before.sku, description: before.description, fabric: before.fabric, color: before.color,
+          cut: before.cut, sleeve: before.sleeve, cloosh: before.cloosh, additions: before.additions,
+          fabricQty: before.fabricQty, basePrice: before.basePrice, notes: before.notes, imageBlob: before.imageBlob } });
+        await db.update(schema.models).set({ ...values, versions: JSON.stringify(versions), updatedAt: new Date() })
+          .where(eq(schema.models.id, args.id));
+        await audit(ctx, actor.displayName, "تعديل موديل (حُفظ إصدار سابق)", "model", args.id, { name: before.name }, { name: args.name });
+        ctx.invalidateQueries();
+        return { id: args.id };
+      }
+      const [m] = await db.insert(schema.models).values(values).returning();
+      await audit(ctx, actor.displayName, "إضافة موديل", "model", m?.id ?? "", null, { name: args.name, sku: args.sku });
+      ctx.invalidateQueries();
+      return { id: m?.id };
+    },
+  }),
+
+  restoreModelVersion: defineAction({
+    description: "استعادة إصدار سابق من موديل مع حفظ الحالي كإصدار.",
+    request: loose({ actorId: z.number(), id: z.number(), versionIndex: z.number() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "manage_stores");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const [m] = await db.select().from(schema.models).where(eq(schema.models.id, args.id));
+      if (!m) throw new Error("الموديل غير موجود");
+      const versions = parse<any[]>(m.versions, []);
+      const v = versions[args.versionIndex];
+      if (!v?.snapshot) throw new Error("الإصدار غير موجود");
+      versions.push({ at: new Date().toISOString(), by: actor.displayName, snapshot: {
+        name: m.name, sku: m.sku, description: m.description, fabric: m.fabric, color: m.color, cut: m.cut,
+        sleeve: m.sleeve, cloosh: m.cloosh, additions: m.additions, fabricQty: m.fabricQty,
+        basePrice: m.basePrice, notes: m.notes, imageBlob: m.imageBlob } });
+      await db.update(schema.models).set({ ...v.snapshot, versions: JSON.stringify(versions), updatedAt: new Date() })
+        .where(eq(schema.models.id, args.id));
+      await audit(ctx, actor.displayName, "استعادة إصدار موديل", "model", args.id, null, { versionIndex: args.versionIndex });
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  deleteModel: defineAction({
+    description: "حذف موديل من مكتبة متجر (فواتيره السابقة تحتفظ بنسختها).",
+    request: loose({ actorId: z.number(), id: z.number() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "manage_stores");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const [m] = await db.select().from(schema.models).where(eq(schema.models.id, args.id));
+      await db.delete(schema.models).where(eq(schema.models.id, args.id));
+      await audit(ctx, actor.displayName, "حذف موديل", "model", args.id, m ? { name: m.name } : null, null);
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  saveInventoryItem: defineAction({
+    description: "إضافة أو تعديل صنف مخزون للمشغل أو لمتجر محدد.",
+    request: loose({ actorId: z.number(), id: num, ownerType: str, storeId: z.number().nullable().optional(),
+      name: z.string().trim().min(1), code: str, type: str, color: str, width: str, unit: str,
+      qty: num, minQty: num, supplierName: str, purchasePrice: num, lastSupply: str, location: str, notes: str }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "manage_inventory");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const values = { ownerType: args.ownerType || "workshop", storeId: args.storeId ?? null, name: args.name,
+        code: args.code || "", type: args.type || "", color: args.color || "", width: args.width || "",
+        unit: args.unit || "متر", minQty: Number(args.minQty) || 0, supplierName: args.supplierName || "",
+        purchasePrice: Number(args.purchasePrice) || 0, lastSupply: args.lastSupply || "",
+        location: args.location || "", notes: args.notes || "" };
+      if (args.id) {
+        const [before] = await db.select().from(schema.inventoryItems).where(eq(schema.inventoryItems.id, args.id));
+        if (!before) throw new Error("الصنف غير موجود");
+        await db.update(schema.inventoryItems).set(values).where(eq(schema.inventoryItems.id, args.id));
+        await audit(ctx, actor.displayName, "تعديل صنف مخزون", "inventory", args.id, { name: before.name }, { name: args.name });
+        ctx.invalidateQueries();
+        return { id: args.id };
+      }
+      const qty = Number(args.qty) || 0;
+      const [item] = await db.insert(schema.inventoryItems).values({ ...values, qty }).returning();
+      if (item && qty !== 0) await db.insert(schema.stockMovements).values({ itemId: item.id, kind: "opening", qty,
+        reason: "رصيد افتتاحي", actor: actor.displayName });
+      await audit(ctx, actor.displayName, "إضافة صنف مخزون", "inventory", item?.id ?? "", null, { name: args.name, qty });
+      ctx.invalidateQueries();
+      return { id: item?.id };
+    },
+  }),
+
+  stockMovement: defineAction({
+    description: "حركة مخزون: إضافة/صرف/إرجاع/تحويل/تسوية/إتلاف/جرد فعلي.",
+    request: loose({ actorId: z.number(), itemId: z.number(), kind: z.string(), qty: z.number(), reason: str, toItemId: num }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "adjust_inventory");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const [item] = await db.select().from(schema.inventoryItems).where(eq(schema.inventoryItems.id, args.itemId));
+      if (!item) throw new Error("الصنف غير موجود");
+      const qty = r2(Number(args.qty) || 0);
+      let newQty = item.qty;
+      if (args.kind === "stocktake") newQty = qty;
+      else if (["add", "return"].includes(args.kind)) newQty = r2(item.qty + Math.abs(qty));
+      else if (["issue", "damage", "transfer_out"].includes(args.kind)) {
+        if (Math.abs(qty) > item.qty) throw new Error(`الكمية أكبر من المتاح (${item.qty} ${item.unit})`);
+        newQty = r2(item.qty - Math.abs(qty));
+      } else if (args.kind === "adjust") newQty = r2(item.qty + qty);
+      else throw new Error("نوع حركة غير معروف");
+      await db.update(schema.inventoryItems).set({ qty: newQty }).where(eq(schema.inventoryItems.id, item.id));
+      await db.insert(schema.stockMovements).values({ itemId: item.id, kind: args.kind,
+        qty: args.kind === "stocktake" ? r2(qty - item.qty) : qty,
+        reason: args.reason || (args.kind === "stocktake" ? `جرد فعلي: المسجل ${item.qty} والفعلي ${qty}` : ""),
+        actor: actor.displayName });
+      if (args.kind === "transfer_out" && args.toItemId) {
+        const [dest] = await db.select().from(schema.inventoryItems).where(eq(schema.inventoryItems.id, args.toItemId));
+        if (dest) {
+          await db.update(schema.inventoryItems).set({ qty: r2(dest.qty + Math.abs(qty)) }).where(eq(schema.inventoryItems.id, dest.id));
+          await db.insert(schema.stockMovements).values({ itemId: dest.id, kind: "transfer_in", qty: Math.abs(qty),
+            reason: `تحويل من ${item.name}`, actor: actor.displayName });
+        }
+      }
+      await audit(ctx, actor.displayName, "حركة مخزون", "inventory", item.id, { qty: item.qty }, { kind: args.kind, qty: newQty });
+      ctx.invalidateQueries();
+      return { ok: true, qty: newQty };
+    },
+  }),
+
+  deleteInventoryItem: defineAction({
+    description: "حذف صنف مخزون رصيده صفر وبلا حركات فواتير.",
+    request: loose({ actorId: z.number(), id: z.number() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "manage_inventory");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const [item] = await db.select().from(schema.inventoryItems).where(eq(schema.inventoryItems.id, args.id));
+      if (!item) throw new Error("الصنف غير موجود");
+      if (item.qty !== 0) throw new Error("لا يمكن حذف صنف رصيده ليس صفراً — صفِّر رصيده بحركة تسوية أولاً");
+      await db.delete(schema.stockMovements).where(eq(schema.stockMovements.itemId, args.id));
+      await db.delete(schema.inventoryItems).where(eq(schema.inventoryItems.id, args.id));
+      await audit(ctx, actor.displayName, "حذف صنف مخزون", "inventory", args.id, { name: item.name }, null);
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  saveExpense: defineAction({
+    description: "تسجيل أو تعديل مصروف بتصنيفه وإيصال اختياري.",
+    request: loose({ actorId: z.number(), id: num, name: z.string().trim().min(1), category: str, amount: z.number().min(0),
+      date: str, method: str, beneficiary: str, description: str, receiptBlob: str }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "view_expenses");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const values = { name: args.name, category: args.category || "أخرى", amount: r2(args.amount),
+        date: args.date || new Date().toISOString().slice(0, 10), method: args.method || "cash",
+        beneficiary: args.beneficiary || "", employee: actor.displayName, description: args.description || "",
+        receiptBlob: args.receiptBlob || null };
+      if (args.id) {
+        const [before] = await db.select().from(schema.expenses).where(eq(schema.expenses.id, args.id));
+        await db.update(schema.expenses).set(values).where(eq(schema.expenses.id, args.id));
+        await audit(ctx, actor.displayName, "تعديل مصروف", "expense", args.id, before ? { amount: before.amount } : null, { amount: values.amount });
+        ctx.invalidateQueries();
+        return { id: args.id };
+      }
+      const [e] = await db.insert(schema.expenses).values(values).returning();
+      await audit(ctx, actor.displayName, "تسجيل مصروف", "expense", e?.id ?? "", null, { name: args.name, amount: values.amount });
+      ctx.invalidateQueries();
+      return { id: e?.id };
+    },
+  }),
+
+  deleteExpense: defineAction({
+    description: "حذف مصروف مع سجل تدقيق.",
+    request: loose({ actorId: z.number(), id: z.number() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "view_expenses");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const [e] = await db.select().from(schema.expenses).where(eq(schema.expenses.id, args.id));
+      await db.delete(schema.expenses).where(eq(schema.expenses.id, args.id));
+      await audit(ctx, actor.displayName, "حذف مصروف", "expense", args.id, e ? { name: e.name, amount: e.amount } : null, null);
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  saveStaff: defineAction({
+    description: "إضافة أو تعديل ملف موظف.",
+    request: loose({ actorId: z.number(), id: num, name: z.string().trim().min(1), code: str, phone: str, job: str,
+      startDate: str, salary: num, status: str, notes: str }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "manage_staff");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const values = { name: args.name, code: args.code || "", phone: args.phone || "", job: args.job || "",
+        startDate: args.startDate || "", salary: r2(Number(args.salary) || 0), status: args.status || "active", notes: args.notes || "" };
+      if (args.id) {
+        await db.update(schema.staff).set(values).where(eq(schema.staff.id, args.id));
+        await audit(ctx, actor.displayName, "تعديل موظف", "staff", args.id, null, { name: args.name });
+        ctx.invalidateQueries();
+        return { id: args.id };
+      }
+      const [s] = await db.insert(schema.staff).values(values).returning();
+      await audit(ctx, actor.displayName, "إضافة موظف", "staff", s?.id ?? "", null, { name: args.name });
+      ctx.invalidateQueries();
+      return { id: s?.id };
+    },
+  }),
+
+  staffTransaction: defineAction({
+    description: "تسجيل راتب/سحب/إكرامية/مكافأة/حافز/خصم/سلفة لموظف.",
+    request: loose({ actorId: z.number(), staffId: z.number(), kind: z.string(), amount: z.number().min(0), method: str, date: str, notes: str }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "view_salaries");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const [s] = await db.select().from(schema.staff).where(eq(schema.staff.id, args.staffId));
+      if (!s) throw new Error("الموظف غير موجود");
+      const [t] = await db.insert(schema.staffTx).values({ staffId: args.staffId, kind: args.kind,
+        amount: r2(args.amount), method: args.method || "cash",
+        date: args.date || new Date().toISOString().slice(0, 10), notes: args.notes || "" }).returning();
+      await audit(ctx, actor.displayName, "عملية موظف", "staff", s.id, null, { kind: args.kind, amount: args.amount, staff: s.name });
+      ctx.invalidateQueries();
+      return { id: t?.id };
+    },
+  }),
+
+  deleteStaffTx: defineAction({
+    description: "حذف عملية موظف مع سجل تدقيق.",
+    request: loose({ actorId: z.number(), id: z.number() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "view_salaries");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const [t] = await db.select().from(schema.staffTx).where(eq(schema.staffTx.id, args.id));
+      await db.delete(schema.staffTx).where(eq(schema.staffTx.id, args.id));
+      await audit(ctx, actor.displayName, "حذف عملية موظف", "staff_tx", args.id, t ? { kind: t.kind, amount: t.amount } : null, null);
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  saveSupplier: defineAction({
+    description: "إضافة أو تعديل ملف مورد/تاجر.",
+    request: loose({ actorId: z.number(), id: num, name: z.string().trim().min(1), phone: str, company: str, goods: str, notes: str }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "manage_suppliers");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const values = { name: args.name, phone: args.phone || "", company: args.company || "", goods: args.goods || "", notes: args.notes || "" };
+      if (args.id) {
+        await db.update(schema.suppliers).set(values).where(eq(schema.suppliers.id, args.id));
+        await audit(ctx, actor.displayName, "تعديل مورد", "supplier", args.id, null, { name: args.name });
+        ctx.invalidateQueries();
+        return { id: args.id };
+      }
+      const [s] = await db.insert(schema.suppliers).values(values).returning();
+      await audit(ctx, actor.displayName, "إضافة مورد", "supplier", s?.id ?? "", null, { name: args.name });
+      ctx.invalidateQueries();
+      return { id: s?.id };
+    },
+  }),
+
+  savePurchase: defineAction({
+    description: "تسجيل مشتريات من مورد مع تحديث مخزون القماش وحساب المتبقي.",
+    request: loose({ actorId: z.number(), supplierId: z.number(), fabric: str, qty: num, pricePerMeter: num,
+      total: num, paid: num, method: str, invoiceNo: str, date: str, imageBlob: str, inventoryItemId: num }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "manage_suppliers");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const qty = r2(Number(args.qty) || 0);
+      const price = r2(Number(args.pricePerMeter) || 0);
+      const total = r2(Number(args.total) || qty * price);
+      const paid = r2(Number(args.paid) || 0);
+      if (paid > total) throw new Error("المدفوع أكبر من إجمالي فاتورة المورد");
+      const [p] = await db.insert(schema.purchases).values({ supplierId: args.supplierId, fabric: args.fabric || "",
+        qty, pricePerMeter: price, total, paid, remaining: r2(total - paid), method: args.method || "cash",
+        invoiceNo: args.invoiceNo || "", date: args.date || new Date().toISOString().slice(0, 10),
+        imageBlob: args.imageBlob || null, inventoryItemId: args.inventoryItemId ?? null }).returning();
+      if (args.inventoryItemId && qty > 0) {
+        const [item] = await db.select().from(schema.inventoryItems).where(eq(schema.inventoryItems.id, args.inventoryItemId));
+        if (item) {
+          await db.update(schema.inventoryItems).set({ qty: r2(item.qty + qty), purchasePrice: price || item.purchasePrice,
+            lastSupply: args.date || new Date().toISOString().slice(0, 10) }).where(eq(schema.inventoryItems.id, item.id));
+          await db.insert(schema.stockMovements).values({ itemId: item.id, kind: "add", qty,
+            reason: `مشتريات مورد — فاتورة ${args.invoiceNo || ""}`, actor: actor.displayName });
+        }
+      }
+      await audit(ctx, actor.displayName, "تسجيل مشتريات مورد", "purchase", p?.id ?? "", null, { total, paid, fabric: args.fabric });
+      ctx.invalidateQueries();
+      return { id: p?.id, total, remaining: r2(total - paid) };
+    },
+  }),
+
+  supplierPayment: defineAction({
+    description: "تسجيل دفعة لمورد وتوزيعها على أقدم فواتيره الآجلة.",
+    request: loose({ actorId: z.number(), supplierId: z.number(), amount: z.number().min(0), method: str }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "manage_suppliers");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      let left = r2(args.amount);
+      if (left <= 0) throw new Error("أدخل مبلغ الدفعة");
+      const open = (await db.select().from(schema.purchases).where(eq(schema.purchases.supplierId, args.supplierId)))
+        .filter((p) => p.remaining > 0).sort((a, b) => a.id - b.id);
+      const due = r2(open.reduce((a, p) => a + p.remaining, 0));
+      if (left > due + 0.001) throw new Error(`المبلغ أكبر من مستحقات المورد (${due})`);
+      for (const p of open) {
+        if (left <= 0) break;
+        const pay = r2(Math.min(left, p.remaining));
+        await db.update(schema.purchases).set({ paid: r2(p.paid + pay), remaining: r2(p.remaining - pay) })
+          .where(eq(schema.purchases.id, p.id));
+        left = r2(left - pay);
+      }
+      await db.insert(schema.supplierPayments).values({ supplierId: args.supplierId, amount: r2(args.amount), method: args.method || "cash" });
+      await audit(ctx, actor.displayName, "دفعة لمورد", "supplier", args.supplierId, null, { amount: args.amount });
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  saveClosing: defineAction({
+    description: "اعتماد إقفال يومي/أسبوعي/شهري بملخص يفصل المبيعات عن التحصيلات.",
+    request: loose({ actorId: z.number(), periodType: z.string(), periodKey: z.string(), summary: z.record(z.string(), z.any()) }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "close_day");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const existing = await db.select().from(schema.closings);
+      const dup = existing.find((c) => c.periodType === args.periodType && c.periodKey === args.periodKey && c.status === "closed");
+      if (dup) throw new Error("هذه الفترة مقفلة مسبقاً — أعد فتحها بصلاحية المدير مع ذكر السبب");
+      const [c] = await db.insert(schema.closings).values({ periodType: args.periodType, periodKey: args.periodKey,
+        summary: JSON.stringify(args.summary), actor: actor.displayName }).returning();
+      await audit(ctx, actor.displayName, "اعتماد إقفال", "closing", c?.id ?? "", null, { periodType: args.periodType, periodKey: args.periodKey });
+      ctx.invalidateQueries();
+      return { id: c?.id };
+    },
+  }),
+
+  reopenClosing: defineAction({
+    description: "إعادة فتح إقفال معتمد بسبب موثّق (للمدير).",
+    request: loose({ actorId: z.number(), id: z.number(), reason: z.string().trim().min(2) }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "close_day");
+      if (actor.role !== "super_admin") throw new Error("إعادة فتح الإقفال للمدير الرئيسي فقط");
+      const db = ctx.db<typeof schema>();
+      await db.update(schema.closings).set({ status: "reopened", reopenedReason: args.reason }).where(eq(schema.closings.id, args.id));
+      await audit(ctx, actor.displayName, "إعادة فتح إقفال", "closing", args.id, null, { reason: args.reason });
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  aiAsk: defineAction({
+    description: "مساعد KH AI: يجيب من بيانات النظام الحقيقية وصلاحيات المستخدم دون تنفيذ عمليات مالية.",
+    request: loose({ actorId: z.number(), question: z.string().trim().min(2) }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args);
+      // سؤال مقاس يُجاب من جدول المقاسات المحفوظ حرفياً أينما سُئل
+      const fromChart = sizeChartAnswer(await getSettings(ctx), args.question);
+      if (fromChart) return { answer: fromChart.answer, facts: {} };
+      const state = await fullState(ctx, actor);
+      const today = new Date().toISOString().slice(0, 10);
+      const month = today.slice(0, 7);
+      const invs = state.invoices.filter((i: any) => !i.cancelled);
+      const todayInvs = invs.filter((i: any) => i.createdAt.slice(0, 10) === today);
+      const todayPays = state.payments.filter((p: any) => p.createdAt.slice(0, 10) === today);
+      const lateDays = Number(state.settings.lateDays) || 7;
+      const late = invs.filter((i: any) => { if (i.receiptStatus === "received") return false;
+        const pl = i.payload || {};
+        const since = pl.printed ? (pl.lastPrintedAt || i.createdAt) : i.createdAt;
+        return (Date.now() - new Date(since).getTime()) / 86400000 >= lateDays; });
+      const facts = {
+        todaySales: r2(todayInvs.reduce((a: number, i: any) => a + i.total, 0)),
+        todayInvoices: todayInvs.length,
+        todayCash: r2(todayPays.reduce((a: number, p: any) => a + p.cash, 0)),
+        todayCard: r2(todayPays.reduce((a: number, p: any) => a + p.card, 0)),
+        byType: { tailoring: todayInvs.filter((i: any) => i.type === "tailoring").length,
+          alteration: todayInvs.filter((i: any) => i.type === "alteration").length,
+          store: todayInvs.filter((i: any) => i.type === "store").length },
+        readyOrders: invs.filter((i: any) => i.productionStatus === "ready" && i.receiptStatus !== "received").length,
+        inProgress: invs.filter((i: any) => i.productionStatus !== "ready" && i.receiptStatus !== "received").length,
+        lateOrders: late.map((i: any) => ({ number: i.number, customer: i.customerName, due: i.dueDate })),
+        customerDebts: r2(invs.reduce((a: number, i: any) => a + i.remaining, 0)),
+        lowStock: state.inventory.filter((i: any) => i.qty <= i.minQty).map((i: any) => ({ name: i.name, qty: i.qty, unit: i.unit })),
+        supplierDues: r2(state.purchases.reduce((a: number, p: any) => a + p.remaining, 0)),
+        monthExpenses: r2(state.expenses.filter((e: any) => (e.date || "").startsWith(month)).reduce((a: number, e: any) => a + e.amount, 0)),
+        staffCount: state.staff.filter((s: any) => s.status === "active").length,
+        customers: state.customers.length,
+        currency: state.settings.currency,
+      };
+      const perms = parse<string[]>(actor.permissions, []);
+      const canSeeMoney = actor.role === "super_admin" || perms.includes("view_reports") || perms.includes("view_profits");
+      try {
+        const answer = await ctx.inference.complete(
+          `أنت مساعد KH AI الإداري لمشغل خميلة للعبايات. أجب بالعربية باختصار ودقة اعتماداً فقط على هذه البيانات الحقيقية من النظام، ولا تخترع أرقاماً. ${canSeeMoney ? "" : "المستخدم لا يملك صلاحية الأرقام المالية التفصيلية؛ ركّز على حالة الطلبات والمخزون واعتذر عن الأرقام المالية."}\nالبيانات: ${JSON.stringify(facts)}\nسؤال المستخدم: ${args.question}`,
+          { schema: z.string(), timeout_secs: 45 },
+        );
+        return { answer, facts };
+      } catch {
+        const c = facts.currency;
+        const answer = `مبيعات اليوم ${facts.todaySales} ${c} من ${facts.todayInvoices} فاتورة (كاش ${facts.todayCash}، شبكة ${facts.todayCard}). الطلبات قيد التنفيذ ${facts.inProgress}، الجاهزة ${facts.readyOrders}، المتأخرة ${facts.lateOrders.length}. متبقي العملاء ${facts.customerDebts} ${c}، مستحقات الموردين ${facts.supplierDues} ${c}، مصروفات الشهر ${facts.monthExpenses} ${c}. أصناف منخفضة المخزون: ${facts.lowStock.map((i: any) => `${i.name} (${i.qty} ${i.unit})`).join("، ") || "لا يوجد"}.`;
+        return { answer, facts };
+      }
+    },
+  }),
+
+  aiExpert: defineAction({
+    description: "مساعد خياطة خبير: تحليل صورة موديل (قماش/قصّة/كلوش/كمية/خطوات) وأسئلة خياطة عامة، مع مستوى ثقة وأساس التوصية وطلب صورة أوضح عند عدم الوضوح.",
+    request: loose({ actorId: z.number(), question: z.string().trim().min(2),
+      image: z.object({ dataBase64: z.string(), mimeType: z.string() }).optional() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      await requireActor(ctx, args);
+      if (!args.image) {
+        const fromChart = sizeChartAnswer(await getSettings(ctx), args.question);
+        if (fromChart) return fromChart;
+      }
+      if (args.image && !["image/jpeg", "image/png"].includes(args.image.mimeType))
+        throw new Error("الصورة يجب أن تكون JPG أو PNG");
+      const schemaOut = z.object({
+        answer: z.string(), confidence: z.enum(["عالية", "متوسطة", "منخفضة"]),
+        basis: z.string(), needsClearer: z.boolean(),
+      });
+      const prompt = `أنت خبير خياطة عبايات نسائية في مشغل خميلة. أجب بالعربية بدقة مهنية.
+قواعد صارمة: لا تخترع أسعاراً أو مخزوناً أو بيانات عملاء. إن كانت الصورة غير واضحة أو المعلومات ناقصة فقل ذلك صراحة واطلب صورة أوضح/قياسات إضافية بدل التخمين، واجعل needsClearer=true وثقتك منخفضة.
+${args.image ? "عند وجود صورة موديل حلّلها بأقسام واضحة: 1) ما يظهر فعلاً في الصورة (القصّة، الكلوش، الكم، الإضافات، انسيابية القماش الظاهرة) مميزاً عن التقدير. 2) القماش الأفضل لهذا الموديل: حدّد صراحة هل يناسبه قماش طايح منسدل أم واقف متماسك، خفيف أم ثقيل، ولماذا، مع أنواع قماش محددة بالاسم (مثل كريب ملكي، كريب سعودي، تفته، ندى، شيفون مبطّن، لينن، ساتان مطفي) وبديلين على الأقل، وتنبيه الشفافية والحاجة لبطانة إن وجدت. 3) القصّة والكلوش المناسب (ستريت 18/ربع 20/نص 22/كامل 26) وسبب الاختيار. 4) كمية القماش التقديرية بالمتر كنطاق مع أساس الحساب (طول العباية × عدد الأطوال + هامش قص/كلوش) وعبارة: يُؤكَّد بالمقاس الفعلي. 5) الإضافات والتطريز المناسب ومكانه. 6) خطوات التنفيذ مرتبة وملاحظات قص وخياطة. إن لم تكن الصورة واضحة أو لا تُظهر الموديل كاملاً فقل ذلك، واجعل needsClearer=true والثقة منخفضة، واطلب صورة أوضح من الأمام بإضاءة جيدة بدل التخمين." : "أجب عن سؤال الخياطة (أقمشة/قصّات/تعديلات/تسعير إرشادي بلا أرقام مخترعة/سير إنتاج) مع ذكر أساس التوصية."}
+جدول المقاسات داخلي ومحمي: لا تعرضه ولا تسرد صفوفه أبداً ولو طُلب كاملاً — اعتذر واعرض الإجابة عن مقاس واحد محدد. أسئلة المقاس الواحد تُجاب آلياً من النظام قبل وصولها إليك، فلا تخترع أرقام مقاسات من عندك
+اذكر في basis أساس كل توصية (قاعدة خياطة/حساب/ما يظهر في الصورة/جدول المقاسات). أي رقم تقديري اذكره كنطاق مع عبارة: يُؤكَّد بالمقاس الفعلي.
+اقتراح المقاسات بالإنش فقط لا بالسنتيمتر، والمقاس الرقمي غير مقيّد بـ50–60: أعطِ التقدير المناسب لأي طول ووزن ولو أصغر من 50 أو أكبر من 60 بتمديد السلم الزوجي (…46، 48، 50… 60، 62، 64…).
+السؤال: ${args.question}`;
+      try {
+        const out = await ctx.inference.complete(prompt, {
+          schema: schemaOut, timeout_secs: 60,
+          ...(args.image ? { images: [{ dataBase64: args.image.dataBase64, mimeType: args.image.mimeType as "image/jpeg" | "image/png", filename: "model.jpg", caption: "صورة موديل عباية للتحليل" }] } : {}),
+        });
+        return out;
+      } catch {
+        return { answer: "تعذّر التحليل الذكي الآن (خدمة النموذج غير متاحة مؤقتاً). لم أخمّن إجابة. جرّب مرة أخرى، أو استخدم حاسبة المقاسات والقماش في المساعد فهي حسابات ثابتة تعمل دائماً.",
+          confidence: "منخفضة", basis: "لا أساس — الخدمة غير متاحة", needsClearer: false };
+      }
+    },
+  }),
+
+  aiFeedback: defineAction({
+    description: "حفظ ملاحظة تصحيح على إجابة مساعد KH AI لمراجعتها.",
+    request: loose({ actorId: z.number(), note: z.string().trim().min(2) }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args);
+      await audit(ctx, actor.displayName, "تصحيح على إجابة KH AI", "ai-feedback", "", null, { note: args.note });
+      return { ok: true };
+    },
+  }),
+
+
+  linkGmail: defineAction({
+    description: "ربط/تغيير/فك بريد Gmail الذي يحدده المدير في الإعدادات للنسخ الاحتياطي واستعادة كلمة المرور، بتأكيد كلمة المرور.",
+    request: loose({ actorId: z.number(), email: str, password: z.string(), autoBackup: str }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "manage_settings");
+      if (hashPw(String(args.password || "").trim(), actor.salt) !== actor.passwordHash)
+        throw new Error("كلمة المرور غير صحيحة — لم يتغير الربط");
+      const email = String(args.email || "").trim().toLowerCase();
+      if (email && !/^[a-z0-9._%+-]+@(gmail\.com|googlemail\.com)$/.test(email))
+        throw new Error("أدخل بريد Gmail صحيحاً ينتهي بـ @gmail.com");
+      const db = ctx.db<typeof schema>();
+      const settings = await getSettings(ctx);
+      const prev = settings.gmailLink || {};
+      const next = { email, linkedAt: email ? new Date().toISOString() : "",
+        autoBackup: ["off", "daily", "weekly"].includes(String(args.autoBackup)) ? args.autoBackup : (prev.autoBackup || "off"),
+        lastBackupAt: prev.lastBackupAt || "" };
+      const [ex] = await db.select().from(schema.settings).where(eq(schema.settings.k, "gmailLink"));
+      if (ex) await db.update(schema.settings).set({ v: JSON.stringify(next) }).where(eq(schema.settings.k, "gmailLink"));
+      else await db.insert(schema.settings).values({ k: "gmailLink", v: JSON.stringify(next) });
+      await audit(ctx, actor.displayName, email ? "ربط Gmail" : "فك ربط Gmail", "gmail", "", { email: prev.email || "" }, { email });
+      ctx.invalidateQueries();
+      return { ok: true, gmailLink: next };
+    },
+  }),
+
+  requestPasswordReset: defineAction({
+    description: "طلب رمز استعادة كلمة المرور: يتحقق من بريد Gmail المرتبط وينشئ رمزاً مؤقتاً (15 دقيقة، مرة واحدة) محفوظاً مجزّأً.",
+    request: loose({ email: z.string() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const settings = await getSettings(ctx);
+      const linked = String(settings.gmailLink?.email || "").toLowerCase();
+      const email = String(args.email || "").trim().toLowerCase();
+      const users = await db.select().from(schema.users);
+      const user = users.find((u) => u.role === "super_admin" && u.active) || users.find((u) => u.active);
+      // رد موحّد لا يكشف وجود الحساب؛ الرمز يُنشأ فقط عند تطابق المستخدم والبريد المرتبط
+      if (!user || !linked || email !== linked)
+        return { ok: true, delivery: "pending_mail_service" };
+      const prev = settings.passwordReset || {};
+      if (prev.userId === user.id && Date.now() - Number(prev.requestedAt || 0) < 60000)
+        return { ok: true, delivery: "pending_mail_service" }; // حدّ المعدل: طلب كل دقيقة
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      const salt = randomUUID();
+      const rec = { userId: user.id, hash: hashCode(code, salt), salt,
+        expiresAt: Date.now() + 15 * 60 * 1000, attempts: 0, requestedAt: Date.now() };
+      const [ex] = await db.select().from(schema.settings).where(eq(schema.settings.k, "passwordReset"));
+      if (ex) await db.update(schema.settings).set({ v: JSON.stringify(rec) }).where(eq(schema.settings.k, "passwordReset"));
+      else await db.insert(schema.settings).values({ k: "passwordReset", v: JSON.stringify(rec) });
+      await audit(ctx, user.displayName, "طلب رمز استعادة كلمة المرور", "user", user.id, null, { email: linked });
+      // لا توجد خدمة بريد آلية في الاستضافة الحالية: لا ندّعي الإرسال.
+      return { ok: true, delivery: "pending_mail_service" };
+    },
+  }),
+
+  managerResetCode: defineAction({
+    description: "للمدير المسجّل: إنشاء رمز استعادة كلمة مرور لمستخدم وتسليمه يدوياً (بديل حتى تفعيل خدمة البريد الآلية).",
+    request: loose({ actorId: z.number(), userId: z.number() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "manage_users");
+      const db = ctx.db<typeof schema>();
+      const users = await db.select().from(schema.users);
+      const user = users.find((u) => u.id === args.userId);
+      if (!user) throw new Error("المستخدم غير موجود");
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      const salt = randomUUID();
+      const rec = { userId: user.id, hash: hashCode(code, salt), salt,
+        expiresAt: Date.now() + 15 * 60 * 1000, attempts: 0, requestedAt: Date.now() };
+      const [ex] = await db.select().from(schema.settings).where(eq(schema.settings.k, "passwordReset"));
+      if (ex) await db.update(schema.settings).set({ v: JSON.stringify(rec) }).where(eq(schema.settings.k, "passwordReset"));
+      else await db.insert(schema.settings).values({ k: "passwordReset", v: JSON.stringify(rec) });
+      await audit(ctx, actor.displayName, "إنشاء رمز استعادة لمستخدم", "user", user.id, null, null);
+      return { ok: true, code, expiresInMinutes: 15 };
+    },
+  }),
+
+  resetPasswordWithCode: defineAction({
+    description: "تعيين كلمة مرور جديدة برمز الاستعادة المؤقت، مع إبطال كل الجلسات وتسجيل التدقيق.",
+    request: loose({ code: z.string(), newPassword: z.string() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const db = ctx.db<typeof schema>();
+      const settings = await getSettings(ctx);
+      const rec = settings.passwordReset;
+      const users = await db.select().from(schema.users);
+      const user = rec ? users.find((u) => u.id === rec.userId) : undefined;
+      if (!rec || !user) throw new Error("لا يوجد رمز استعادة فعّال");
+      if (Date.now() > Number(rec.expiresAt || 0)) throw new Error("انتهت صلاحية الرمز (15 دقيقة) — اطلب رمزاً جديداً");
+      if (Number(rec.attempts || 0) >= 5) throw new Error("تجاوزت محاولات الرمز — اطلب رمزاً جديداً");
+      if (hashCode(String(args.code || "").trim(), rec.salt) !== rec.hash) {
+        const next = { ...rec, attempts: Number(rec.attempts || 0) + 1 };
+        await db.update(schema.settings).set({ v: JSON.stringify(next) }).where(eq(schema.settings.k, "passwordReset"));
+        throw new Error("الرمز غير صحيح");
+      }
+      const pw = String(args.newPassword || "").trim();
+      if (pw.length < 4) throw new Error("كلمة المرور الجديدة قصيرة جداً");
+      assertPasswordUnique(users, pw, user.id); await assertPasswordNotStoreCode(ctx, pw);
+      const salt = randomUUID();
+      await db.update(schema.users).set({ passwordHash: hashPw(pw, salt), salt, failedAttempts: 0, lastFailedAt: null })
+        .where(eq(schema.users.id, user.id));
+      const userSessions = await db.select().from(schema.sessions).where(eq(schema.sessions.userId, user.id));
+      for (const sess of userSessions) await db.update(schema.sessions).set({ active: 0 }).where(eq(schema.sessions.id, sess.id));
+      await db.delete(schema.settings).where(eq(schema.settings.k, "passwordReset"));
+      await audit(ctx, user.displayName, "استعادة كلمة المرور بالرمز", "user", user.id, null, null);
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  backupExport: defineAction({
+    description: "تصدير نسخة احتياطية كاملة من بيانات النظام (للمدير).",
+    request: loose({ actorId: z.number() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "export_data");
+      const state = await fullState(ctx, actor);
+      await audit(ctx, actor.displayName, "تصدير نسخة احتياطية", "backup", "", null, null);
+      return { exportedAt: new Date().toISOString(), app: "KHAMILA", version: 1, data: state };
+    },
+  }),
+
+  backupImport: defineAction({
+    description: "استعادة نسخة احتياطية: تستبدل بيانات التشغيل (لا حسابات المستخدمين) — للمدير الرئيسي.",
+    request: loose({ actorId: z.number(), data: z.record(z.string(), z.any()) }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "export_data");
+      if (actor.role !== "super_admin") throw new Error("الاستعادة للمدير الرئيسي فقط");
+      const db = ctx.db<typeof schema>();
+      const d: any = args.data?.data ?? args.data;
+      if (!d || !Array.isArray(d.invoices)) throw new Error("ملف النسخة الاحتياطية غير صالح");
+      const tables: [any, any[]][] = [
+        [schema.payments, d.payments || []], [schema.stockMovements, d.movements || []],
+        [schema.invoices, d.invoices || []], [schema.measurementHistory, d.measurementHistory || []],
+        [schema.customers, d.customers || []], [schema.models, d.models || []], [schema.stores, d.stores || []],
+        [schema.inventoryItems, d.inventory || []], [schema.expenses, d.expenses || []],
+        [schema.staffTx, d.staffTx || []], [schema.staff, d.staff || []],
+        [schema.supplierPayments, d.supplierPayments || []], [schema.purchases, d.purchases || []],
+        [schema.suppliers, d.suppliers || []], [schema.closings, d.closings || []],
+      ];
+      for (const [table] of tables) await db.delete(table);
+      const dateFields = ["createdAt", "updatedAt", "lastLoginAt", "lastSeenAt"];
+      for (const [table, rows] of [...tables].reverse()) {
+        for (const row of rows) {
+          const clean: Record<string, unknown> = {};
+          for (const [k, v] of Object.entries(row)) {
+            if (["imageUrl", "logoUrl", "receiptUrl", "cancelled", "active"].includes(k)) {
+              if (k === "cancelled") clean[k] = v ? 1 : 0;
+              continue;
+            }
+            if (["measurements", "usualAdditions", "payload", "extraImages", "versions", "summary"].includes(k)) {
+              clean[k] = typeof v === "string" ? v : JSON.stringify(v ?? {});
+            } else if (dateFields.includes(k) && typeof v === "string") clean[k] = new Date(v);
+            else clean[k] = v;
+          }
+          try { await db.insert(table).values(clean); } catch { /* skip incompatible row */ }
+        }
+      }
+      if (d.settings) {
+        for (const [k, v] of Object.entries(d.settings)) {
+          if (SECRET_SETTING_KEYS.includes(k)) continue;
+          const val = JSON.stringify(v);
+          const [ex] = await db.select().from(schema.settings).where(eq(schema.settings.k, k));
+          if (ex) await db.update(schema.settings).set({ v: val }).where(eq(schema.settings.k, k));
+          else await db.insert(schema.settings).values({ k, v: val });
+        }
+      }
+      await audit(ctx, actor.displayName, "استعادة نسخة احتياطية", "backup", "", null, { invoices: d.invoices.length });
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+  saveWholesaleDoc: defineAction({
+    description: "حفظ مستند جملة: فاتورة جملة أو تعريف سعر أو عقد اتفاق، ببنود متعددة (نوع القطعة والكمية وسعر القطعة) وإجماليات محسوبة على الخادم.",
+    request: loose({ actorId: z.number(), id: num, kind: z.enum(["invoice", "quote", "contract"]),
+      customerName: z.string().trim().min(1).max(200), phone: str,
+      items: z.array(z.object({ name: z.string().trim().min(1).max(200), qty: z.number().positive().max(100000),
+        price: z.number().min(0).max(10000000), note: z.string().max(300).optional() })).min(1).max(100),
+      discount: num, paid: num, prepDays: num, deliveryDate: str, terms: str, body: str, status: str }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, args.id ? "edit_invoice" : "create_invoice");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const s = await getSettings(ctx);
+      const items = args.items.map((i: any) => ({ name: i.name, qty: Number(i.qty), price: r2(i.price),
+        note: String(i.note || ""), lineTotal: r2(Number(i.qty) * Number(i.price)) }));
+      const subtotal = r2(items.reduce((a: number, i: any) => a + i.lineTotal, 0));
+      const discount = r2(Math.min(Math.max(0, Number(args.discount) || 0), subtotal));
+      let taxAmount = 0;
+      let total = r2(subtotal - discount);
+      if (args.kind === "invoice" && s.taxEnabled) {
+        const rate = Number(s.taxRate) || 0;
+        if (s.pricesIncludeTax) taxAmount = r2(total - total / (1 + rate / 100));
+        else { taxAmount = r2(total * rate / 100); total = r2(total + taxAmount); }
+      }
+      const paid = args.kind === "quote" ? 0 : r2(Math.min(Math.max(0, Number(args.paid) || 0), total));
+      const remaining = r2(Math.max(0, total - paid));
+      const values = {
+        kind: args.kind, customerName: args.customerName, phone: normPhone(args.phone || ""),
+        items: JSON.stringify(items), subtotal, discount, taxAmount, total, paid, remaining,
+        prepDays: Math.max(0, Math.round(Number(args.prepDays) || 0)),
+        deliveryDate: String(args.deliveryDate || ""), terms: String(args.terms || "").slice(0, 4000),
+        body: String(args.body || "").slice(0, 12000),
+        status: ["active", "delivered", "cancelled"].includes(String(args.status)) ? String(args.status) : "active",
+        employee: actor.displayName, updatedAt: new Date(),
+      };
+      if (args.id) {
+        const [before] = await db.select().from(schema.wholesaleDocs).where(eq(schema.wholesaleDocs.id, args.id));
+        if (!before) throw new Error("المستند غير موجود");
+        if (actor.role !== "super_admin" && actor.branchId && before.branchId && before.branchId !== actor.branchId)
+          throw new Error("هذا المستند يخص فرعاً آخر");
+        if (before.kind !== args.kind) throw new Error("لا يمكن تغيير نوع المستند عند التعديل");
+        await db.update(schema.wholesaleDocs).set(values).where(eq(schema.wholesaleDocs.id, args.id));
+        await audit(ctx, actor.displayName, "تعديل مستند جملة", "wholesale", before.number, { total: before.total }, { total });
+        ctx.invalidateQueries();
+        return { id: args.id, number: before.number, total, paid, remaining };
+      }
+      const prefix = args.kind === "invoice" ? "KH-W" : args.kind === "quote" ? "KH-Q" : "KH-C";
+      const all = await db.select().from(schema.wholesaleDocs);
+      let seq = all.filter((w) => w.kind === args.kind).length + 1;
+      let number = `${prefix}-${String(seq).padStart(4, "0")}`;
+      while (all.some((w) => w.number === number)) { seq++; number = `${prefix}-${String(seq).padStart(4, "0")}`; }
+      const [row] = await db.insert(schema.wholesaleDocs).values({
+        ...values, number, branchId: actor.branchId ?? null,
+      }).returning();
+      await audit(ctx, actor.displayName,
+        args.kind === "invoice" ? "إصدار فاتورة جملة" : args.kind === "quote" ? "إصدار تعريف سعر جملة" : "إصدار عقد اتفاق جملة",
+        "wholesale", number, null, { customer: args.customerName, total, paid, remaining });
+      ctx.invalidateQueries();
+      return { id: row?.id, number, total, paid, remaining };
+    },
+  }),
+
+  deleteWholesaleDoc: defineAction({
+    description: "حذف مستند جملة (فاتورة/تعريف سعر/عقد) بصلاحية إلغاء الفواتير.",
+    request: loose({ actorId: z.number(), id: z.number() }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "cancel_invoice");
+      if (await dupOp(ctx, args, actor.id)) return { ok: true, deduped: true };
+      const db = ctx.db<typeof schema>();
+      const [before] = await db.select().from(schema.wholesaleDocs).where(eq(schema.wholesaleDocs.id, args.id));
+      if (!before) throw new Error("المستند غير موجود");
+      if (actor.role !== "super_admin" && actor.branchId && before.branchId && before.branchId !== actor.branchId)
+        throw new Error("هذا المستند يخص فرعاً آخر");
+      await db.delete(schema.wholesaleDocs).where(eq(schema.wholesaleDocs.id, args.id));
+      await audit(ctx, actor.displayName, "حذف مستند جملة", "wholesale", before.number, { total: before.total }, null);
+      ctx.invalidateQueries();
+      return { ok: true };
+    },
+  }),
+
+  aiWholesaleQuote: defineAction({
+    description: "مساعد AI يكتب تعريف/عرض سعر جملة رسمي من نوع القطعة وكميتها وسعرها الذي يحدده المستخدم، دون اختراع أرقام.",
+    request: loose({ actorId: z.number(), customerName: str, validDays: num, notes: str,
+      items: z.array(z.object({ name: z.string().trim().min(1).max(200), qty: z.number().positive().max(100000),
+        price: z.number().min(0).max(10000000), note: z.string().max(300).optional() })).min(1).max(100) }),
+    response: anyRes,
+    async handler(ctx, args) {
+      await requireActor(ctx, args, "create_invoice");
+      const s = await getSettings(ctx);
+      const items = args.items.map((i: any) => ({ name: i.name, qty: Number(i.qty), price: r2(i.price),
+        note: String(i.note || ""), lineTotal: r2(Number(i.qty) * Number(i.price)) }));
+      const total = r2(items.reduce((a: number, i: any) => a + i.lineTotal, 0));
+      const cur = s.currency || "ر.س";
+      const validDays = Math.max(1, Math.round(Number(args.validDays) || 15));
+      const today = new Date().toISOString().slice(0, 10);
+      const facts = { business: s.businessName, customer: args.customerName || "", items, total,
+        currency: cur, validDays, today, notes: String(args.notes || "") };
+      try {
+        const text = await ctx.inference.complete(
+          `اكتب «تعريف سعر» رسمياً بالعربية من مشغل خميلة لعميل جملة، اعتماداً حصراً على هذه البيانات دون اختراع أي رقم أو شرط غير مذكور. الصياغة: عنوان، تحية مهنية قصيرة، جدول البنود كنص مرتب (نوع القطعة — الكمية — سعر القطعة — الإجمالي)، الإجمالي العام، مدة صلاحية التعريف، ملاحظة أن التنفيذ يبدأ بعد تأكيد الطلب والدفعة المتفق عليها، وخاتمة بتوقيع إدارة المشغل. البيانات: ${JSON.stringify(facts)}`,
+          { schema: z.string(), timeout_secs: 45 },
+        );
+        if (text && text.trim().length > 80) return { text: text.trim(), total, ai: true };
+        throw new Error("empty");
+      } catch {
+        const lines = items.map((i: any, ix: number) =>
+          `${ix + 1}. ${i.name}${i.note ? ` (${i.note})` : ""} — الكمية: ${i.qty} قطعة — سعر القطعة: ${i.price} ${cur} — الإجمالي: ${i.lineTotal} ${cur}`);
+        const text = [
+          `تعريف سعر — ${s.businessName}`,
+          `التاريخ: ${today}`,
+          args.customerName ? `إلى: ${args.customerName}` : "",
+          "",
+          "يسرّنا أن نقدّم لكم تعريف السعر التالي لطلب الجملة:",
+          ...lines,
+          "",
+          `الإجمالي العام: ${total} ${cur}`,
+          `هذا التعريف سارٍ لمدة ${validDays} يوماً من تاريخه. يبدأ التنفيذ بعد تأكيد الطلب والدفعة المتفق عليها، وتُحدَّد فترة التجهيز وتاريخ الاستلام عند تأكيد الطلب.`,
+          args.notes ? `ملاحظات: ${args.notes}` : "",
+          "",
+          "إدارة مشغل خميلة",
+        ].filter(Boolean).join("\n");
+        return { text, total, ai: false };
+      }
+    },
+  }),
+
+  syncOps: defineAction({
+    description: "مزامنة مجمّعة: تنفيذ عمليات محفوظة على الجهاز (دون اتصال) دفعة واحدة بطلب واحد، كل عملية بمعرّفها الفريد فلا تتكرر عند إعادة الإرسال.",
+    request: loose({ actorId: num, token: str,
+      ops: z.array(z.object({ action: z.string().max(60), args: z.record(z.string(), z.any()) })).max(100) }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const STAFF_OPS = new Set(["saveInvoice","addPayment","recordStoreSettlement","updateOrderStatus","confirmScan",
+        "cancelInvoice","markPrinted","saveCustomer","deleteCustomer","saveStore","deleteStore","saveModel","deleteModel",
+        "restoreModelVersion","manageStoreShare","saveInventoryItem","deleteInventoryItem","stockMovement","saveExpense",
+        "deleteExpense","saveStaff","staffTransaction","deleteStaffTx","saveSupplier","savePurchase","supplierPayment",
+        "saveClosing","reopenClosing","saveSettings","saveBranch","saveUser","deleteUser","saveWholesaleDoc",
+        "deleteWholesaleDoc","saveStoreAdvance","deleteStoreAdvance","verifyStoreSettlement","reverseStoreSettlement"]);
+      const PORTAL_OPS = new Set(["submitStoreOrder","updateStoreOrder","deleteStoreOrder","reportStorePayment"]);
+      const results: any[] = [];
+      for (const op of args.ops || []) {
+        const name = String(op?.action || "");
+        try {
+          const def: any = (Actions as any)[name];
+          if (!def) throw new Error("عملية غير معروفة");
+          let opArgs: any;
+          if (args.token) {
+            if (!PORTAL_OPS.has(name)) throw new Error("عملية غير مسموحة لبوابة المتجر");
+            opArgs = { ...(op.args || {}), token: args.token };
+          } else {
+            if (!STAFF_OPS.has(name)) throw new Error("عملية غير مسموحة للمزامنة");
+            if (!args.actorId) throw new Error("جلسة غير موثّقة، سجّل الدخول من جديد");
+            opArgs = { ...(op.args || {}), actorId: args.actorId, sessionId: (args as any).sessionId };
+          }
+          const parsed = def.request.parse(opArgs);
+          results.push({ ok: true, result: await def.handler(ctx, parsed) });
+        } catch (e: any) {
+          results.push({ ok: false, error: String(e?.message || "تعذّرت مزامنة العملية") });
+        }
+      }
+      ctx.invalidateQueries();
+      return { results };
+    },
+  }),
+
+} satisfies ActionsModule;
+
+/* مغلّف منع التكرار: عند نجاح عملية تحمل clientOpId تُختم نتيجتها في علامتها؛
+   إعادة إرسالها (انقطع الرد مثلاً) ترجع النتيجة نفسها بمعرّفاتها الحقيقية دون
+   تنفيذ ثانٍ، وفشلها يحذف العلامة فتنجح إعادة المحاولة بعد إصلاح السبب. */
+for (const def of Object.values(Actions) as any[]) {
+  const original = def.handler;
+  def.handler = async (ctx: Ctx, args: any) => {
+    const opId = args?.clientOpId ? String(args.clientOpId) : "";
+    if (!opId) return original(ctx, args);
+    const db = ctx.db<typeof schema>();
+    const rows = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, opId));
+    const done = rows.find((r) => r.entity === "offline-op" && r.after);
+    if (done) {
+      try { return { ...JSON.parse(done.after), deduped: true }; } catch { /* نتيجة تالفة: أكمل التنفيذ */ }
+    }
+    try {
+      const result = await original(ctx, args);
+      const marker = (await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, opId)))
+        .find((r) => r.entity === "offline-op");
+      const sealed = JSON.stringify(result ?? { ok: true }).slice(0, 4000);
+      if (marker) await db.update(schema.auditLog).set({ after: sealed }).where(eq(schema.auditLog.id, marker.id));
+      else await db.insert(schema.auditLog).values({ actor: String(args.actorId ?? "portal"), action: "offline-op", entity: "offline-op", entityId: opId, after: sealed });
+      return result;
+    } catch (e) {
+      const stale = (await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, opId)))
+        .filter((r) => r.entity === "offline-op" && !r.after);
+      for (const r of stale) await db.delete(schema.auditLog).where(eq(schema.auditLog.id, r.id));
+      throw e;
+    }
+  };
+}

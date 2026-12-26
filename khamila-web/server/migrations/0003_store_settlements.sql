@@ -1,0 +1,10 @@
+CREATE TABLE store_settlements (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  store_id INTEGER NOT NULL,
+  amount REAL NOT NULL,
+  method TEXT NOT NULL DEFAULT 'cash',
+  date TEXT NOT NULL DEFAULT '',
+  note TEXT NOT NULL DEFAULT '',
+  employee TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL
+);
