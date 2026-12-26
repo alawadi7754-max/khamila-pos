@@ -23,7 +23,7 @@ function RowEditor({ rows, setRows, namePh, withQty }: { rows: Any[]; setRows: (
   return (
     <div className="space-y-2">
       {rows.map((r, i) => (
-        <div key={i} className="flex gap-2 items-start bg-white border border-[#E4DCCB] rounded-xl p-2.5">
+        <div key={i} className="flex gap-2 items-start bg-white border border-[#DCE4DE] rounded-xl p-2.5">
           <div className="flex-1 grid grid-cols-2 gap-2">
             <input aria-label="الاسم" placeholder={namePh} value={r.name} onChange={(e) => setRows(rows.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />
             <input aria-label="التفاصيل" placeholder="التفاصيل" value={r.details || ""} onChange={(e) => setRows(rows.map((x, j) => j === i ? { ...x, details: e.target.value } : x))} />
@@ -148,7 +148,7 @@ export function Cashier({ state, user, initialType, editInvoice, presetCustomer,
         <div className="grid grid-cols-2 gap-2 sm:gap-3 mb-3">
           {typeCards.map(([t, title, sub, img]) => (
             <button key={t} type="button" onClick={() => setType(t)} aria-pressed={type === t}
-              className={`relative overflow-hidden rounded-2xl text-right min-h-[72px] sm:min-h-[96px] border-2 transition ${type === t ? "border-[#8C6D3F] shadow-lg" : "border-transparent opacity-80"}`}>
+              className={`relative overflow-hidden rounded-2xl text-right min-h-[72px] sm:min-h-[96px] border-2 transition ${type === t ? "border-[#0B5C46] shadow-lg" : "border-transparent opacity-80"}`}>
               <img src={img} alt={title} className="absolute inset-0 w-full h-full object-cover" />
               <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
               <span className="relative block p-3 mt-4 sm:mt-8 text-white">
@@ -162,19 +162,19 @@ export function Cashier({ state, user, initialType, editInvoice, presetCustomer,
 
       <section className="card3d one-box p-3.5 sm:p-5 pb-20 lg:pb-5" aria-label={`خانة فاتورة ${TYPE_AR[type]} الموحدة`}>
       <div className="grid lg:grid-cols-[1fr_320px] gap-x-5 items-start">
-        <div className="divide-y divide-[#EFE9DC]">
+        <div className="divide-y divide-[#E8EFEA]">
           <div className="pb-3.5">
-              <h3 className="font-bold flex items-center gap-2 mb-2"><Wallet size={18} className="text-[#8C6D3F]" /> {type === "tailoring" ? "العميل ومحفظة المقاسات" : "بيانات العميل"}</h3>
+              <h3 className="font-bold flex items-center gap-2 mb-2"><Wallet size={18} className="text-[#0B5C46]" /> {type === "tailoring" ? "العميل ومحفظة المقاسات" : "بيانات العميل"}</h3>
               {type === "tailoring" && <div className="relative">
-                <Search size={17} className="absolute right-3 top-3.5 text-[#7A7264]" />
+                <Search size={17} className="absolute right-3 top-3.5 text-[#68766D]" />
                 <input aria-label="بحث في محفظة المقاسات" placeholder="ابحث بالاسم أو رقم الجوال لاستخدام مقاسات سابقة…" className="!pr-10"
                   value={custQuery} onChange={(e) => setCustQuery(e.target.value)} />
                 {walletMatches.length > 0 && (
-                  <div className="absolute z-20 inset-x-0 mt-1 bg-white border border-[#E4DCCB] rounded-xl shadow-xl overflow-hidden">
+                  <div className="absolute z-20 inset-x-0 mt-1 bg-white border border-[#DCE4DE] rounded-xl shadow-xl overflow-hidden">
                     {walletMatches.map((c: Any) => (
-                      <button key={c.id} type="button" onClick={() => pickCustomer(c)} className="w-full text-right px-4 py-3 hover:bg-[#FFFFFF] border-b border-[#EFE7D8] last:border-0">
-                        <span className="font-bold">{c.name}</span> <span className="num text-sm text-[#7A7264]">{c.phone}</span>
-                        <span className="block text-xs text-[#6E5527]">استخدام المقاسات السابقة</span>
+                      <button key={c.id} type="button" onClick={() => pickCustomer(c)} className="w-full text-right px-4 py-3 hover:bg-[#FFFFFF] border-b border-[#E4ECE6] last:border-0">
+                        <span className="font-bold">{c.name}</span> <span className="num text-sm text-[#68766D]">{c.phone}</span>
+                        <span className="block text-xs text-[#084A38]">استخدام المقاسات السابقة</span>
                       </button>
                     ))}
                   </div>
@@ -189,7 +189,7 @@ export function Cashier({ state, user, initialType, editInvoice, presetCustomer,
 
           {type === "tailoring" && (
             <div className="py-3.5">
-              <h3 className="font-bold flex items-center gap-2 mb-2"><Ruler size={18} className="text-[#8C6D3F]" /> القياسات</h3>
+              <h3 className="font-bold flex items-center gap-2 mb-2"><Ruler size={18} className="text-[#0B5C46]" /> القياسات</h3>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {MEASURE_FIELDS.filter(([k]) => show(`m:${k}`)).map(([k, label]) => (
                   <MeasureField key={k} field={k} label={`${label}${req(`m:${k}`) ? " *" : ""}`}>
@@ -198,13 +198,13 @@ export function Cashier({ state, user, initialType, editInvoice, presetCustomer,
                   </MeasureField>
                 ))}
               </div>
-              <p className="text-xs text-[#7A7264] mt-2">تُحفظ القياسات تلقائياً في ملف العميل بمحفظة المقاسات مع سجل تاريخي.</p>
+              <p className="text-xs text-[#68766D] mt-2">تُحفظ القياسات تلقائياً في ملف العميل بمحفظة المقاسات مع سجل تاريخي.</p>
             </div>
           )}
 
           {type === "alteration" && (
             <div className="py-3.5">
-              <h3 className="font-bold flex items-center gap-2 mb-2"><Scissors size={18} className="text-[#8C6D3F]" /> قائمة التعديلات</h3>
+              <h3 className="font-bold flex items-center gap-2 mb-2"><Scissors size={18} className="text-[#0B5C46]" /> قائمة التعديلات</h3>
               {show("presets") && <div className="flex flex-wrap gap-2 mb-3">
                 {(settings.alterationTypes || []).map((t: string) => (
                   <button key={t} type="button" className="chip" onClick={() => setItems([...items, { name: t, details: "", price: 0, qty: 1 }])}>
@@ -213,7 +213,7 @@ export function Cashier({ state, user, initialType, editInvoice, presetCustomer,
                 ))}
               </div>}
               <RowEditor rows={items} setRows={setItems} namePh="اسم التعديل" withQty />
-              <p className="text-xs text-[#7A7264] mt-2">أنواع جديدة تُضاف من الإعدادات دون تعديل البرمجة، والخانات المخصصة غير محدودة.</p>
+              <p className="text-xs text-[#68766D] mt-2">أنواع جديدة تُضاف من الإعدادات دون تعديل البرمجة، والخانات المخصصة غير محدودة.</p>
             </div>
           )}
 
@@ -246,7 +246,7 @@ export function Cashier({ state, user, initialType, editInvoice, presetCustomer,
                 <input aria-label="سبب تجاوز المخزون" placeholder="سبب التجاوز (بصلاحية تعديل المخزون فقط)" className="mt-2" value={stockOverrideReason} onChange={(e) => setStockOverrideReason(e.target.value)} />
               </div>
             )}
-            <p className="text-xs text-[#7A7264] mt-2">يُخصم القماش مرة واحدة فقط عند اعتماد الفاتورة، وتعديلها يعدّل الفرق دون خصم مزدوج.</p>
+            <p className="text-xs text-[#68766D] mt-2">يُخصم القماش مرة واحدة فقط عند اعتماد الفاتورة، وتعديلها يعدّل الفرق دون خصم مزدوج.</p>
           </div>)}
 
           <div className="py-3.5 empty:hidden"><CustomFields bare cfg={fc} values={customVals} setValues={setCustomVals} /></div>
@@ -255,7 +255,7 @@ export function Cashier({ state, user, initialType, editInvoice, presetCustomer,
           </div>}
         </div>
 
-        <aside className="border-t border-[#EFE9DC] mt-3.5 pt-3.5 lg:border-t-0 lg:mt-0 lg:pt-0 lg:border-s lg:border-[#EFE9DC] lg:ps-5 lg:sticky lg:top-4">
+        <aside className="border-t border-[#E8EFEA] mt-3.5 pt-3.5 lg:border-t-0 lg:mt-0 lg:pt-0 lg:border-s lg:border-[#E8EFEA] lg:ps-5 lg:sticky lg:top-4">
           <h3 className="font-bold text-lg">الدفع والتحصيل</h3>
           <div className="grid grid-cols-2 gap-3 mt-3">
             {type === "tailoring" && <Field label="سعر التفصيل الأساسي">
@@ -263,11 +263,11 @@ export function Cashier({ state, user, initialType, editInvoice, presetCustomer,
             {show("discount") && <Field label="خصم"><input aria-label="خصم" type="text" inputMode="decimal" min="0" step="any" value={discount || ""} onChange={(e) => setDiscount(Number(e.target.value))} /></Field>}
           </div>
           <dl className="mt-4 space-y-1.5 text-[15px]">
-            <div className="flex justify-between"><dt className="text-[#7A7264]">المجموع الفرعي</dt><dd className="num font-semibold">{fmt(subtotal, cur)}</dd></div>
-            {discount > 0 && <div className="flex justify-between"><dt className="text-[#7A7264]">الخصم</dt><dd className="num">-{fmt(discount, cur)}</dd></div>}
-            {settings.taxEnabled && <div className="flex justify-between"><dt className="text-[#7A7264]">الضريبة {settings.taxRate}%{settings.pricesIncludeTax ? " (شاملة)" : ""}</dt><dd className="num">{fmt(tax, cur)}</dd></div>}
+            <div className="flex justify-between"><dt className="text-[#68766D]">المجموع الفرعي</dt><dd className="num font-semibold">{fmt(subtotal, cur)}</dd></div>
+            {discount > 0 && <div className="flex justify-between"><dt className="text-[#68766D]">الخصم</dt><dd className="num">-{fmt(discount, cur)}</dd></div>}
+            {settings.taxEnabled && <div className="flex justify-between"><dt className="text-[#68766D]">الضريبة {settings.taxRate}%{settings.pricesIncludeTax ? " (شاملة)" : ""}</dt><dd className="num">{fmt(tax, cur)}</dd></div>}
             <div className="flex justify-between text-xl font-bold stitch pt-2"><dt>الإجمالي</dt><dd className="num">{fmt(total, cur)}</dd></div>
-            {alreadyPaid > 0 && <div className="flex justify-between"><dt className="text-[#7A7264]">مدفوع سابقاً</dt><dd className="num">{fmt(alreadyPaid, cur)}</dd></div>}
+            {alreadyPaid > 0 && <div className="flex justify-between"><dt className="text-[#68766D]">مدفوع سابقاً</dt><dd className="num">{fmt(alreadyPaid, cur)}</dd></div>}
           </dl>
           {!editInvoice && show("payment") && (
             <>
@@ -280,15 +280,15 @@ export function Cashier({ state, user, initialType, editInvoice, presetCustomer,
                 <Field label="نقداً (كاش)"><input aria-label="مدفوع نقداً" type="text" inputMode="decimal" min="0" step="any" value={cash || ""} onChange={(e) => setCash(Number(e.target.value))} /></Field>
                 <Field label="شبكة (بطاقة)"><input aria-label="مدفوع شبكة" type="text" inputMode="decimal" min="0" step="any" value={card || ""} onChange={(e) => setCard(Number(e.target.value))} /></Field>
               </div>
-              <p className="text-sm mt-2">المتبقي: <b className={`num ${remaining > 0 ? "text-[#B07C24]" : "text-[#3E6B4F]"}`}>{fmt(remaining, cur)}</b>
-                {paidNow === 0 && total > 0 && <span className="block text-xs text-[#7A7264]">دفع مؤجل على الحساب — يحتاج صلاحية خاصة.</span>}</p>
+              <p className="text-sm mt-2">المتبقي: <b className={`num ${remaining > 0 ? "text-[#B07C24]" : "text-[#1E7A52]"}`}>{fmt(remaining, cur)}</b>
+                {paidNow === 0 && total > 0 && <span className="block text-xs text-[#68766D]">دفع مؤجل على الحساب — يحتاج صلاحية خاصة.</span>}</p>
             </>
           )}
           {error && <p role="alert" className="mt-3 bg-[#fbeae6] text-[#B3402E] rounded-xl px-3 py-2.5 text-sm font-semibold">{error}</p>}
           <button type="button" className="btn btn-ink w-full mt-4 !py-3.5 text-base shadow-xl fixed inset-x-3 bottom-safe-offset-20 z-30 lg:static lg:inset-x-auto" disabled={busy} onClick={save}>
             {busy ? "جارٍ الحفظ…" : editInvoice ? "حفظ تعديل الفاتورة" : `اعتماد فاتورة ${TYPE_AR[type]}`}
           </button>
-          <p className="text-xs text-[#7A7264] text-center mt-2">الموظف المسجّل: {user.displayName}</p>
+          <p className="text-xs text-[#68766D] text-center mt-2">الموظف المسجّل: {user.displayName}</p>
         </aside>
       </div>
       </section>
@@ -351,9 +351,9 @@ export function InvoicePrint({ state, inv, size, copies }: Any) {
   const blocks: Record<string, Any> = {
     customer: (
       <dl key="customer" className="mt-3 space-y-1">
-        <div className="flex justify-between"><dt className="text-[#7A7264]">العميل</dt><dd className="font-bold">{inv.customerName}</dd></div>
-        {cfg.showCustomerPhone && inv.phone && <div className="flex justify-between"><dt className="text-[#7A7264]">الجوال</dt><dd className="num">{inv.phone}</dd></div>}
-        {cfg.showDueDate && inv.dueDate && <div className="flex justify-between"><dt className="text-[#7A7264]">موعد التسليم</dt><dd>{dateAr(inv.dueDate)}</dd></div>}
+        <div className="flex justify-between"><dt className="text-[#68766D]">العميل</dt><dd className="font-bold">{inv.customerName}</dd></div>
+        {cfg.showCustomerPhone && inv.phone && <div className="flex justify-between"><dt className="text-[#68766D]">الجوال</dt><dd className="num">{inv.phone}</dd></div>}
+        {cfg.showDueDate && inv.dueDate && <div className="flex justify-between"><dt className="text-[#68766D]">موعد التسليم</dt><dd>{dateAr(inv.dueDate)}</dd></div>}
       </dl>
     ),
     // المقاسات، وبجانبها علامات الألوان عمودية تحت بعضها (طرحة/طقطق/كلوش) —
@@ -362,7 +362,7 @@ export function InvoicePrint({ state, inv, size, copies }: Any) {
       <div key="details" className="mt-2 flex items-start gap-2.5">
         {rows.length > 0 && (
           <dl className="flex-1 min-w-0 space-y-1">
-            {rows.map(([field, k, v]) => <div key={k} className="flex justify-between items-center gap-2"><dt className="text-[#7A7264] flex items-center gap-1.5">{field ? <MeasureDiagram field={field} size={24} /> : null}{k}</dt><dd className="font-semibold num">{v}</dd></div>)}
+            {rows.map(([field, k, v]) => <div key={k} className="flex justify-between items-center gap-2"><dt className="text-[#68766D] flex items-center gap-1.5">{field ? <MeasureDiagram field={field} size={24} /> : null}{k}</dt><dd className="font-semibold num">{v}</dd></div>)}
           </dl>
         )}
         {isStore && <div className={rows.length > 0 ? "w-[42%] shrink-0" : "w-full"}><ColorStripes payload={p} cfg={cfg} /></div>}
@@ -390,23 +390,23 @@ export function InvoicePrint({ state, inv, size, copies }: Any) {
       <div key="barcode">
         {cfg.showQr && <div className="mt-4"><QrImg text={trackingUrl(inv.trackingToken, s.publicBaseUrl) || inv.trackingToken} size={effSize === "58" ? 84 : 110} /></div>}
         {cfg.showBarcode && <div className="mt-2"><BarcodeBars code={inv.barcode} height={36} /></div>}
-        {(cfg.showQr || cfg.showBarcode) && <p className="text-center text-[10px] text-[#7A7264] mt-1">رمز متابعة الطلب: <span className="num break-all">{inv.trackingToken}</span></p>}
+        {(cfg.showQr || cfg.showBarcode) && <p className="text-center text-[10px] text-[#68766D] mt-1">رمز متابعة الطلب: <span className="num break-all">{inv.trackingToken}</span></p>}
       </div>
-    ) : <p key="barcode" className="text-center text-xs font-semibold text-[#6E5527] mt-4">فاتورة محفوظة دون اتصال — الرقم والباركود ورابط المتابعة بعد المزامنة</p>,
+    ) : <p key="barcode" className="text-center text-xs font-semibold text-[#084A38] mt-4">فاتورة محفوظة دون اتصال — الرقم والباركود ورابط المتابعة بعد المزامنة</p>,
   };
   const order: string[] = Array.isArray(cfg.fieldOrder) && cfg.fieldOrder.length
     ? [...cfg.fieldOrder.filter((k: string) => k in blocks), ...Object.keys(blocks).filter((k) => !cfg.fieldOrder.includes(k))]
     : Object.keys(blocks);
 
   const oneCopy = (copyIdx: number) => (
-    <div key={copyIdx} className="bg-white text-[#141210] mx-auto shadow-lg border border-[#E4DCCB]"
+    <div key={copyIdx} className="bg-white text-[#0E1F18] mx-auto shadow-lg border border-[#DCE4DE]"
       style={{ width, maxWidth: "100%", fontSize: fs, padding: marginPx, breakAfter: copyIdx < nCopies - 1 ? "page" : undefined }}>
       <div className="text-center">
         {cfg.showLogo && (s.invoiceLogoUrl
           ? <img src={s.invoiceLogoUrl} alt="لوقو المنشأة" className="mx-auto object-contain" style={{ maxHeight: fs * 4.2, maxWidth: "72%" }} />
           : <>
-            <div className="serif-latin font-bold" style={{ fontSize: fs * 2 }}>K<span className="text-[#8C6D3F]">H</span></div>
-            <div className="serif-latin text-[10px] tracking-[.4em] text-[#7A7264]">KHAMILA</div>
+            <div className="serif-latin font-bold" style={{ fontSize: fs * 2 }}>K<span className="text-[#0B5C46]">H</span></div>
+            <div className="serif-latin text-[10px] tracking-[.4em] text-[#68766D]">KHAMILA</div>
           </>)}
         <div className="font-bold mt-1">{s.businessName}</div>
         {cfg.showPhone && s.phone && <div className="num text-xs">{s.phone}</div>}
@@ -416,14 +416,14 @@ export function InvoicePrint({ state, inv, size, copies }: Any) {
         <div className="gold-line my-3" />
         <div className="font-bold">فاتورة {TYPE_AR[inv.type]}{store ? ` — ${store.name}` : ""}</div>
         <div className="num text-sm">{inv.number}</div>
-        <div className="text-xs text-[#7A7264]">{timeAr(inv.createdAt)}</div>
-        {nCopies > 1 && <div className="text-[10px] text-[#7A7264]">نسخة {copyIdx + 1} من {nCopies}</div>}
+        <div className="text-xs text-[#68766D]">{timeAr(inv.createdAt)}</div>
+        {nCopies > 1 && <div className="text-[10px] text-[#68766D]">نسخة {copyIdx + 1} من {nCopies}</div>}
       </div>
       {p.modelSnapshot?.imageUrl && <img src={p.modelSnapshot.imageUrl} alt={`صورة موديل ${p.modelSnapshot.name || ""}`} className="w-full max-h-64 object-cover rounded-lg my-3" loading="eager" />}
-      {p.modelSnapshot?.name && <p className="text-center font-bold">{p.modelSnapshot.name}{p.modelSnapshot.sku ? <span className="num text-xs text-[#7A7264]"> · {p.modelSnapshot.sku}</span> : null}</p>}
+      {p.modelSnapshot?.name && <p className="text-center font-bold">{p.modelSnapshot.name}{p.modelSnapshot.sku ? <span className="num text-xs text-[#68766D]"> · {p.modelSnapshot.sku}</span> : null}</p>}
       {(p.modelSnapshot?.description || p.modelSnapshot?.notes) && <p className="text-center text-sm text-[#5c574f] mt-1">{p.modelSnapshot.description || p.modelSnapshot.notes}</p>}
       {order.map((k) => blocks[k])}
-      {s.footerText && <p className="text-center text-[11px] text-[#7A7264] mt-3">{s.footerText}</p>}
+      {s.footerText && <p className="text-center text-[11px] text-[#68766D] mt-3">{s.footerText}</p>}
     </div>
   );
   return <div id="kh-print" className="space-y-4">{Array.from({ length: nCopies }, (_, i) => oneCopy(i))}</div>;
@@ -573,12 +573,12 @@ export function PrintQueueBadge() {
   if (!status.printing && status.queued === 0 && status.failed.length === 0) return null;
   return (
     <div className="fixed inset-x-0 bottom-safe-offset-20 xl:bottom-6 z-[70] flex justify-center px-4 pointer-events-none" role="status" aria-live="polite">
-      <div className="pointer-events-auto flex items-center gap-2.5 rounded-full bg-[#141210] text-[#F3EEE3] shadow-2xl px-4 py-2.5 text-sm font-bold max-w-full">
-        <Printer size={17} className="text-[#D9C69A] shrink-0" />
+      <div className="pointer-events-auto flex items-center gap-2.5 rounded-full bg-[#0E1F18] text-[#EFF3F0] shadow-2xl px-4 py-2.5 text-sm font-bold max-w-full">
+        <Printer size={17} className="text-[#BFD9CC] shrink-0" />
         {status.failed.length > 0 && !status.printing && status.queued === 0 ? (
           <>
             <span>تعذّرت طباعة {status.failed.length}</span>
-            <button type="button" className="rounded-full bg-[#8C6D3F] text-white px-3 py-1 text-[13px] font-bold"
+            <button type="button" className="rounded-full bg-[#0B5C46] text-white px-3 py-1 text-[13px] font-bold"
               onClick={() => retryFailedPrints()}>إعادة المحاولة</button>
             <button type="button" aria-label="تجاهل فشل الطباعة" className="text-white/70 px-1"
               onClick={() => clearFailedPrints()}>✕</button>
@@ -659,7 +659,7 @@ export function InvoiceDetail({ state, user, inv, can, refresh, toast, onClose, 
             download(`فاتورة-${inv.number}.html`, `<html dir="rtl"><head><meta charset="utf-8"><title>${inv.number}</title></head><body>${el?.outerHTML || ""}</body></html>`, "text/html;charset=utf-8");
           }}>تحميل نسخة</button>
         </div>
-        <p className="text-xs text-[#7A7264] mt-2 text-center">إعادة الطباعة بنفس رقم الفاتورة الأصلي دون إنشاء عملية بيع جديدة. الطباعة تقلب النقطة للأخضر وتقفل طلب المتجر عن التعديل والحذف.</p>
+        <p className="text-xs text-[#68766D] mt-2 text-center">إعادة الطباعة بنفس رقم الفاتورة الأصلي دون إنشاء عملية بيع جديدة. الطباعة تقلب النقطة للأخضر وتقفل طلب المتجر عن التعديل والحذف.</p>
       </Modal>
     );
   }
@@ -668,20 +668,20 @@ export function InvoiceDetail({ state, user, inv, can, refresh, toast, onClose, 
     <Modal title={`فاتورة ${inv.number} — ${TYPE_AR[inv.type]}`} onClose={onClose} wide>
       <div className="flex flex-wrap items-center gap-3 justify-between">
         <div>
-          <p className="font-bold text-xl">{inv.customerName} {inv.phone && <span className="num text-sm text-[#7A7264]">{inv.phone}</span>}</p>
-          <p className="text-sm text-[#7A7264]">{timeAr(inv.createdAt)} · الموظف: {inv.employee || "—"}{inv.dueDate ? ` · التسليم: ${dateAr(inv.dueDate)}` : ""}</p>
+          <p className="font-bold text-xl">{inv.customerName} {inv.phone && <span className="num text-sm text-[#68766D]">{inv.phone}</span>}</p>
+          <p className="text-sm text-[#68766D]">{timeAr(inv.createdAt)} · الموظف: {inv.employee || "—"}{inv.dueDate ? ` · التسليم: ${dateAr(inv.dueDate)}` : ""}</p>
         </div>
         <span className="flex flex-col items-end gap-1.5"><StatusBadges inv={inv} /><PrintDot payload={p} withTime /></span>
       </div>
-      {p.source === "store_portal" && <p className="mt-2 text-sm font-semibold text-[#6E5527]">طلب وارد من بوابة المتجر — {p.printed ? "طُبع وأصبح مقفلاً عن تعديل/حذف المتجر" : "لم يُطبع بعد، والمتجر ما زال يقدر يعدّله أو يحذفه"}</p>}
+      {p.source === "store_portal" && <p className="mt-2 text-sm font-semibold text-[#084A38]">طلب وارد من بوابة المتجر — {p.printed ? "طُبع وأصبح مقفلاً عن تعديل/حذف المتجر" : "لم يُطبع بعد، والمتجر ما زال يقدر يعدّله أو يحذفه"}</p>}
       {p.modelSnapshot?.imageUrl && <img src={p.modelSnapshot.imageUrl} alt={p.modelSnapshot.name} className="w-full max-h-64 object-cover rounded-2xl mt-4" />}
-      {p.modelSnapshot?.name && <p className="mt-2 font-bold">{p.modelSnapshot.name} <span className="num text-sm text-[#7A7264]">{p.modelSnapshot.sku}</span></p>}
+      {p.modelSnapshot?.name && <p className="mt-2 font-bold">{p.modelSnapshot.name} <span className="num text-sm text-[#68766D]">{p.modelSnapshot.sku}</span></p>}
       {inv.type !== "alteration" && p.measurements && Object.values(p.measurements).some(Boolean) && (
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mt-4">
           {MEASURE_FIELDS.map(([k, label]) => (
-            <div key={k} className="bg-[#FFFFFF] border border-[#E4DCCB] rounded-xl p-2.5 text-center">
+            <div key={k} className="bg-[#FFFFFF] border border-[#DCE4DE] rounded-xl p-2.5 text-center">
               <div className="flex justify-center"><MeasureDiagram field={k} size={34} /></div>
-              <div className="text-[11px] text-[#7A7264] font-bold mt-1">{label}</div>
+              <div className="text-[11px] text-[#68766D] font-bold mt-1">{label}</div>
               <div className="font-bold num">{p.measurements[k] || "—"}</div>
             </div>
           ))}
@@ -689,8 +689,8 @@ export function InvoiceDetail({ state, user, inv, can, refresh, toast, onClose, 
       )}
       {(p.items?.length > 0 || (inv.type !== "alteration" && p.additions?.length > 0)) && (
         <ul className="mt-4 space-y-1.5 text-[15px]">
-          {(p.items || []).map((i: Any, j: number) => <li key={j} className="flex justify-between bg-white border border-[#E4DCCB] rounded-xl px-3 py-2"><span>{i.name}{i.details ? ` — ${i.details}` : ""}</span><span className="num font-semibold">{fmt((i.price || 0) * (i.qty || 1), cur)}</span></li>)}
-          {(inv.type === "alteration" ? [] : (p.additions || [])).map((i: Any, j: number) => <li key={j} className="flex justify-between bg-white border border-[#E4DCCB] rounded-xl px-3 py-2"><span>إضافة: {i.name}{i.details ? ` — ${i.details}` : ""}</span><span className="num font-semibold">{fmt(i.price || 0, cur)}</span></li>)}
+          {(p.items || []).map((i: Any, j: number) => <li key={j} className="flex justify-between bg-white border border-[#DCE4DE] rounded-xl px-3 py-2"><span>{i.name}{i.details ? ` — ${i.details}` : ""}</span><span className="num font-semibold">{fmt((i.price || 0) * (i.qty || 1), cur)}</span></li>)}
+          {(inv.type === "alteration" ? [] : (p.additions || [])).map((i: Any, j: number) => <li key={j} className="flex justify-between bg-white border border-[#DCE4DE] rounded-xl px-3 py-2"><span>إضافة: {i.name}{i.details ? ` — ${i.details}` : ""}</span><span className="num font-semibold">{fmt(i.price || 0, cur)}</span></li>)}
         </ul>
       )}
       {inv.type === "store" && <div className="mt-3 bg-[#FFFFFF] rounded-xl p-3">
@@ -702,7 +702,7 @@ export function InvoiceDetail({ state, user, inv, can, refresh, toast, onClose, 
 
       <div className="grid grid-cols-3 gap-2 mt-4 text-center">
         {[["الإجمالي", inv.total], ["المدفوع", inv.paid], ["المتبقي", inv.remaining]].map(([l, v]: Any) => (
-          <div key={l} className="card3d p-3"><div className="text-xs text-[#7A7264] font-bold">{l}</div><div className="font-bold num text-lg">{fmt(v, cur)}</div></div>
+          <div key={l} className="card3d p-3"><div className="text-xs text-[#68766D] font-bold">{l}</div><div className="font-bold num text-lg">{fmt(v, cur)}</div></div>
         ))}
       </div>
 
@@ -711,7 +711,7 @@ export function InvoiceDetail({ state, user, inv, can, refresh, toast, onClose, 
           <h4 className="font-bold mb-2">سجل الدفعات</h4>
           <ul className="space-y-1.5 text-sm">
             {pays.map((pay: Any) => (
-              <li key={pay.id} className="flex justify-between bg-white border border-[#E4DCCB] rounded-xl px-3 py-2">
+              <li key={pay.id} className="flex justify-between bg-white border border-[#DCE4DE] rounded-xl px-3 py-2">
                 <span>{timeAr(pay.createdAt)} · {pay.employee}</span>
                 <span className="num font-semibold">{pay.cash > 0 ? `كاش ${fmt(pay.cash, cur)}` : ""}{pay.cash > 0 && pay.card > 0 ? " + " : ""}{pay.card > 0 ? `شبكة ${fmt(pay.card, cur)}` : ""}</span>
               </li>
@@ -720,10 +720,10 @@ export function InvoiceDetail({ state, user, inv, can, refresh, toast, onClose, 
         </div>
       )}
 
-      {inv.type === "store" && !inv.cancelled && inv.remaining > 0 && <p className="mt-4 text-sm bg-[#FFFFFF] border border-[#E4DCCB] rounded-2xl p-4">هذا المبلغ على حساب المصممة — يُسوّى من قسم «المصممات والمتاجر» في حسابها، لا من هذه الفاتورة.</p>}
+      {inv.type === "store" && !inv.cancelled && inv.remaining > 0 && <p className="mt-4 text-sm bg-[#FFFFFF] border border-[#DCE4DE] rounded-2xl p-4">هذا المبلغ على حساب المصممة — يُسوّى من قسم «المصممات والمتاجر» في حسابها، لا من هذه الفاتورة.</p>}
       {!inv.cancelled && inv.type !== "store" && inv.remaining > 0 && can("record_payment") && (
-        <div className="mt-4 bg-[#FFFFFF] border border-[#E4DCCB] rounded-2xl p-4">
-          <h4 className="font-bold flex items-center gap-2"><HandCoins size={18} className="text-[#8C6D3F]" /> تسجيل دفعة جديدة</h4>
+        <div className="mt-4 bg-[#FFFFFF] border border-[#DCE4DE] rounded-2xl p-4">
+          <h4 className="font-bold flex items-center gap-2"><HandCoins size={18} className="text-[#0B5C46]" /> تسجيل دفعة جديدة</h4>
           <div className="grid grid-cols-2 gap-3 mt-3">
             <Field label="نقداً"><input aria-label="دفعة نقداً" type="text" inputMode="decimal" min="0" step="any" value={cash || ""} onChange={(e) => setCash(Number(e.target.value))} /></Field>
             <Field label="شبكة"><input aria-label="دفعة شبكة" type="text" inputMode="decimal" min="0" step="any" value={card || ""} onChange={(e) => setCard(Number(e.target.value))} /></Field>
@@ -772,9 +772,9 @@ export function InvoiceDetail({ state, user, inv, can, refresh, toast, onClose, 
           <button type="button" className="btn btn-ghost" onClick={() => onEdit(inv)}><Pencil size={17} /> تعديل</button>
         )}
       </div>
-      <div className="mt-4 bg-white border border-[#E4DCCB] rounded-2xl p-4">
+      <div className="mt-4 bg-white border border-[#DCE4DE] rounded-2xl p-4">
         <BarcodeBars code={inv.barcode} />
-        <p className="text-center text-xs text-[#7A7264] mt-1">بعد طباعة الفاتورة وخياطة العباية: اضرب هذا الباركود بالماسح من أي مكان في التطبيق فيتحول الطلب إلى «تم التسليم» فوراً دون تأكيد.</p>
+        <p className="text-center text-xs text-[#68766D] mt-1">بعد طباعة الفاتورة وخياطة العباية: اضرب هذا الباركود بالماسح من أي مكان في التطبيق فيتحول الطلب إلى «تم التسليم» فوراً دون تأكيد.</p>
       </div>
       {error && <p role="alert" className="mt-3 bg-[#fbeae6] text-[#B3402E] rounded-xl px-3 py-2.5 text-sm font-semibold">{error}</p>}
       {!inv.cancelled && can("cancel_invoice") && (
@@ -903,18 +903,18 @@ export function ScanModal({ state, user, refresh, toast, onClose, openInvoice }:
   const inv = result?.invoice;
   return (
     <Modal title="مسح باركود الطلب" onClose={() => { stopCamera(); onClose(); }}>
-      <p className="text-sm text-[#7A7264] mb-3">بعد طباعة الفاتورة وخياطة العباية: امسح الباركود بالكاميرا أو الماسح فيتحول الطلب فوراً إلى «تم التسليم» دون تأكيد. والماسح يعمل أيضاً من أي مكان في التطبيق دون فتح هذه الشاشة.</p>
+      <p className="text-sm text-[#68766D] mb-3">بعد طباعة الفاتورة وخياطة العباية: امسح الباركود بالكاميرا أو الماسح فيتحول الطلب فوراً إلى «تم التسليم» دون تأكيد. والماسح يعمل أيضاً من أي مكان في التطبيق دون فتح هذه الشاشة.</p>
       <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (code.trim() && sc.suffix !== "none") lookup(code, scanSource.startsWith("ماسح")); }}>
         <div className="relative flex-1">
-          <ScanBarcode size={19} className="absolute right-3 top-3.5 text-[#8C6D3F]" />
+          <ScanBarcode size={19} className="absolute right-3 top-3.5 text-[#0B5C46]" />
           <input {...FIELDS.scanBarcode.code} aria-label="رمز الباركود" autoFocus placeholder="امسح بالماسح أو اكتب الرمز / رقم الفاتورة" className="!pr-11 !py-3"
             value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={onCodeKeyDown} />
         </div>
         <button type="button" className="btn btn-ink" disabled={busy} onClick={() => { if (code.trim()) lookup(code, scanSource.startsWith("ماسح")); }}>بحث</button>
       </form>
-      {scanSource && <p className="text-xs text-[#7A7264] mt-2">مصدر الإدخال: {scanSource} · التسليم فوري عند المسح دون تأكيد</p>}
+      {scanSource && <p className="text-xs text-[#68766D] mt-2">مصدر الإدخال: {scanSource} · التسليم فوري عند المسح دون تأكيد</p>}
       {!sc.cameraEnabled
-        ? <p className="text-sm text-[#7A7264] mt-3 bg-[#FFFFFF] rounded-xl p-3">المسح بالكاميرا معطّل من إعدادات الماسح الضوئي — استخدم ماسح USB/Bluetooth أو الإدخال اليدوي.</p>
+        ? <p className="text-sm text-[#68766D] mt-3 bg-[#FFFFFF] rounded-xl p-3">المسح بالكاميرا معطّل من إعدادات الماسح الضوئي — استخدم ماسح USB/Bluetooth أو الإدخال اليدوي.</p>
         : !cameraOn
         ? <button type="button" className="btn btn-ghost w-full mt-3" onClick={startCamera}><Camera size={18} /> المسح بكاميرا الجوال ({sc.preferredCamera === "user" ? "أمامية" : "خلفية"})</button>
         : <div className="mt-3"><video ref={videoRef} className="w-full rounded-2xl bg-black aspect-[4/3] object-cover" playsInline muted />
@@ -924,10 +924,10 @@ export function ScanModal({ state, user, refresh, toast, onClose, openInvoice }:
         <div className="mt-4 card3d p-4">
           <div className="flex justify-between items-start gap-2">
             <div><p className="font-bold text-lg">{inv.customerName}</p>
-            <p className="text-sm text-[#7A7264]"><span className="num">{inv.number}</span> · {TYPE_AR[inv.type]}{inv.storeName ? ` · متجر ${inv.storeName}` : ""}{inv.phone ? ` · ${inv.phone}` : ""}{inv.dueDate ? ` · التسليم ${dateAr(inv.dueDate)}` : ""}</p>
+            <p className="text-sm text-[#68766D]"><span className="num">{inv.number}</span> · {TYPE_AR[inv.type]}{inv.storeName ? ` · متجر ${inv.storeName}` : ""}{inv.phone ? ` · ${inv.phone}` : ""}{inv.dueDate ? ` · التسليم ${dateAr(inv.dueDate)}` : ""}</p>
             <p className="text-xs font-bold mt-1">{inv.receiptStatus === "received"
-              ? <span className="text-[#3E6B4F]">تم تسليم هذا الطلب مسبقاً</span>
-              : inv.printed ? <span className="text-[#3E6B4F]">الفاتورة مطبوعة — بانتظار التسليم</span>
+              ? <span className="text-[#1E7A52]">تم تسليم هذا الطلب مسبقاً</span>
+              : inv.printed ? <span className="text-[#1E7A52]">الفاتورة مطبوعة — بانتظار التسليم</span>
               : <span className="text-[#B3402E]">تنبيه: الفاتورة لم تُطبع بعد</span>}</p></div>
             <StatusBadges inv={inv} />
           </div>
@@ -937,12 +937,12 @@ export function ScanModal({ state, user, refresh, toast, onClose, openInvoice }:
             <div className="bg-[#FFFFFF] rounded-xl p-2.5">المتبقي<div className="font-bold num">{fmt(inv.remaining, cur)}</div></div>
           </div>
           {result.next === "deliver" && (
-            <p className="mt-4 text-center font-bold text-[#3E6B4F]">جارٍ تسليم طلب {inv.customerName} ({inv.number})…</p>
+            <p className="mt-4 text-center font-bold text-[#1E7A52]">جارٍ تسليم طلب {inv.customerName} ({inv.number})…</p>
           )}
           {inv.type === "store" && inv.remaining > 0 && result.next !== "deliver" && <p className="mt-4 text-sm bg-[#FFFFFF] rounded-xl p-3">مبلغ هذه الفاتورة على حساب المصممة ويُسوّى من حسابها في قسم المصممات.</p>}
           {inv.type !== "store" && (result.next === "collect" || (result.next === "done" && inv.remaining > 0)) && (
             <div className="mt-4">
-              <p className="font-bold flex items-center gap-2"><HandCoins size={18} className="text-[#8C6D3F]" /> تحصيل المتبقي {fmt(inv.remaining, cur)}</p>
+              <p className="font-bold flex items-center gap-2"><HandCoins size={18} className="text-[#0B5C46]" /> تحصيل المتبقي {fmt(inv.remaining, cur)}</p>
               <div className="grid grid-cols-2 gap-3 mt-2">
                 <Field label="نقداً"><input aria-label="تحصيل نقداً" type="text" inputMode="decimal" min="0" step="any" value={cash || ""} onChange={(e) => setCash(Number(e.target.value))} /></Field>
                 <Field label="شبكة"><input aria-label="تحصيل شبكة" type="text" inputMode="decimal" min="0" step="any" value={card || ""} onChange={(e) => setCard(Number(e.target.value))} /></Field>
@@ -951,7 +951,7 @@ export function ScanModal({ state, user, refresh, toast, onClose, openInvoice }:
             </div>
           )}
           {result.next === "done" && inv.remaining <= 0 && (
-            <p className="mt-4 text-center font-bold text-[#3E6B4F] flex items-center justify-center gap-2"><Sparkles size={18} /> الطلب مكتمل: تم التسليم ومدفوع بالكامل</p>
+            <p className="mt-4 text-center font-bold text-[#1E7A52] flex items-center justify-center gap-2"><Sparkles size={18} /> الطلب مكتمل: تم التسليم ومدفوع بالكامل</p>
           )}
           {result.next === "cancelled" && <p className="mt-4 text-center font-bold text-[#B3402E]">هذه الفاتورة ملغاة</p>}
           <button type="button" className="btn btn-ghost w-full mt-3" onClick={() => { stopCamera(); openInvoice(inv.id); }}>فتح تفاصيل الفاتورة</button>
@@ -1034,16 +1034,16 @@ export function DesignerInvoiceForm({ state, user, store, model, editInvoice, on
       <section className="card3d one-box overflow-hidden" aria-label="خانة فاتورة المصممة الموحدة">
         {m.imageUrl
           ? <img src={m.imageUrl} alt={m.name} className="w-full max-h-[220px] sm:max-h-[280px] object-cover" />
-          : <div className="w-full h-32 grid place-items-center bg-[#141210] text-[#8C6D3F]"><Scissors size={36} /></div>}
-        <div className="p-3.5 sm:p-5 divide-y divide-[#EFE9DC]">
+          : <div className="w-full h-32 grid place-items-center bg-[#0E1F18] text-[#0B5C46]"><Scissors size={36} /></div>}
+        <div className="p-3.5 sm:p-5 divide-y divide-[#E8EFEA]">
         <div className="pb-3.5">
-          <p className="text-xs font-bold text-[#6E5527]">فاتورة مصممة — {store.name}</p>
-          <h3 className="font-bold text-2xl mt-1">{m.name} {m.sku && <span className="num text-sm text-[#7A7264] font-semibold">· {m.sku}</span>}</h3>
+          <p className="text-xs font-bold text-[#084A38]">فاتورة مصممة — {store.name}</p>
+          <h3 className="font-bold text-2xl mt-1">{m.name} {m.sku && <span className="num text-sm text-[#68766D] font-semibold">· {m.sku}</span>}</h3>
           <p className="text-sm text-[#5c574f] mt-1">
             {m.fabric && <>القماش: <b>{m.fabric}</b></>}{m.fabric && m.cloosh ? " · " : ""}
             {m.cloosh && <>الكلوش: <b>{m.cloosh}</b></>}
           </p>
-          {m.notes && <p className="text-sm text-[#7A7264] mt-1">{m.notes}</p>}
+          {m.notes && <p className="text-sm text-[#68766D] mt-1">{m.notes}</p>}
         </div>
 
       <div className="py-3.5">
@@ -1092,11 +1092,11 @@ export function DesignerInvoiceForm({ state, user, store, model, editInvoice, on
 
       <div className="pt-3.5">
         <dl className="space-y-1.5 text-[15px]">
-          <div className="flex justify-between"><dt className="text-[#7A7264]">سعر خياطة الموديل شامل الطرحة</dt><dd className="num font-semibold">{fmt(modelPrice, cur)}</dd></div>
-          {veilPrice < 0 && <div className="flex justify-between"><dt className="text-[#7A7264]">بدون طرحة</dt><dd className="num font-semibold">−{fmt(Math.abs(veilPrice), cur)}</dd></div>}
+          <div className="flex justify-between"><dt className="text-[#68766D]">سعر خياطة الموديل شامل الطرحة</dt><dd className="num font-semibold">{fmt(modelPrice, cur)}</dd></div>
+          {veilPrice < 0 && <div className="flex justify-between"><dt className="text-[#68766D]">بدون طرحة</dt><dd className="num font-semibold">−{fmt(Math.abs(veilPrice), cur)}</dd></div>}
           <div className="flex justify-between text-xl font-bold stitch pt-2"><dt>الإجمالي على حساب {store.name}</dt><dd className="num">{fmt(total, cur)}</dd></div>
         </dl>
-        <p className="text-xs text-[#7A7264] mt-2">بدون دفع الآن — يُضاف المبلغ لحساب المصممة ويُسوّى لاحقاً أسبوعياً أو شهرياً حسب اتفاقكم. عند الحفظ تُطبع الفاتورة تلقائياً.</p>
+        <p className="text-xs text-[#68766D] mt-2">بدون دفع الآن — يُضاف المبلغ لحساب المصممة ويُسوّى لاحقاً أسبوعياً أو شهرياً حسب اتفاقكم. عند الحفظ تُطبع الفاتورة تلقائياً.</p>
         {error && <p role="alert" className="mt-3 bg-[#fbeae6] text-[#B3402E] rounded-xl px-3 py-2.5 text-sm font-semibold">{error}</p>}
         <button type="button" className="btn btn-ink w-full mt-3 !py-3.5 text-base shadow-xl fixed inset-x-3 bottom-safe-offset-20 z-30 sm:static sm:inset-x-auto" disabled={busy} onClick={save}>
           {busy ? "جارٍ الحفظ…" : editInvoice ? "حفظ وطباعة" : "حفظ وطباعة الفاتورة"}

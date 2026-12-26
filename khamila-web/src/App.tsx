@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
-import {
-  api, listOutbox, listFailedOps, syncOutbox, scheduleSync, retryFailedOps, discardOp,
-  getLocalState, loadLocalState, setServerState, getPortalState, loadPortalState, setPortalServerState
-} from "./api";
+import { api, listOutbox, listFailedOps, syncOutbox, scheduleSync, retryFailedOps, discardOp,
+  getLocalState, loadLocalState, setServerState, getPortalState, loadPortalState, setPortalServerState } from "./api";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import { type Any, fmt, dateAr, TYPE_AR, PROD_AR, PAY_AR, Modal, Logo, QrImg, invoiceCfg, sizeForType, MEASURE_FIELDS, MeasureDiagram, MeasureField, Field, NeutralChips, neutralChipCls, PrintDot, CustomFields, KLOSH_OPTIONS, kloshLabel, scannerCfg, scanFeedback, normalizeDigits, photoForAi } from "./ui";
@@ -21,6 +19,7 @@ import {
   LockKeyhole, BarChart3, Search, Settings as SettingsIcon, Sparkles, Menu, X, LogOut,
   Eye, EyeOff, Camera, Wifi, WifiOff, MessageCircle, Printer, Plus, ScanBarcode, Bell, PackageCheck, CheckCircle2, Pencil, Trash2, Lock, Volume2, VolumeX, ChevronRight, ChevronLeft, ClipboardList as OrdersIcon, WalletCards as PayIcon, Shirt,
 } from "lucide-react";
+import abayaImg from "./assets/abaya.jpg";
 import loginAbayaImg from "./assets/login-abaya.jpg";
 import splashVideoUrl from "./assets/splash.mp4";
 import splashPortraitUrl from "./assets/splash-portrait.mp4";
@@ -149,7 +148,7 @@ function Splash({ onDone }: { onDone: () => void }) {
 
   const finishNow = () => (window as Any).__khSplashFinish?.();
   return (
-    <div className={`fixed inset-0 z-[70] bg-black text-[#F3EEE3] overflow-hidden transition-opacity duration-[650ms] ${leaving ? "opacity-0" : "opacity-100"}`}
+    <div className={`fixed inset-0 z-[70] bg-black text-[#EFF3F0] overflow-hidden transition-opacity duration-[650ms] ${leaving ? "opacity-0" : "opacity-100"}`}
       style={{ width: "100dvw", height: "100dvh" }} role="status" aria-label="خميلة">
       <span className="sr-only">KHAMILA — Crafted for Excellence</span>
       {!videoFailed && (
@@ -200,7 +199,7 @@ function TrackingView({ initialToken, onBack }: { initialToken: string; onBack: 
     { label: "تم الاستلام", done: t?.receiptStatus === "received" },
   ];
   return (
-    <div className="min-h-dvh crepe text-[#F3EEE3] px-4 py-10">
+    <div className="min-h-dvh crepe text-[#EFF3F0] px-4 py-10">
       <div className="max-w-md mx-auto">
         <div className="flex justify-center"><Logo size={70} dark /></div>
         <h1 className="text-2xl font-bold text-center mt-5">متابعة طلبك في خميلة</h1>
@@ -213,30 +212,30 @@ function TrackingView({ initialToken, onBack }: { initialToken: string; onBack: 
         {q.isFetching && <p className="text-center text-white/60 mt-6">جارٍ جلب حالة الطلب…</p>}
         {q.error && submitted && <p role="alert" className="mt-6 bg-red-500/15 border border-red-400/40 text-red-100 rounded-2xl p-4 text-center">{errMsg(q.error)}</p>}
         {t && (
-          <section className="glass !bg-white/95 text-[#141210] rounded-3xl p-5 mt-6 fade-up">
+          <section className="glass !bg-white/95 text-[#0E1F18] rounded-3xl p-5 mt-6 fade-up">
             <div className="flex justify-between items-start">
               <div><p className="font-bold text-xl">{t.customerName}</p>
-                <p className="text-sm text-[#7A7264]">طلب <span className="num">{t.number}</span> · {TYPE_AR[t.type]}</p></div>
+                <p className="text-sm text-[#68766D]">طلب <span className="num">{t.number}</span> · {TYPE_AR[t.type]}</p></div>
               {t.cancelled ? <span className="badge b-danger">ملغي</span> : <span className="badge b-gold">{t.receiptStatus === "received" ? "تم الاستلام" : PROD_AR[t.productionStatus]}</span>}
             </div>
             <ol className="mt-5 space-y-0">
               {steps.map((s, i) => (
                 <li key={s.label} className="flex gap-3">
                   <span className="flex flex-col items-center">
-                    <span className={`w-8 h-8 rounded-full grid place-items-center border-2 ${s.done ? "bg-[#141210] text-[#D9C69A] border-[#141210]" : "bg-white text-[#C9BFA9] border-[#E4DCCB]"}`}>
+                    <span className={`w-8 h-8 rounded-full grid place-items-center border-2 ${s.done ? "bg-[#0E1F18] text-[#BFD9CC] border-[#0E1F18]" : "bg-white text-[#C9BFA9] border-[#DCE4DE]"}`}>
                       {s.done ? <CheckCircle2 size={16} /> : <span className="num text-xs font-bold">{i + 1}</span>}
                     </span>
-                    {i < steps.length - 1 && <span className={`w-0.5 h-7 ${steps[i + 1]?.done ? "bg-[#8C6D3F]" : "bg-[#E4DCCB]"}`} />}
+                    {i < steps.length - 1 && <span className={`w-0.5 h-7 ${steps[i + 1]?.done ? "bg-[#0B5C46]" : "bg-[#DCE4DE]"}`} />}
                   </span>
                   <span className={`pt-1 font-semibold ${s.done ? "" : "text-[#B7AE9C]"}`}>{s.label}</span>
                 </li>
               ))}
             </ol>
             <dl className="stitch mt-2 pt-3 space-y-1.5 text-[15px]">
-              <div className="flex justify-between"><dt className="text-[#7A7264]">تاريخ التسجيل</dt><dd>{dateAr(t.createdAt)}</dd></div>
-              {t.dueDate && <div className="flex justify-between"><dt className="text-[#7A7264]">موعد التسليم المتوقع</dt><dd className="font-bold">{dateAr(t.dueDate)}</dd></div>}
-              <div className="flex justify-between"><dt className="text-[#7A7264]">حالة الدفع</dt><dd className="font-bold">{PAY_AR[t.paymentStatus]}</dd></div>
-              {t.remaining !== null && t.remaining > 0 && <div className="flex justify-between"><dt className="text-[#7A7264]">المبلغ المتبقي</dt><dd className="num font-bold">{fmt(t.remaining)}</dd></div>}
+              <div className="flex justify-between"><dt className="text-[#68766D]">تاريخ التسجيل</dt><dd>{dateAr(t.createdAt)}</dd></div>
+              {t.dueDate && <div className="flex justify-between"><dt className="text-[#68766D]">موعد التسليم المتوقع</dt><dd className="font-bold">{dateAr(t.dueDate)}</dd></div>}
+              <div className="flex justify-between"><dt className="text-[#68766D]">حالة الدفع</dt><dd className="font-bold">{PAY_AR[t.paymentStatus]}</dd></div>
+              {t.remaining !== null && t.remaining > 0 && <div className="flex justify-between"><dt className="text-[#68766D]">المبلغ المتبقي</dt><dd className="num font-bold">{fmt(t.remaining)}</dd></div>}
             </dl>
             {t.phone && <a className="btn btn-ink w-full mt-4" href={`https://wa.me/${String(t.phone).replace(/[^\d]/g, "").replace(/^0/, "966")}`} target="_blank" rel="noreferrer">
               <MessageCircle size={18} /> تواصل مع المشغل واتساب</a>}
@@ -281,7 +280,7 @@ function WorkerView({ token, onExit }: Any) {
               <button type="button" className="btn btn-gold mt-4" onClick={onExit}>العودة لتسجيل الدخول</button>
             </section>
           : !data
-            ? <p className="text-center text-[#7A7264] py-16">جارٍ تحميل الموديلات…</p>
+            ? <p className="text-center text-[#68766D] py-16">جارٍ تحميل الموديلات…</p>
             : <WorkersSection c={{ state: { models: data.models || [], stores: data.stores || [], settings: {} },
                 can: () => false, user: null, toast: () => {}, refresh: load }} />}
       </main>
@@ -303,7 +302,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
   const realToken = !!token && !token.startsWith("offline");
   const q = useQuery({ queryKey: ["storePortal", token], queryFn: () => api.getStoreShare({ token }), retry: false,
     enabled: realToken,
-    refetchInterval: () => (!document.hidden ? 30000 : false) });
+    refetchInterval: () => (navigator.onLine && !document.hidden ? 30000 : false) });
   useEffect(() => { if (q.data && storeName) setPortalServerState(storeName, q.data); }, [q.data, storeName]);
   const d: Any = (storeName ? getPortalState(storeName) : null) || q.data;
   const [modelId, setModelId] = useState<number>(0);
@@ -449,7 +448,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
     <div className={view === "home" ? "min-h-dvh px-3.5 sm:px-6 pt-5 pb-[max(2.5rem,env(safe-area-inset-bottom))]" : "h-dvh flex flex-col px-3.5 sm:px-6 pt-3 pb-safe"}>
       <div className={view === "home" ? "max-w-5xl mx-auto w-full" : "max-w-5xl mx-auto w-full flex-1 min-h-0 flex flex-col"}>
         {view === "home" && <div className="flex justify-center pb-1"><Logo size={52} /></div>}
-        {!d && q.isPending && <p className="text-center text-[#7A7264] mt-8">جارٍ فتح بوابة متجرك…</p>}
+        {!d && q.isPending && <p className="text-center text-[#68766D] mt-8">جارٍ فتح بوابة متجرك…</p>}
         {!d && q.error && (
           <div className="mt-8 text-center">
             <p role="alert" className="bg-[#fbeae6] text-[#B3402E] rounded-2xl p-5 font-bold">{errMsg(q.error)}</p>
@@ -459,13 +458,13 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
         {d && (
           <>
             {view === "home" && (<>
-            <section className="ink-panel gold-frame rounded-[28px] px-5 sm:px-8 pt-7 pb-6 mt-2 fade-up" aria-label="بوابة طلبات المتجر">
+            <section className="ink-panel rounded-[28px] px-5 sm:px-8 pt-7 pb-6 mt-2 fade-up" aria-label="بوابة طلبات المتجر">
               <div className="relative flex items-start gap-4">
                 {d.store.logoUrl
-                  ? <img src={d.store.logoUrl} alt="" className="w-[68px] h-[68px] rounded-[20px] object-cover border border-[#E3D3AC]/50 shadow-xl shrink-0" />
-                  : <span className="w-[68px] h-[68px] rounded-[20px] grid place-items-center bg-[#E3D3AC]/15 border border-[#E3D3AC]/40 text-[#E3D3AC] shrink-0"><Store size={30} /></span>}
+                  ? <img src={d.store.logoUrl} alt="" className="w-[68px] h-[68px] rounded-[20px] object-cover border border-[#CBE0D4]/50 shadow-xl shrink-0" />
+                  : <span className="w-[68px] h-[68px] rounded-[20px] grid place-items-center bg-[#CBE0D4]/15 border border-[#CBE0D4]/40 text-[#CBE0D4] shrink-0"><Store size={30} /></span>}
                 <div className="min-w-0 pt-0.5">
-                  <p className="serif-latin text-[11px] tracking-[.38em] text-[#E3D3AC]">STORE PORTAL</p>
+                  <p className="serif-latin text-[11px] tracking-[.38em] text-[#CBE0D4]">STORE PORTAL</p>
                   <h1 className="text-[27px] sm:text-3xl font-bold leading-snug mt-1">بوابة طلبات {d.store.name}</h1>
                   <p className="text-white/70 text-sm mt-1 leading-relaxed">سجّلي طلباتك بنفسك من موديلاتك عند {d.businessName} — يصل الطلب جاهزاً للمشغل للطباعة والتنفيذ.</p>
                 </div>
@@ -474,7 +473,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                 <div className="portal-stat"><p className="num font-bold text-lg sm:text-xl text-[#FFF7E4]">{d.models.length}</p><p className="text-[11px] sm:text-xs text-white/60 mt-0.5">موديل خاص بك</p></div>
                 <div className="portal-stat"><p className="num font-bold text-lg sm:text-xl text-[#FFF7E4]">{(d.myOrders || []).length}</p><p className="text-[11px] sm:text-xs text-white/60 mt-0.5">طلب مسجل</p></div>
                 <div className="portal-stat"><p className="num font-bold text-lg sm:text-xl text-[#FFF7E4]">{(d.myOrders || []).filter((o: Any) => !o.printed).length}</p><p className="text-[11px] sm:text-xs text-white/60 mt-0.5">بانتظار الطباعة</p></div>
-                <div className="portal-stat"><p className="num font-bold text-base sm:text-xl text-[#E3D3AC]">{fmt(d.account?.balance || 0, d.currency)}</p><p className="text-[11px] sm:text-xs text-white/60 mt-0.5">المتبقي عليك</p></div>
+                <div className="portal-stat"><p className="num font-bold text-base sm:text-xl text-[#CBE0D4]">{fmt(d.account?.balance || 0, d.currency)}</p><p className="text-[11px] sm:text-xs text-white/60 mt-0.5">المتبقي عليك</p></div>
               </div>
             </section>
             <div className="grid gap-3 mt-4 stagger">
@@ -482,9 +481,9 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                 <span className="pa-icon gold"><Shirt size={26} /></span>
                 <span className="flex-1 min-w-0">
                   <span className="font-bold text-xl block">تسجيل طلب جديد</span>
-                  <span className="text-sm text-[#7A7264]">موديلاتي ({d.models.length}) — اختاري الموديل وسجّلي العميلة والمقاسات</span>
+                  <span className="text-sm text-[#68766D]">موديلاتي ({d.models.length}) — اختاري الموديل وسجّلي العميلة والمقاسات</span>
                 </span>
-                <ChevronLeft size={22} className="text-[#8C6D3F] shrink-0" />
+                <ChevronLeft size={22} className="text-[#0B5C46] shrink-0" />
               </button>
               <button type="button" onClick={() => openView("orders")} aria-label="فتح طلباتي المسجلة" className="portal-action">
                 <span className="pa-icon"><OrdersIcon size={25} /></span>
@@ -494,9 +493,9 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                     {(d.myOrders || []).some((o: Any) => !o.printed) &&
                       <span className="badge b-danger">{(d.myOrders || []).filter((o: Any) => !o.printed).length} لم تُطبع</span>}
                   </span>
-                  <span className="text-sm text-[#7A7264]">طلباتك بصور موديلاتها ووصفها وحالة طباعتها</span>
+                  <span className="text-sm text-[#68766D]">طلباتك بصور موديلاتها ووصفها وحالة طباعتها</span>
                 </span>
-                <ChevronLeft size={22} className="text-[#8C6D3F] shrink-0" />
+                <ChevronLeft size={22} className="text-[#0B5C46] shrink-0" />
               </button>
               <button type="button" onClick={() => openView("pay")} aria-label="فتح حسابي وخانة الدفع" className="portal-action">
                 <span className="pa-icon"><PayIcon size={25} /></span>
@@ -504,9 +503,9 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                   <span className="font-bold text-xl flex flex-wrap items-center gap-2">حسابي والدفع
                     <span className="badge b-gold">المتبقي: <span className="num">{fmt(d.account?.balance || 0, d.currency)}</span></span>
                   </span>
-                  <span className="text-sm text-[#7A7264]">دفع كامل أو مبلغ معين، والمتبقي يرحّل</span>
+                  <span className="text-sm text-[#68766D]">دفع كامل أو مبلغ معين، والمتبقي يرحّل</span>
                 </span>
-                <ChevronLeft size={22} className="text-[#8C6D3F] shrink-0" />
+                <ChevronLeft size={22} className="text-[#0B5C46] shrink-0" />
               </button>
               <div className="grid grid-cols-2 gap-3">
                 <button type="button" aria-label="فتح مساعد خميلة AI" onClick={() => openView("ai")}
@@ -530,8 +529,8 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
 
             {aiOpen && (
             <section className="card3d p-4 sm:p-5 mt-2 fade-up flex-1 min-h-0 flex flex-col" aria-label="مساعد خميلة AI">
-              <h2 className="font-bold text-xl flex items-center gap-2"><Sparkles size={20} className="text-[#8C6D3F]" /> مساعد خميلة AI</h2>
-              <p className="text-sm text-[#7A7264] mt-1">مقاساتك وطلباتك المتأخرة وحسابك ونصائح القماش والقصّة — من بيانات متجرك فقط، مع أساس كل إجابة ودرجة ثقتها.</p>
+              <h2 className="font-bold text-xl flex items-center gap-2"><Sparkles size={20} className="text-[#0B5C46]" /> مساعد خميلة AI</h2>
+              <p className="text-sm text-[#68766D] mt-1">مقاساتك وطلباتك المتأخرة وحسابك ونصائح القماش والقصّة — من بيانات متجرك فقط، مع أساس كل إجابة ودرجة ثقتها.</p>
               <div className="flex flex-wrap gap-2 mt-3">
                 {["كم طلباتي هذا الشهر والشهر الماضي؟", "ما طلباتي المتأخرة؟", "كم المتبقي عليّ وكيف أدفع؟", "ما أكثر موديل طلباً وما الأقل؟", "كيف أسجّل طلباً جديداً؟", "ما أفضل قماش لعباية صيفية خفيفة لا يشفّ؟"].map((q) => (
                   <button key={q} type="button" className="chip" disabled={aiBusy} onClick={() => askStoreAi(q)}>{q}</button>
@@ -552,25 +551,25 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                 )}
                 <button type="button" className={`chip ${aiSizeOpen ? "on" : ""}`} aria-expanded={aiSizeOpen} onClick={() => setAiSizeOpen(!aiSizeOpen)}>اقتراح مقاس من الطول والوزن</button>
               </div>
-              {aiSizeOpen && <div className="bg-[#FFFFFF] border border-[#E4DCCB] rounded-2xl p-3.5 mt-3">
+              {aiSizeOpen && <div className="bg-[#FFFFFF] border border-[#DCE4DE] rounded-2xl p-3.5 mt-3">
                 <p className="font-bold text-sm">اقتراح مقاس من الطول والوزن — بالإنش، أي مقاس</p>
                 <div className="grid grid-cols-2 gap-2 mt-2">
                   <div><label htmlFor="ai-height">الطول (إنش)</label><input id="ai-height" aria-label="طول العميلة بالإنش" inputMode="decimal" value={aiHeight} onChange={(e) => setAiHeight(e.target.value)} placeholder="65" /></div>
                   <div><label htmlFor="ai-weight">الوزن (كجم)</label><input id="ai-weight" aria-label="وزن العميلة بالكيلو" inputMode="decimal" value={aiWeight} onChange={(e) => setAiWeight(e.target.value)} placeholder="65" /></div>
                 </div>
                 <button type="button" className="btn btn-ink mt-2.5 !min-h-[44px]" onClick={estimateStoreSize}>احسبي المقاس المقترح</button>
-                <span className="text-xs text-[#7A7264] mr-2">تقدير بنطاقات ومعادلات موضحة — يُؤكَّد بالمقاس الفعلي.</span>
+                <span className="text-xs text-[#68766D] mr-2">تقدير بنطاقات ومعادلات موضحة — يُؤكَّد بالمقاس الفعلي.</span>
               </div>}
               <div className="space-y-2.5 mt-4 flex-1 min-h-0 overflow-y-auto pe-1">
                 {aiMsgs.map((m: Any, i: number) => (
                   <div key={i} className={m.role === "user" ? "flex justify-start" : "flex justify-end"}>
-                    <div className={`max-w-[92%] rounded-2xl px-3.5 py-3 ${m.role === "user" ? "bg-[#141210] text-[#F3EEE3]" : "bg-[#FFFFFF] border border-[#E4DCCB]"}`}>
+                    <div className={`max-w-[92%] rounded-2xl px-3.5 py-3 ${m.role === "user" ? "bg-[#0E1F18] text-[#EFF3F0]" : "bg-[#FFFFFF] border border-[#DCE4DE]"}`}>
                       <p className="whitespace-pre-line leading-relaxed text-[15px]">{m.text}</p>
-                      {m.basis && <p className="text-xs text-[#7A7264] mt-2">الأساس: {m.basis}{m.confidence ? ` · الثقة: ${m.confidence}` : ""}</p>}
+                      {m.basis && <p className="text-xs text-[#68766D] mt-2">الأساس: {m.basis}{m.confidence ? ` · الثقة: ${m.confidence}` : ""}</p>}
                     </div>
                   </div>
                 ))}
-                {aiBusy && <p className="text-sm text-[#7A7264]">المساعد يفكّر…</p>}
+                {aiBusy && <p className="text-sm text-[#68766D]">المساعد يفكّر…</p>}
               </div>
               <form className="flex gap-2 mt-3 shrink-0" onSubmit={(e) => { e.preventDefault(); askStoreAi(aiInput); }}>
                 <input {...FIELDS.storeAiAsk.question} aria-label="سؤال لمساعد خميلة" placeholder="اسألي عن مقاس، طلب متأخر، حسابك، قماش أو قصّة…" value={aiInput} onChange={(e) => setAiInput(e.target.value)} />
@@ -584,14 +583,14 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
             <section className="card3d p-4 sm:p-5 pb-12 mt-2 fade-up flex-1 min-h-0 overflow-y-auto" aria-label="سجل الدفعات وفترات الحساب">
               <h2 className="font-bold text-xl mb-3">سجل دفعاتي وفترات الحساب</h2>
               {(d.paymentHistory || []).length === 0
-                ? <p className="p-4 text-center text-[#7A7264]">لا دفعات مسجلة بعد — دفعاتك الكاملة والجزئية تظهر هنا بالتواريخ والمبالغ.</p>
+                ? <p className="p-4 text-center text-[#68766D]">لا دفعات مسجلة بعد — دفعاتك الكاملة والجزئية تظهر هنا بالتواريخ والمبالغ.</p>
                 : <ul className="space-y-2.5">
                     {d.paymentHistory.map((h: Any) => (
-                      <li key={h.id} className="rounded-2xl border border-[#E4DCCB] bg-[#FFFFFF] p-4">
+                      <li key={h.id} className="rounded-2xl border border-[#DCE4DE] bg-[#FFFFFF] p-4">
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
                             <p className="font-bold num text-lg">{fmt(h.amount, d.currency)}</p>
-                            <p className="text-sm text-[#575046]">
+                            <p className="text-sm text-[#4A5A51]">
                               فترة {dateAr(h.periodFrom)} ← {dateAr(h.date)} · {h.ordersCount} طلب
                               {h.upToNumber && <> · حتى الطلب <span className="num">{h.upToNumber}</span></>}
                             </p>
@@ -603,7 +602,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                             </span>
                           </span>
                         </div>
-                        <p className="text-xs text-[#7A7264] mt-1.5">
+                        <p className="text-xs text-[#68766D] mt-1.5">
                           {h.method === "cash" ? "نقداً" : h.method === "card" ? "شبكة" : "تحويل"} · {dateAr(h.createdAt)}
                           {h.note ? ` · ${h.note}` : ""}
                         </p>
@@ -617,11 +616,11 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
 
             {done && (view === "register" || view === "orders") && (
               <section role="status" className="card3d p-5 mt-6 text-center border-2 !border-[#1E9E5B]/50 fade-up">
-                <CheckCircle2 size={36} className="mx-auto text-[#3E6B4F]" />
+                <CheckCircle2 size={36} className="mx-auto text-[#1E7A52]" />
                 <p className="font-bold text-lg mt-2">
                   {done.deleted ? `تم حذف الطلب ${done.deleted}` : done.edited ? `تم حفظ تعديل الطلب ${done.number}` : `تم إرسال طلبك ${done.number} إلى المشغل`}
                 </p>
-                {!done.deleted && <p className="text-sm text-[#575046] mt-1">طلبك الآن عند الأدمن بانتظار الطباعة (نقطة حمراء). تقدرين تعدّلينه أو تحذفينه من خانة «طلباتي المسجلة» بالأسفل ما دام غير مطبوع، وبمجرد طباعته يُقفل.</p>}
+                {!done.deleted && <p className="text-sm text-[#4A5A51] mt-1">طلبك الآن عند الأدمن بانتظار الطباعة (نقطة حمراء). تقدرين تعدّلينه أو تحذفينه من خانة «طلباتي المسجلة» بالأسفل ما دام غير مطبوع، وبمجرد طباعته يُقفل.</p>}
                 <button type="button" className="btn btn-ghost mt-3" onClick={() => setDone(null)}>طلب جديد آخر</button>
               </section>
             )}
@@ -633,10 +632,10 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
               <h2 className="font-bold text-xl">تسجيل طلب جديد</h2>
               <span className="badge b-gold shrink-0">موديلاتي ({d.models.length})</span>
             </div>
-            <p className="text-sm text-[#7A7264] mt-1 mb-3">اضغطي صورة الموديل، وستفتح خانة القياسات وخيارات التسجيل شاشة كاملة لحالها.</p>
+            <p className="text-sm text-[#68766D] mt-1 mb-3">اضغطي صورة الموديل، وستفتح خانة القياسات وخيارات التسجيل شاشة كاملة لحالها.</p>
             </>)}
             {formOpen ? null : d.models.length === 0
-              ? <p className="card3d p-8 text-center text-[#7A7264]">لا موديلات مسجلة لمتجرك بعد — تواصلي مع المشغل لإضافتها.</p>
+              ? <p className="card3d p-8 text-center text-[#68766D]">لا موديلات مسجلة لمتجرك بعد — تواصلي مع المشغل لإضافتها.</p>
               : <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 stagger">
                   {d.models.map((m: Any) => {
                     const on = modelId === m.id;
@@ -645,12 +644,12 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                         <button type="button" aria-label={`فتح تسجيل طلب موديل ${m.name}`} className="relative block w-full !min-h-0 cursor-pointer overflow-hidden" onClick={() => selectModel(m)}>
                           {m.imageUrl
                             ? <img src={m.imageUrl} alt={m.name} className="model-img w-full aspect-[3/4] object-cover" />
-                            : <span className="w-full aspect-[3/4] grid place-items-center ink-panel text-[#E3D3AC]"><Shirt size={40} /></span>}
+                            : <span className="w-full aspect-[3/4] grid place-items-center ink-panel text-[#CBE0D4]"><Shirt size={40} /></span>}
                           {on && <span className="absolute top-3 right-3 badge b-gold shadow-lg">المختار</span>}
                         </button>
                         <div className="p-3.5">
                           <h3 className="font-bold truncate">{m.name}</h3>
-                          {m.sku && <p className="text-xs text-[#7A7264] mt-0.5">رقم الموديل: <span className="num">{m.sku}</span></p>}
+                          {m.sku && <p className="text-xs text-[#68766D] mt-0.5">رقم الموديل: <span className="num">{m.sku}</span></p>}
                           <button type="button" aria-pressed={on} aria-label={`اختيار موديل ${m.name}`}
                             className={`btn w-full mt-3 !px-2 text-sm whitespace-normal leading-snug ${on ? "btn-ink" : "btn-gold"}`}
                             onClick={() => selectModel(m)}>
@@ -663,18 +662,18 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                 </div>}
 
             {formOpen && (
-            <section id="portal-order-form" className="one-box rounded-[24px] bg-[#FFFFFF] p-4 sm:p-6 pb-24 sm:pb-6 mt-2 border border-[#E0D6C2] shadow-[0_18px_40px_-22px_rgba(30,25,18,.4)] scroll-mt-4 fade-up">
+            <section id="portal-order-form" className="one-box rounded-[24px] bg-[#FFFFFF] p-4 sm:p-6 pb-24 sm:pb-6 mt-2 border border-[#D3DED6] shadow-[0_18px_40px_-22px_rgba(14,47,36,.4)] scroll-mt-4 fade-up">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="font-bold text-xl">{editId ? "تعديل طلبي قبل الطباعة" : "٢) بيانات العميلة والمقاسات"}</h2>
                 <button type="button" className="btn btn-ghost !min-h-[40px] !px-3 shrink-0" onClick={goBack}><ChevronRight size={16} /> الموديلات</button>
               </div>
               {model
                 ? <div className="flex items-center gap-3.5 mt-4 ink-panel rounded-[20px] p-3.5">
-                    {model.imageUrl && <img src={model.imageUrl} alt={model.name} className="w-16 h-20 rounded-2xl object-cover border border-[#E3D3AC]/50 shrink-0" />}
-                    <div><p className="serif-latin text-[10px] tracking-[.34em] text-[#E3D3AC]">SELECTED MODEL</p><p className="font-bold text-lg leading-snug">{model.name}</p>
+                    {model.imageUrl && <img src={model.imageUrl} alt={model.name} className="w-16 h-20 rounded-2xl object-cover border border-[#CBE0D4]/50 shrink-0" />}
+                    <div><p className="serif-latin text-[10px] tracking-[.34em] text-[#CBE0D4]">SELECTED MODEL</p><p className="font-bold text-lg leading-snug">{model.name}</p>
                       <p className="text-sm text-white/65">{[model.fabric, model.cloosh].filter(Boolean).join(" · ")}</p></div>
                   </div>
-                : <p className="text-sm text-[#6E5527] font-semibold mt-2">اختاري موديلاً من الأعلى أولاً، ثم أكملي بيانات العميلة هنا.</p>}
+                : <p className="text-sm text-[#084A38] font-semibold mt-2">اختاري موديلاً من الأعلى أولاً، ثم أكملي بيانات العميلة هنا.</p>}
               <div className="mt-4">
                 <Field label="اسم العميلة *">
                   <input {...FIELDS.submitStoreOrder.customerName} aria-label="اسم العميلة" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="اسم العميلة صاحبة الطلب" />
@@ -723,7 +722,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                     placeholder="أي وصف أو ملاحظة تنفيذ تريدينها على هذا الطلب…" />
                 </Field>
               </div>}
-              <div className="mt-3 border-t border-[#EFE9DC] pt-3 empty:hidden"><CustomFields bare cfg={cfg} values={customVals} setValues={setCustomVals} /></div>
+              <div className="mt-3 border-t border-[#E8EFEA] pt-3 empty:hidden"><CustomFields bare cfg={cfg} values={customVals} setValues={setCustomVals} /></div>
               {error && <p role="alert" className="mt-3 bg-[#fbeae6] text-[#B3402E] rounded-xl px-3 py-2.5 text-sm font-semibold">{error}</p>}
               <div className="flex gap-2 mt-3 fixed inset-x-3 bottom-safe-offset-3 z-30 sm:static sm:inset-x-auto">
                 <button type="button" className="btn btn-ink flex-1 !py-3.5 text-base shadow-xl" disabled={busy} onClick={submit}>
@@ -731,7 +730,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                 </button>
                 {editId && <button type="button" className="btn btn-ghost" disabled={busy} onClick={resetForm}>إلغاء التعديل</button>}
               </div>
-              <p className="text-xs text-[#7A7264] text-center mt-2">يصل طلبك فوراً لنظام المشغل جاهزاً للطباعة — دون أي دفع هنا، ويُحسب على حساب متجرك حسب اتفاقكم.</p>
+              <p className="text-xs text-[#68766D] text-center mt-2">يصل طلبك فوراً لنظام المشغل جاهزاً للطباعة — دون أي دفع هنا، ويُحسب على حساب متجرك حسب اتفاقكم.</p>
             </section>
             )}
             </section>
@@ -748,19 +747,19 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
               </div>
               {ordersOpen && (<>
               {(d.myOrders || []).length === 0
-                ? <p className="card3d p-6 text-center text-[#7A7264]">لا طلبات مرسلة من بوابتك بعد.</p>
+                ? <p className="card3d p-6 text-center text-[#68766D]">لا طلبات مرسلة من بوابتك بعد.</p>
                 : <ul className="space-y-2.5">
                     {d.myOrders.map((o: Any) => (
                       <li key={o.id} className="card3d p-4">
                         <div className="flex gap-3">
                           {o.imageUrl
                             ? <img src={o.imageUrl} alt={`صورة موديل ${o.modelName}`} className="w-20 h-24 sm:w-24 sm:h-28 rounded-2xl object-cover shrink-0" />
-                            : <span className="w-20 h-24 sm:w-24 sm:h-28 rounded-2xl grid place-items-center bg-[#141210] text-[#8C6D3F] shrink-0"><Store size={30} /></span>}
+                            : <span className="w-20 h-24 sm:w-24 sm:h-28 rounded-2xl grid place-items-center bg-[#0E1F18] text-[#0B5C46] shrink-0"><Store size={30} /></span>}
                           <div className="flex-1 min-w-0">
                             <div className="flex flex-wrap items-start justify-between gap-2">
                               <div>
-                                <p className="font-bold">{o.customerName} <span className="num text-sm text-[#7A7264]">{o.number}</span></p>
-                                <p className="text-sm text-[#575046]">{o.modelName} · {dateAr(o.createdAt)} · {PROD_AR[o.productionStatus] || o.productionStatus}</p>
+                                <p className="font-bold">{o.customerName} <span className="num text-sm text-[#68766D]">{o.number}</span></p>
+                                <p className="text-sm text-[#4A5A51]">{o.modelName} · {dateAr(o.createdAt)} · {PROD_AR[o.productionStatus] || o.productionStatus}</p>
                               </div>
                               <PrintDot payload={o} withTime />
                             </div>
@@ -792,7 +791,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                             </div>
                           )
                         ) : (
-                          <p className="flex items-center gap-1.5 text-sm font-bold text-[#3E6B4F] mt-3">
+                          <p className="flex items-center gap-1.5 text-sm font-bold text-[#1E7A52] mt-3">
                             <Lock size={15} /> طُبع في المشغل — مقفل، لا تعديل ولا حذف. لأي تغيير تواصلي مع المشغل.
                           </p>
                         )}
@@ -811,7 +810,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                 </span>
               </div>
               {payOpen && (<>
-              <p className="text-[#D9C69A] font-bold text-sm mt-4">حسابك عند {d.businessName}</p>
+              <p className="text-[#BFD9CC] font-bold text-sm mt-4">حسابك عند {d.businessName}</p>
               <p className="text-2xl sm:text-3xl font-bold mt-1">
                 المبلغ المتبقي عليك: <span className="num">{fmt(d.account?.balance || 0, d.currency)}</span>
               </p>
@@ -821,8 +820,8 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                   : "حسابك مصفّر — لا مبلغ متبقٍ عليك، وكل طلب جديد يضاف هنا"}
               </p>
               {(d.advances || []).length > 0 && (
-                <div className="mt-4 bg-white/5 border border-[#8C6D3F]/40 rounded-2xl p-3.5">
-                  <h4 className="font-bold text-[#D9C69A]">مشتريات قدم المشغل فلوسها من عنده</h4>
+                <div className="mt-4 bg-white/5 border border-[#0B5C46]/40 rounded-2xl p-3.5">
+                  <h4 className="font-bold text-[#BFD9CC]">مشتريات قدم المشغل فلوسها من عنده</h4>
                   <p className="text-xs text-white/60 mt-0.5">أشياء اشتراها لك المشغل ودفع قيمتها من عنده — داخلة في المبلغ المتبقي أعلاه وتُسدد مع دفعتك.</p>
                   <ul className="space-y-2 mt-2.5">
                     {(d.advances || []).map((x: Any) => (
@@ -841,12 +840,12 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                 </div>
               )}
               {payDone && (
-                <p role="status" className="bg-[#3E6B4F]/25 border border-[#1E9E5B]/60 rounded-2xl p-3.5 mt-3 font-semibold">
+                <p role="status" className="bg-[#1E7A52]/25 border border-[#1E9E5B]/60 rounded-2xl p-3.5 mt-3 font-semibold">
                   تم تسجيل دفعتك <span className="num">{fmt(payDone.amount, d.currency)}</span>
                   {payDone.ordersCount ? ` (${payDone.ordersCount} طلب)` : ""} — {payDone.balanceAfter > 0
                     ? <>المتبقي عليك الآن <span className="num">{fmt(payDone.balanceAfter, d.currency)}</span> ويرحّل للدفعة القادمة</>
                     : "وصُفّر حسابك بالكامل"}،
-                  {payDone.queued ? "حُفظت على جهازك وستُرسل للمشغل تلقائياً عند عودة الاتصال." : "وأُبلغ المشغل لتأكيد الاستلام."}
+                  {navigator.onLine ? "وأُبلغ المشغل لتأكيد الاستلام." : "حُفظت على جهازك وستُرسل للمشغل تلقائياً عند عودة الاتصال."}
                 </p>
               )}
               {(d.account?.balance || 0) > 0 && (() => {
@@ -860,12 +859,12 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                   <p className="text-white/65 text-sm mt-0.5">لا حاجة لتحديد طلبات — ادفعي المبلغ كاملاً أو مبلغاً معيناً، والمتبقي يرحّل للدفعة القادمة.</p>
                   <div className="grid grid-cols-2 gap-2 mt-3">
                     <button type="button" aria-pressed={payMode === "full"} onClick={() => { setPayMode("full"); setConfirmPay(false); }}
-                      className={`rounded-xl px-3.5 py-3 border text-right ${payMode === "full" ? "bg-[#8C6D3F]/25 border-[#8C6D3F]" : "bg-white/5 border-white/15"}`}>
+                      className={`rounded-xl px-3.5 py-3 border text-right ${payMode === "full" ? "bg-[#0B5C46]/25 border-[#0B5C46]" : "bg-white/5 border-white/15"}`}>
                       <span className="font-bold block">دفع كامل</span>
                       <span className="num text-white/70 text-sm">{fmt(balance, d.currency)}</span>
                     </button>
                     <button type="button" aria-pressed={payMode === "custom"} onClick={() => { setPayMode("custom"); setConfirmPay(false); }}
-                      className={`rounded-xl px-3.5 py-3 border text-right ${payMode === "custom" ? "bg-[#8C6D3F]/25 border-[#8C6D3F]" : "bg-white/5 border-white/15"}`}>
+                      className={`rounded-xl px-3.5 py-3 border text-right ${payMode === "custom" ? "bg-[#0B5C46]/25 border-[#0B5C46]" : "bg-white/5 border-white/15"}`}>
                       <span className="font-bold block">مبلغ معين</span>
                       <span className="text-white/70 text-sm">جزء من المبلغ</span>
                     </button>
@@ -887,7 +886,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                     ))}
                   </div>
                   {confirmPay ? (
-                    <div role="alertdialog" aria-label="تأكيد الدفع" className="mt-3 bg-[#8C6D3F]/20 border border-[#8C6D3F]/60 rounded-xl p-3.5">
+                    <div role="alertdialog" aria-label="تأكيد الدفع" className="mt-3 bg-[#0B5C46]/20 border border-[#0B5C46]/60 rounded-xl p-3.5">
                       <p className="font-bold">تأكيد الدفع</p>
                       <p className="text-white/85 text-sm mt-1">
                         مبلغ الدفعة: <span className="num font-bold text-white">{fmt(amount, d.currency)}</span>
@@ -924,7 +923,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
             )}
 
             {view === "home" && <button type="button" className="btn btn-ghost w-full mt-8" onClick={onExit}>خروج من بوابة المتجر</button>}
-            {view === "home" && <p className="text-center text-xs text-[#7A7264] mt-4"><span className="serif-latin tracking-[.3em]">KHAMILA</span> — Crafted for Excellence</p>}
+            {view === "home" && <p className="text-center text-xs text-[#68766D] mt-4"><span className="serif-latin tracking-[.3em]">KHAMILA</span> — Crafted for Excellence</p>}
           </>
         )}
       </div>
@@ -959,8 +958,6 @@ function Login({ bootstrap, onLogin, onTracking, lockMessage }: Any) {
         if (off) { onLogin(off); return; }
         const portalOff = await verifyPortalOffline(password);
         if (portalOff) { onLogin(portalOff); return; }
-        /* لا نمنع الدخول بحكم navigator.onLine (قد يكذب على أندرويد):
-           نحاول الخادم فعلياً، والفشل الشبكي وحده يعني لا اتصال. */
       }
       const res: Any = bootstrap.needsSetup
         ? await withTimeout(api.setupAdmin({ displayName, password, device }))
@@ -971,17 +968,15 @@ function Login({ bootstrap, onLogin, onTracking, lockMessage }: Any) {
     } catch (err: Any) {
       const m = String(err?.message || "");
       if (m === "__timeout__" || /fetch|network|failed to|load failed/i.test(m)) {
-        setError(hasOfflineCred() || hasPortalCred()
-          ? "تعذّر الاتصال بالخادم وكلمة المرور لا تطابق المحفوظة على هذا الجهاز — تحقق من الإنترنت أو كلمة المرور."
-          : "لا اتصال بالخادم، وهذا الجهاز لم يُهيَّأ بعد — سجّل الدخول مرة واحدة باتصال ثم يعمل التطبيق كاملاً دون نت.");
+        setError("تعذّر الاتصال بالخادم — تحقق من الإنترنت وحاول مرة أخرى. (ليست مشكلة كلمة مرور)");
       } else setError(errMsg(err));
     } finally { setBusy(false); }
   }
   return (
     <div className="min-h-dvh grid lg:grid-cols-2">
-      <section className="gold-frame relative hidden lg:block overflow-hidden">
+      <section className="relative hidden lg:block">
         <img src={loginAbayaImg} alt="عباية ساتان سوداء فاخرة بدانتيل ذهبي" className="absolute inset-0 w-full h-full object-cover object-[62%_25%]" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0B0A09]/92 via-[#0B0A09]/35 to-[#0B0A09]/10" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#06231B]/92 via-[#06231B]/35 to-[#06231B]/10" />
         <div className="absolute bottom-10 right-10 text-white">
           <Logo size={76} dark />
           <p className="serif-latin text-xs tracking-[.4em] text-[#D8B878] mt-3">SMART WORKSHOP MANAGEMENT SYSTEM</p>
@@ -990,15 +985,15 @@ function Login({ bootstrap, onLogin, onTracking, lockMessage }: Any) {
       </section>
       <section className="relative flex items-center justify-center px-4 py-8 sm:py-10">
         <div className="w-full max-w-md fade-up">
-          <div className="gold-frame lg:hidden relative overflow-hidden rounded-[24px] mb-5 border border-[#C9A25A]/60 shadow-[0_30px_56px_-24px_rgba(5,4,4,.8)]">
+          <div className="lg:hidden relative overflow-hidden rounded-[22px] mb-5 border border-[#B08A4F]/50 shadow-[0_24px_48px_-24px_rgba(6,35,27,.65)]">
             <img src={loginAbayaImg} alt="عباية ساتان سوداء فاخرة بدانتيل ذهبي" className="w-full h-56 object-cover object-[62%_20%]" />
-            <span className="absolute inset-0 bg-gradient-to-t from-[#0B0A09]/92 via-[#0B0A09]/30 to-transparent" />
+            <span className="absolute inset-0 bg-gradient-to-t from-[#06231B]/92 via-[#06231B]/30 to-transparent" />
             <span className="absolute bottom-4 right-5"><Logo size={64} dark /></span>
             <span className="absolute bottom-5 left-5 serif-latin text-[10px] tracking-[.34em] text-[#D8B878]">CRAFTED FOR EXCELLENCE</span>
           </div>
           <h1 className="text-3xl font-bold text-center">{bootstrap.needsSetup ? "إنشاء حساب المدير الرئيسي" : "تسجيل الدخول"}</h1>
           {lockMessage && <p role="alert" className="bg-[#fdf3e3] text-[#8a5a12] border border-[#ecd9ae] rounded-2xl px-4 py-3 text-sm font-bold text-center mt-4">{lockMessage}</p>}
-          <p className="text-[#7A7264] text-center mt-1.5 text-sm">
+          <p className="text-[#68766D] text-center mt-1.5 text-sm">
             {bootstrap.needsSetup
               ? "أول تشغيل لخميلة: أنشئ حساب المدير الرئيسي بكلمة مرور خاصة بك — الدخول بعدها بكلمة المرور فقط دون اسم مستخدم."
               : `أهلاً بعودتك إلى ${bootstrap.businessName || "خميلة"} — خانة واحدة: كلمة مرورك تحدد إن كنت موظفاً أو متجراً وتفتح حسابك.`}
@@ -1013,13 +1008,13 @@ function Login({ bootstrap, onLogin, onTracking, lockMessage }: Any) {
                 <input {...FIELDS.login.password} aria-label="كلمة المرور" type={showPw ? "text" : "password"} dir="ltr" className="text-left !pl-12"
                   autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={password} onChange={(e) => setPassword(e.target.value)} required />
                 <button type="button" aria-label={showPw ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
-                  className="absolute left-1 top-1 w-10 h-10 grid place-items-center text-[#7A7264]" onClick={() => setShowPw(!showPw)}>
+                  className="absolute left-1 top-1 w-10 h-10 grid place-items-center text-[#68766D]" onClick={() => setShowPw(!showPw)}>
                   {showPw ? <EyeOff size={19} /> : <Eye size={19} />}</button>
               </div>
             </div>
             {error && <p role="alert" className="bg-[#fbeae6] text-[#B3402E] rounded-xl px-3 py-2.5 text-sm font-semibold">{error}</p>}
             {forgot && (
-              <div className="bg-[#FFFFFF] border border-[#E4DCCB] rounded-xl px-3 py-3 text-sm space-y-2.5">
+              <div className="bg-[#FFFFFF] border border-[#DCE4DE] rounded-xl px-3 py-3 text-sm space-y-2.5">
                 <p className="font-bold">استعادة كلمة المرور عبر Gmail المرتبط</p>
                 <input aria-label="بريد Gmail المرتبط للاستعادة" dir="ltr" className="text-left" inputMode="email" placeholder="name@gmail.com"
                   value={resetEmail} onChange={(e) => setResetEmail(e.target.value)} />
@@ -1049,16 +1044,16 @@ function Login({ bootstrap, onLogin, onTracking, lockMessage }: Any) {
               {busy ? "جارٍ التحقق…" : bootstrap.needsSetup ? "إنشاء الحساب والدخول" : "دخول إلى خميلة"}
             </button>
             {!bootstrap.needsSetup && (
-              <button type="button" className="w-full text-sm font-bold text-[#6E5527] min-h-[40px]" onClick={() => setForgot(!forgot)}>نسيت كلمة المرور؟</button>
+              <button type="button" className="w-full text-sm font-bold text-[#084A38] min-h-[40px]" onClick={() => setForgot(!forgot)}>نسيت كلمة المرور؟</button>
             )}
           </form>
           <button type="button" className="btn btn-ghost w-full mt-3" onClick={onTracking}>
             <PackageCheck size={18} /> متابعة طلب عميلة برمز المتابعة
           </button>
-          {!bootstrap.needsSetup && <p className="text-center text-xs text-[#7A7264] mt-3">{hasOfflineCred()
+          {!bootstrap.needsSetup && <p className="text-center text-xs text-[#68766D] mt-3">{hasOfflineCred()
             ? "هذا الجهاز مهيّأ: الدخول والتطبيق كامل يعملان دون إنترنت، والإنترنت للمزامنة فقط."
             : "أول دخول على هذا الجهاز يحتاج اتصالاً مرة واحدة، وبعدها يعمل التطبيق كاملاً دون نت."}</p>}
-          <p className="text-center text-xs text-[#7A7264] mt-4">KHAMILA — Crafted for Excellence</p>
+          <p className="text-center text-xs text-[#68766D] mt-4">KHAMILA — Crafted for Excellence</p>
         </div>
       </section>
     </div>
@@ -1085,7 +1080,7 @@ const NAV: [string, string, Any, string?][] = [
 ];
 
 const LOCK_AFTER_MS = 15 * 60 * 1000;
-const APP_VERSION = "2026.12.27-5";
+const APP_VERSION = "2026.12.27-6";
 /* المقدمة عند الفتح الجديد فقط: علامة الجلسة تمنع إعادتها عند التحديث داخل
    التطبيق أو زر «تحديث الآن»، ونوع التنقل reload يغطي أول تحديث من نسخة أقدم.
    الإغلاق الكلي يمسح sessionStorage فتظهر المقدمة عند الفتح التالي. */
@@ -1139,7 +1134,7 @@ export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
-  const [online, setOnline] = useState(true); /* من نجاح/فشل الطلبات الفعلية لا من navigator.onLine */
+  const [online, setOnline] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
   const [pendingOps, setPendingOps] = useState(() => listOutbox().length);
   const [, setCacheTick] = useState(0);
   const [autoPrintObj, setAutoPrintObj] = useState<Any>(null);
@@ -1245,7 +1240,7 @@ export function App() {
     if (String(session.sessionId || "").startsWith("offline:")) return;
     let stopped = false;
     const renew = async () => {
-      if (stopped || document.hidden) return;
+      if (stopped || document.hidden || !navigator.onLine) return;
       try {
         const cur = JSON.parse(localStorage.getItem("khamila-session") || "null");
         if (!cur?.user || String(cur.sessionId || "").startsWith("offline:")) return;
@@ -1262,9 +1257,8 @@ export function App() {
   }, [session?.user?.id, locked]);
 
   useEffect(() => {
-    const on = () => { scheduleSync(300); };
-    const off = () => { /* حدث المتصفح وحده لا يحكم: المحاولة الفعلية التالية تحسم */ scheduleSync(300); };
-    const onNet = (e: Any) => setOnline(!!e?.detail?.ok);
+    const on = () => { setOnline(true); scheduleSync(300); };
+    const off = () => setOnline(false);
     const outboxChanged = () => { setPendingOps(listOutbox().length); setCacheTick((t) => t + 1); };
     const onSynced = (e: Any) => {
       setPendingOps(listOutbox().length);
@@ -1276,6 +1270,7 @@ export function App() {
       setPendingOps(listOutbox().length);
       toast(`تعذّرت مزامنة «${e?.detail?.label || "عملية"}»: ${e?.detail?.error || ""} — محفوظة على الجهاز، راجع شريط المزامنة`);
     };
+    const onNet = (e: Any) => setOnline(!!e?.detail?.ok);
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
     window.addEventListener("khamila-net", onNet);
@@ -1293,7 +1288,7 @@ export function App() {
   }, []);
 
   const bootstrap = useQuery({ queryKey: ["bootstrap"], queryFn: () => api.bootstrap({}), retry: 1,
-    refetchOnWindowFocus: true, refetchInterval: () => (!document.hidden ? 120000 : false) });
+    refetchOnWindowFocus: true, refetchInterval: () => (navigator.onLine && !document.hidden ? 120000 : false) });
   const updateAvailable = !!bootstrap.data?.appVersion && bootstrap.data.appVersion !== APP_VERSION;
   const user = session?.user;
   const stateQ = useQuery({
@@ -1302,7 +1297,7 @@ export function App() {
     enabled: !!user && !tracking,
     retry: 1,
     // تحديث خلفي هادئ: العمل كله محلي فوري، والخادم للمزامنة بين الأجهزة فقط.
-    refetchInterval: () => (!locked ? (document.hidden ? 120000 : 30000) : false),
+    refetchInterval: () => (navigator.onLine && !locked ? (document.hidden ? 120000 : 30000) : false),
     refetchOnWindowFocus: true,
   });
   useEffect(() => { if (user?.id) void loadLocalState(user.id); }, [user?.id]);
@@ -1325,7 +1320,7 @@ export function App() {
   }
   async function refresh() {
     // لا انتظار أبداً: الحفظ المحلي ظهر فعلاً في الواجهة، وجلب الخادم خلفي صامت
-    void queryClient.invalidateQueries({ queryKey: ["state"] });
+    if (navigator.onLine) void queryClient.invalidateQueries({ queryKey: ["state"] });
   }
   function can(perm: string) {
     return freshUser?.role === "super_admin" || (freshUser?.permissions || []).includes(perm);
@@ -1514,7 +1509,7 @@ export function App() {
   if (portal !== null) return <StorePortalView token={portal.token} storeName={portal.storeName} onExit={() => setPortal(null)} />;
   if (splash) return <Splash onDone={() => setSplash(false)} />;
   if (tracking !== null) return <TrackingView initialToken={tracking} onBack={() => setTracking(null)} />;
-  if (bootstrap.isPending && !hasOfflineCred() && !hasPortalCred()) return <div className="min-h-dvh grid place-items-center"><Logo size={72} /></div>;
+  if (bootstrap.isPending && online && !hasOfflineCred() && !hasPortalCred()) return <div className="min-h-dvh grid place-items-center"><Logo size={72} /></div>;
   const handleLogin = (res: Any) => {
     if (res?.kind === "worker") { setWorker({ token: res.token }); return; }
     if (res?.kind === "store") { setPortal({ token: res.token, storeName: res.storeName || "" }); return; }
@@ -1527,7 +1522,7 @@ export function App() {
     setLocked(null);
     queryClient.invalidateQueries();
     // مزامنة عمليات دون اتصال فور إعادة الدخول باتصال
-    if (!String(res.sessionId || "").startsWith("offline:"))
+    if (navigator.onLine && !String(res.sessionId || "").startsWith("offline:"))
       setTimeout(() => syncOutbox().then(() => { setPendingOps(listOutbox().length); queryClient.invalidateQueries(); }), 300);
   };
   if (!user) {
@@ -1535,7 +1530,7 @@ export function App() {
   }
   if (!state) {
     return <div className="min-h-dvh grid place-items-center px-6 text-center">
-      <div><Logo size={72} /><p className="text-[#7A7264] mt-4">جارٍ تحميل بيانات خميلة…</p>
+      <div><Logo size={72} /><p className="text-[#68766D] mt-4">جارٍ تحميل بيانات خميلة…</p>
       {stateQ.error && <><p className="text-[#B3402E] mt-2">{errMsg(stateQ.error)}</p>
         <button type="button" className="btn btn-ink mt-4" onClick={() => { localStorage.removeItem("khamila-session"); setSession(null); }}>تسجيل الخروج والمحاولة من جديد</button></>}
       </div></div>;
@@ -1570,8 +1565,8 @@ export function App() {
         <div>
           <div className="flex items-end justify-between mb-4">
             <div><h2 className="text-2xl font-bold">{cashierCfg.edit ? `تعديل فاتورة ${cashierCfg.edit.number}` : "الكاشير"}</h2>
-              <p className="text-[#7A7264] text-sm">تفصيل وتعديلات لعميلات المشغل فقط — المصممات في قسمها المستقل</p>
-              <div className="gold-line w-24 mt-2 !h-[3px] rounded-full" style={{ background: "linear-gradient(90deg,#8C6D3F,transparent)" }} /></div>
+              <p className="text-[#68766D] text-sm">تفصيل وتعديلات لعميلات المشغل فقط — المصممات في قسمها المستقل</p>
+              <div className="gold-line w-24 mt-2 !h-[3px] rounded-full" style={{ background: "linear-gradient(90deg,#0B5C46,transparent)" }} /></div>
             <button type="button" className="btn btn-ghost" onClick={() => setScanOpen(true)}><ScanBarcode size={18} /> مسح</button>
           </div>
           <Cashier key={cashierCfg.key} state={state} user={freshUser} initialType={cashierCfg.type}
@@ -1610,11 +1605,10 @@ export function App() {
 
   const navButton = ([key, label, Icon]: Any, mobile = false) => (
     <button key={key} type="button" onClick={() => go(key)} aria-current={page === key ? "page" : undefined}
-      aria-label={mobile ? label : undefined}
       className={mobile ? `bottom-nav-btn ${page === key ? "on" : ""}` : `side-nav-btn ${page === key ? "on" : ""}`}>
       {mobile
-        ? <><span className="bn-pill"><Icon size={21} /></span><span className="whitespace-nowrap">{key === "wallet" ? "المقاسات" : label}</span></>
-        : <><Icon size={19} className={page === key ? "text-[#E3D3AC]" : ""} /><span>{label}</span></>}
+        ? <><span className="bn-pill"><Icon size={21} /></span><span>{label}</span></>
+        : <><Icon size={19} className={page === key ? "text-[#CBE0D4]" : ""} /><span>{label}</span></>}
       {key === "wallet" && !mobile && <span className="mr-auto badge b-gold">{state.customers.length}</span>}
       {key === "orders" && !mobile && (() => {
         const incoming = state.invoices.filter((i: Any) => !i.cancelled && i.payload?.source === "store_portal" && !i.payload?.printed).length;
@@ -1641,9 +1635,9 @@ export function App() {
           <nav className="space-y-1 overflow-y-auto no-scrollbar flex-1" aria-label="أقسام خميلة">
             {visibleNav.map((n) => navButton(n))}
           </nav>
-          <div className="relative border-t border-[#E3D3AC]/25 pt-3 mt-2">
+          <div className="relative border-t border-[#CBE0D4]/25 pt-3 mt-2">
             <div className="flex items-center gap-3 px-2">
-              <span className="w-10 h-10 rounded-xl grid place-items-center bg-[#E3D3AC]/18 border border-[#E3D3AC]/40 text-[#E3D3AC] font-bold">{freshUser.displayName.slice(0, 1)}</span>
+              <span className="w-10 h-10 rounded-xl grid place-items-center bg-[#CBE0D4]/18 border border-[#CBE0D4]/40 text-[#CBE0D4] font-bold">{freshUser.displayName.slice(0, 1)}</span>
               <div className="flex-1 min-w-0"><p className="font-bold truncate">{freshUser.displayName}</p>
                 <p className="text-xs text-white/55">{freshUser.role === "super_admin" ? "مدير رئيسي" : "موظف"}</p></div>
               <button type="button" aria-label="تسجيل الخروج" className="w-10 h-10 grid place-items-center rounded-xl bg-white/8 border border-white/20 text-[#F0B8AC]" onClick={logout}>
@@ -1661,20 +1655,18 @@ export function App() {
             <Logo size={46} />
             <div className="flex items-center gap-2">
               <span className={`badge ${online ? "b-ok" : "b-danger"}`}>{online ? <Wifi size={13} /> : <WifiOff size={13} />}{online ? "متصل" : "غير متصل"}</span>
-              <button type="button" aria-label="التنبيهات" className="relative w-11 h-11 grid place-items-center rounded-full bg-white border border-[#E4DCCB]" onClick={() => setNotifOpen(true)}>
+              <button type="button" aria-label="التنبيهات" className="relative w-11 h-11 grid place-items-center rounded-full bg-white border border-[#DCE4DE]" onClick={() => setNotifOpen(true)}>
                 <Bell size={19} />
                 {unreadCount > 0 && <span className="absolute -top-1 -left-1 min-w-5 h-5 px-1 rounded-full bg-[#B3402E] text-white text-[11px] font-bold grid place-items-center num">{unreadCount}</span>}
               </button>
-              <button type="button" aria-label="تسجيل الخروج" className="w-11 h-11 grid place-items-center rounded-full bg-white border border-[#E4DCCB] text-[#B3402E]" onClick={logout}>
+              <button type="button" aria-label="تسجيل الخروج" className="w-11 h-11 grid place-items-center rounded-full bg-white border border-[#DCE4DE] text-[#B3402E]" onClick={logout}>
                 <LogOut size={18} /></button>
             </div>
           </header>}
-          {!online && <p role="alert" className="flex items-center gap-2 bg-[#FDF6E7] border border-[#EAD9A8] text-[#8A5A12] rounded-full px-4 py-2 font-semibold text-[13px] mb-3">
-            <WifiOff size={15} className="shrink-0" />
-            <span>دون اتصال — كل شيء يُحفظ على الجهاز ويُزامَن تلقائياً عند عودة الإنترنت.{pendingOps > 0 ? ` (${pendingOps} بانتظار المزامنة)` : ""}</span></p>}
-          {online && pendingOps > 0 && listFailedOps().length === 0 && <p role="status" className="flex items-center gap-2 bg-[#FDF6E7] border border-[#EAD9A8] text-[#8A5A12] rounded-full px-4 py-2 font-semibold text-[13px] mb-3">
-            <Wifi size={15} className="shrink-0" />
-            <span>محفوظ على الجهاز — جارٍ مزامنة {pendingOps} عملية في الخلفية…</span></p>}
+          {!online && <p role="alert" className="bg-[#fdf3e3] text-[#8a5a12] rounded-2xl px-4 py-3 font-semibold text-sm mb-4">
+            أنت دون اتصال الآن — التطبيق كامل يعمل على الجهاز: فواتير ومصممات ومحفظة ومخزون ومصروفات وإقفال وطباعة. كل عملية تُحفظ فوراً على الجهاز وتُزامَن تلقائياً عند عودة الإنترنت دون تكرار.{pendingOps > 0 ? ` بانتظار المزامنة: ${pendingOps} عملية.` : ""}</p>}
+          {online && pendingOps > 0 && listFailedOps().length === 0 && <p role="status" className="bg-[#fdf3e3] text-[#8a5a12] rounded-2xl px-4 py-3 font-semibold text-sm mb-4">
+            محفوظ على الجهاز — جارٍ مزامنة {pendingOps} عملية في الخلفية، واصل العمل دون انتظار…</p>}
           {listFailedOps().length > 0 && (
             <div role="alert" className="bg-[#fbeae6] border border-[#f0cfc7] rounded-2xl px-4 py-3 mb-4">
               <p className="font-bold text-[#B3402E] text-sm">عمليات محفوظة على الجهاز تعذّرت مزامنتها ({listFailedOps().length}) — لم تُحذف:</p>
@@ -1693,14 +1685,14 @@ export function App() {
             </div>
           )}
           {page !== "dashboard" && (
-            <div className="flex items-center gap-2.5 mb-3 sticky top-0 z-30 bg-[var(--bg)]/92 backdrop-blur py-1.5 -mx-1 px-1">
+            <div className="flex items-center gap-3 mb-4 sticky top-0 z-30 bg-[var(--bg)]/92 backdrop-blur py-2 -mx-1 px-1">
               <button type="button" aria-label="رجوع خطوة للخلف" onClick={() => window.history.back()}
-                className="btn btn-ghost !min-h-[40px] !px-3 shrink-0 !text-sm"><ChevronRight size={17} /> رجوع</button>
-              <p className="font-bold text-[15px] text-[#575046] truncate">{NAV.find(([k]) => k === page)?.[1] || ""}</p>
+                className="btn btn-ghost !min-h-[44px] !px-3.5 shrink-0"><ChevronRight size={18} /> رجوع</button>
+              <p className="font-bold text-lg truncate">{NAV.find(([k]) => k === page)?.[1] || ""}</p>
             </div>
           )}
-          <div key={page} className="page-enter">{pageEl}</div>
-          {page === "dashboard" && <footer className="text-center text-xs text-[#7A7264] mt-10">
+          {pageEl}
+          {page === "dashboard" && <footer className="text-center text-xs text-[#68766D] mt-10">
             <span className="serif-latin tracking-[.3em]">KHAMILA</span> — Crafted for Excellence
           </footer>}
         </main>
@@ -1716,20 +1708,20 @@ export function App() {
       </nav>
 
       {menuOpen && (
-        <div className="fixed inset-0 z-50 ink-panel !rounded-none xl:hidden" role="dialog" aria-modal="true" aria-label="كل أقسام خميلة">
+        <div className="fixed inset-0 z-50 bg-[var(--bg)] xl:hidden" role="dialog" aria-modal="true" aria-label="كل أقسام خميلة">
           <div className="h-full p-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] overflow-y-auto fade-up">
             <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-3"><Logo size={44} dark />
-                <div><p className="font-bold text-[#F5EFE2]">{freshUser.displayName}</p>
-                <p className="text-xs text-white/60">{freshUser.role === "super_admin" ? "مدير رئيسي" : "موظف"} · {state.settings.businessName}</p></div></div>
-              <button type="button" aria-label="إغلاق القائمة" className="w-10 h-10 grid place-items-center rounded-full bg-white/10 border border-[#C9A25A]/50 text-[#F5EFE2]" onClick={() => setMenuOpen(false)}>
+              <div className="flex items-center gap-3"><Logo size={44} />
+                <div><p className="font-bold">{freshUser.displayName}</p>
+                <p className="text-xs text-[#68766D]">{freshUser.role === "super_admin" ? "مدير رئيسي" : "موظف"} · {state.settings.businessName}</p></div></div>
+              <button type="button" aria-label="إغلاق القائمة" className="w-10 h-10 grid place-items-center rounded-full bg-white border border-[#DCE4DE]" onClick={() => setMenuOpen(false)}>
                 <X size={19} /></button>
             </div>
             <div className="grid grid-cols-2 min-[420px]:grid-cols-3 md:grid-cols-4 gap-2.5 stagger">
               {visibleNav.map(([key, label, Icon]: Any) => (
                 <button key={key} type="button" onClick={() => go(key)}
-                  className={`rounded-[20px] p-3.5 flex flex-col items-center gap-2 font-bold text-[13px] min-h-[92px] transition active:scale-[.97] ${page === key ? "btn-gold" : "card3d !text-[#141210]"}`}>
-                  <Icon size={23} className={page === key ? "text-[#241B0C]" : "text-[#6E5527]"} />{label}
+                  className={`rounded-[20px] p-3.5 flex flex-col items-center gap-2 font-bold text-[13px] min-h-[92px] transition active:scale-[.97] ${page === key ? "ink-panel text-[#EDF3EE]" : "card3d"}`}>
+                  <Icon size={23} className={page === key ? "text-[#BFD9CC]" : "text-[#084A38]"} />{label}
                 </button>
               ))}
             </div>
@@ -1773,14 +1765,14 @@ export function App() {
       {afterSave && (
         <Modal title="تم حفظ الفاتورة بنجاح" onClose={() => setAfterSave(null)}>
           <div className="text-center">
-            <span className="mx-auto w-16 h-16 rounded-full grid place-items-center bg-[#EFE6D2] text-[#3E6B4F]"><CheckCircle2 size={32} /></span>
+            <span className="mx-auto w-16 h-16 rounded-full grid place-items-center bg-[#e2f0e8] text-[#1E7A52]"><CheckCircle2 size={32} /></span>
             <p className="font-bold text-xl mt-3">فاتورة <span className="num">{afterSave.res.number}</span></p>
-            <p className="text-[#7A7264] text-sm mt-1">الإجمالي {fmt(afterSave.res.total, state.settings.currency)} ·
+            <p className="text-[#68766D] text-sm mt-1">الإجمالي {fmt(afterSave.res.total, state.settings.currency)} ·
               المدفوع {fmt(afterSave.res.paid, state.settings.currency)} ·
               المتبقي {fmt(afterSave.res.remaining, state.settings.currency)}</p>
             <div className="mt-4"><QrImg text={trackingUrl(afterSave.res.trackingToken, state.settings.publicBaseUrl) || afterSave.res.trackingToken} size={110} /></div>
-            <p className="text-xs text-[#7A7264] mt-2">باركود الطلب: <span className="num font-bold">{afterSave.res.barcode}</span></p>
-            {!online && <p className="text-sm text-[#6E5527] font-semibold mt-3">محفوظة على الجهاز برقمها وباركودها — تُطبع وتُمسح الآن، وتُزامَن تلقائياً عند عودة الإنترنت دون تكرار.</p>}
+            <p className="text-xs text-[#68766D] mt-2">باركود الطلب: <span className="num font-bold">{afterSave.res.barcode}</span></p>
+            {!online && <p className="text-sm text-[#084A38] font-semibold mt-3">محفوظة على الجهاز برقمها وباركودها — تُطبع وتُمسح الآن، وتُزامَن تلقائياً عند عودة الإنترنت دون تكرار.</p>}
           </div>
           {invoiceCfg(state.settings).whatsappPrompt && <p className="font-bold mt-5 mb-2">هل تريد إرسال الفاتورة إلى العميل عبر واتساب؟</p>}
           <div className="grid gap-2 mt-4">
@@ -1800,7 +1792,7 @@ export function App() {
               <button type="button" className="btn btn-ghost" onClick={() => { setAfterSave(null); go("orders"); }}>
                 <ClipboardList size={17} /> الطلبات</button>
             </div>
-            {invoiceCfg(state.settings).whatsappPrompt && <button type="button" className="btn w-full text-[#7A7264]" onClick={() => setAfterSave(null)}>عدم الإرسال</button>}
+            {invoiceCfg(state.settings).whatsappPrompt && <button type="button" className="btn w-full text-[#68766D]" onClick={() => setAfterSave(null)}>عدم الإرسال</button>}
           </div>
         </Modal>
       )}
@@ -1808,9 +1800,9 @@ export function App() {
         <Modal title={`التنبيهات${unreadCount ? ` (${unreadCount} غير مقروء)` : ""}`} onClose={() => setNotifOpen(false)} wide>
           {notifications.length === 0
             ? <div className="text-center py-8">
-                <span className="mx-auto w-16 h-16 rounded-2xl grid place-items-center bg-[#F3EEE3] text-[#8C6D3F]"><Bell size={28} /></span>
+                <span className="mx-auto w-16 h-16 rounded-2xl grid place-items-center bg-[#EFF3F0] text-[#0B5C46]"><Bell size={28} /></span>
                 <p className="font-bold text-lg mt-4">لا تنبيهات</p>
-                <p className="text-[#7A7264] text-sm mt-1">الطلبات والمخزون والمستحقات تحت السيطرة.</p>
+                <p className="text-[#68766D] text-sm mt-1">الطلبات والمخزون والمستحقات تحت السيطرة.</p>
               </div>
             : <>
                 {(() => { const un = notifications.filter((n: Any) => n.category === "unprinted").length;
@@ -1829,7 +1821,7 @@ export function App() {
                     const read = readKeys.has(n.key);
                     return (
                       <li key={n.key}>
-                        <button type="button" className={`w-full text-right border rounded-2xl px-4 py-3 ${read ? "bg-white border-[#E4DCCB] opacity-70" : "bg-[#FFFFFF] border-[#D8CBB2]"}`}
+                        <button type="button" className={`w-full text-right border rounded-2xl px-4 py-3 ${read ? "bg-white border-[#DCE4DE] opacity-70" : "bg-[#FFFFFF] border-[#D8CBB2]"}`}
                           onClick={async () => {
                             await markRead([n.key]);
                             setNotifOpen(false);
@@ -1840,7 +1832,7 @@ export function App() {
                             {!read && <span className="w-2.5 h-2.5 rounded-full bg-[#B3402E] shrink-0" aria-label="غير مقروء" />}
                             <span className={`badge ${n.tone === "danger" ? "b-danger" : n.tone === "warn" ? "b-warn" : "b-gold"}`}>{n.title}</span>
                           </span>
-                          <span className="block text-sm text-[#575046] mt-1.5">{n.sub}</span>
+                          <span className="block text-sm text-[#4A5A51] mt-1.5">{n.sub}</span>
                         </button>
                       </li>
                     );
@@ -1858,21 +1850,21 @@ export function App() {
         </div>
       )}
       {updateAvailable && (
-        <div role="status" className="fixed z-[70] top-3 inset-x-4 sm:inset-x-auto sm:left-6 sm:max-w-sm bg-[#141210] text-[#F3EEE3] rounded-2xl px-4 py-3 shadow-2xl fade-up flex items-center gap-3">
+        <div role="status" className="fixed z-[70] top-3 inset-x-4 sm:inset-x-auto sm:left-6 sm:max-w-sm bg-[#0E1F18] text-[#EFF3F0] rounded-2xl px-4 py-3 shadow-2xl fade-up flex items-center gap-3">
           <span className="font-semibold text-sm flex-1">يتوفر تحديث جديد للتطبيق (إصدار {bootstrap.data.appVersion}) — حدّث لتحميل أحدث نسخة دون إعادة تثبيت، وبياناتك محفوظة.</span>
           <button type="button" className="btn btn-gold !min-h-[40px] shrink-0" onClick={() => window.location.reload()}>تحديث الآن</button>
         </div>
       )}
       {page === "dashboard" && !scanOpen && !locked && (
         <button type="button" aria-label="مسح باركود بالكاميرا — تسليم فوري" onClick={() => setScanOpen(true)}
-          className="fixed z-40 left-4 bottom-safe-offset-24 xl:bottom-6 w-14 h-14 rounded-full bg-[#141210] text-[#D9C69A] shadow-2xl grid place-items-center border border-[#8C6D3F]/60">
+          className="fixed z-40 left-4 bottom-safe-offset-24 xl:bottom-6 w-14 h-14 rounded-full bg-[#0E1F18] text-[#BFD9CC] shadow-2xl grid place-items-center border border-[#0B5C46]/60">
           <ScanBarcode size={26} />
         </button>
       )}
       <PrintQueueBadge />
       {toastMsg && (
-        <div role="status" className="fixed z-[60] bottom-24 xl:bottom-6 inset-x-4 sm:inset-x-auto sm:left-6 sm:max-w-sm bg-[#141210] text-[#F3EEE3] rounded-2xl px-4 py-3.5 shadow-2xl fade-up flex items-center gap-2.5">
-          <CheckCircle2 size={19} className="text-[#D9C69A] shrink-0" /><span className="font-semibold text-sm">{toastMsg}</span>
+        <div role="status" className="fixed z-[60] bottom-24 xl:bottom-6 inset-x-4 sm:inset-x-auto sm:left-6 sm:max-w-sm bg-[#0E1F18] text-[#EFF3F0] rounded-2xl px-4 py-3.5 shadow-2xl fade-up flex items-center gap-2.5">
+          <CheckCircle2 size={19} className="text-[#BFD9CC] shrink-0" /><span className="font-semibold text-sm">{toastMsg}</span>
         </div>
       )}
     </div>
