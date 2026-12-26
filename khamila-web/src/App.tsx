@@ -252,6 +252,45 @@ function TrackingView({ initialToken, onBack }: { initialToken: string; onBack: 
 
 /* بوابة طلبات المتجر: موديلاتها فقط، تسجل طلبها بنفسها فيصل الأدمن جاهزاً للطباعة.
    قبل الطباعة تقدر تعدّل/تحذف طلبها، وبعد طباعة الأدمن يُقفل (نقطة خضراء). */
+/* قسم العمال بدخول الرمز الخاص: الموديلات بصورتها وبياناتها للقراءة فقط */
+function WorkerView({ token, onExit }: Any) {
+  const [data, setData] = useState<Any>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    setBusy(true);
+    try { setData(await api.workerState({ token })); setError(""); }
+    catch (e) { setError(errMsg(e)); }
+    setBusy(false);
+  };
+  useEffect(() => { void load(); /* eslint-disable-next-line */ }, [token]);
+  return (
+    <div className="min-h-dvh">
+      <SafeAreaTopScrim />
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 pb-10">
+        <div className="flex items-center justify-between gap-3 mb-2">
+          <span className="badge b-ink">قسم العمال — مرجع الموديلات</span>
+          <span className="flex gap-2">
+            <button type="button" className="btn btn-ghost !min-h-[42px]" disabled={busy} onClick={() => void load()}>
+              {busy ? "جارٍ التحديث…" : "تحديث"}
+            </button>
+            <button type="button" className="btn btn-ink !min-h-[42px]" onClick={onExit}><LogOut size={16} /> خروج</button>
+          </span>
+        </div>
+        {error && !data
+          ? <section className="card3d p-6 mt-6 text-center">
+              <p className="font-bold text-lg">{error}</p>
+              <button type="button" className="btn btn-gold mt-4" onClick={onExit}>العودة لتسجيل الدخول</button>
+            </section>
+          : !data
+            ? <p className="text-center text-[#68766D] py-16">جارٍ تحميل الموديلات…</p>
+            : <WorkersSection c={{ state: { models: data.models || [], stores: data.stores || [], settings: {} },
+                can: () => false, user: null, toast: () => {}, refresh: load }} />}
+      </main>
+    </div>
+  );
+}
+
 function StorePortalView({ token, storeName, onExit }: { token: string; storeName: string; onExit: () => void }) {
   const [, setLocalTick] = useState(0);
   useEffect(() => {
@@ -933,7 +972,7 @@ function Login({ bootstrap, onLogin, onTracking, lockMessage }: Any) {
         ? await withTimeout(api.setupAdmin({ displayName, password, device }))
         : await withTimeout(api.login({ password, device }));
       if (res?.kind === "store") await savePortalCred(password, res.token, res.storeName || "");
-      else await saveOfflineCred(password, res);
+      else if (res?.kind !== "worker") await saveOfflineCred(password, res);
       onLogin(res);
     } catch (err: Any) {
       const m = String(err?.message || "");
@@ -1050,7 +1089,7 @@ const NAV: [string, string, Any, string?][] = [
 ];
 
 const LOCK_AFTER_MS = 15 * 60 * 1000;
-const APP_VERSION = "2026.12.26-2";
+const APP_VERSION = "2026.12.26-3";
 /* المقدمة عند الفتح الجديد فقط: علامة الجلسة تمنع إعادتها عند التحديث داخل
    التطبيق أو زر «تحديث الآن»، ونوع التنقل reload يغطي أول تحديث من نسخة أقدم.
    الإغلاق الكلي يمسح sessionStorage فتظهر المقدمة عند الفتح التالي. */
@@ -1091,6 +1130,7 @@ export function App() {
   const [splash, setSplash] = useState(() => shouldShowSplash(!!hashToken));
   const [tracking, setTracking] = useState<string | null>(hashToken || null);
   const [portal, setPortal] = useState<{ token: string; storeName: string } | null>(null);
+  const [worker, setWorker] = useState<{ token: string } | null>(null);
   const [session, setSession] = useState<Any>(() => {
     try { return JSON.parse(localStorage.getItem("khamila-session") || "null"); } catch { return null; }
   });
@@ -1471,11 +1511,13 @@ export function App() {
     return () => { window.removeEventListener("keydown", onKey, { capture: true }); offBle(); if (timer) clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, locked, portal, scanOpen, freshUser?.id]);
+  if (worker !== null) return <WorkerView token={worker.token} onExit={() => setWorker(null)} />;
   if (portal !== null) return <StorePortalView token={portal.token} storeName={portal.storeName} onExit={() => setPortal(null)} />;
   if (splash) return <Splash onDone={() => setSplash(false)} />;
   if (tracking !== null) return <TrackingView initialToken={tracking} onBack={() => setTracking(null)} />;
   if (bootstrap.isPending && online && !hasOfflineCred() && !hasPortalCred()) return <div className="min-h-dvh grid place-items-center"><Logo size={72} /></div>;
   const handleLogin = (res: Any) => {
+    if (res?.kind === "worker") { setWorker({ token: res.token }); return; }
     if (res?.kind === "store") { setPortal({ token: res.token, storeName: res.storeName || "" }); return; }
     try { sessionStorage.setItem("khamila-alive", "1"); } catch { /* ignore */ }
     localStorage.setItem("khamila-session", JSON.stringify(res));

@@ -131,3 +131,17 @@ appVersion 2026.12.24-5، JS/CSS الجديدان في index.
    يُرفع مع كل إصدار).
 التحقق بعد النشر: https://khamila.khamila.workers.dev يعرض
 2026.12.26-1 (sw.js + bootstrap needsSetup:false).
+
+## نجاح 2026.12.26-2: واجهة من dist في GitHub عبر Worker (الطريقة العاملة)
+Vercel من Git فشل git_info_fail (المشروع غير مربوط؛ الربط يحتاج Login
+Connection). الطريقة العاملة الآن بطلبين كتابيين فقط لكل نشر:
+1. دفع المصدر + dist المبني إلى GitHub بطلب push-files واحد
+   (الثنائيات مجزأة base64 في .chunks — مصدراً وdist).
+2. تحديث DIST_SHA + APP_VERSION في cloudflare/worker.mjs ثم
+   `node scripts/deploy-cloudflare-proxy.mjs` (تنفيذ واحد): الـWorker
+   يقدّم الواجهة من khamila-web/dist@<sha> عبر jsDelivr (يجمع الثنائيات
+   من dist/.chunks) ويمرّر /api/* لمشروع Vercel الحالي بنفس البيانات،
+   ويختم appVersion في bootstrap.
+تحقق حي 2026.12.26-2 (dist@4afe3ba): / 200 بأصول جديدة، sw.js
+2026.12.26-2، bootstrap needsSetup:false appVersion 2026.12.26-2،
+أيقونة PNG سليمة. عامل الخدمة يحدّث المثبّت تلقائياً عند الفحص الدوري.

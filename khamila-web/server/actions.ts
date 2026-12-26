@@ -296,7 +296,8 @@ async function fullState(ctx: Ctx, actor: UserRow) {
   const scopedPayments = payments.filter((p) => scopedInvoiceIds.has(p.invoiceId));
   const iso = (d: Date) => d.toISOString();
   return {
-    settings: { ...publicSettings(settingsObj), invoiceLogoUrl: await blobUrl(ctx, settingsObj.invoiceLogoBlob || null) } as Record<string, any>,
+    settings: { ...publicSettings(settingsObj), invoiceLogoUrl: await blobUrl(ctx, settingsObj.invoiceLogoBlob || null),
+      hasWorkerCode: !!(await getSecretSetting(ctx, "worker_code", null))?.hash } as Record<string, any>,
     branches: branches.map((b) => ({ ...b, active: !!b.active, createdAt: iso(b.createdAt) })),
     users: (canSee("manage_users") ? users : users.filter((u) => u.id === actor.id)).map(publicUser),
     sessions: (canSee("manage_users") ? sessions : sessions.filter((x) => x.userId === actor.id)).map((s) => ({ ...s, active: !!s.active, createdAt: iso(s.createdAt), lastSeenAt: iso(s.lastSeenAt) })),
@@ -517,6 +518,28 @@ async function revokeStorePortalSessions(ctx: Ctx, storeId: number) {
   for (const k of Object.keys(all)) if (all[k]?.storeId === storeId) delete all[k];
   await setSecretSetting(ctx, "portal_sessions", all);
 }
+/* رمز العمال: دخول خاص يفتح قسم الموديلات للقراءة فقط */
+async function workerCodeMatches(ctx: Ctx, pw: string): Promise<boolean> {
+  const rec = await getSecretSetting(ctx, "worker_code", null);
+  if (!rec?.hash || !rec?.salt) return false;
+  const norm = normPortalCode(pw);
+  return norm.length >= 4 && hashPw(norm, rec.salt) === rec.hash;
+}
+async function createWorkerSession(ctx: Ctx): Promise<string> {
+  const all = await getSecretSetting(ctx, "worker_sessions", {});
+  const now = Date.now();
+  for (const k of Object.keys(all)) if (!all[k] || all[k].exp < now) delete all[k];
+  const token = `wk_${randomUUID()}`;
+  all[token] = { exp: now + 12 * 60 * 60_000 };
+  await setSecretSetting(ctx, "worker_sessions", all);
+  return token;
+}
+async function requireWorker(ctx: Ctx, token: string) {
+  const sessions = await getSecretSetting(ctx, "worker_sessions", {});
+  const sess = sessions[String(token || "")];
+  if (!sess || sess.exp < Date.now()) throw new Error("انتهت جلسة العامل — أدخل رمز العمال من جديد");
+}
+
 async function portalStore(ctx: Ctx, code: string) {
   const db = ctx.db<typeof schema>();
   if (String(code || "").startsWith("ps_")) {
@@ -689,7 +712,56 @@ export const Actions = {
       const db = ctx.db<typeof schema>();
       const users = await db.select().from(schema.users);
       const s = await getSettings(ctx);
-      return { needsSetup: users.length === 0, businessName: s.businessName, phone: s.phone, appVersion: "2026.12.26-2" };
+      return { needsSetup: users.length === 0, businessName: s.businessName, phone: s.phone, appVersion: "2026.12.26-3" };
+    },
+  }),
+
+  setWorkerCode: defineAction({
+    description: "تعيين أو إلغاء رمز دخول العمال الخاص الذي يفتح قسم الموديلات للقراءة فقط.",
+    request: loose({ actorId: z.number(), code: str }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "manage_stores");
+      const code = normPortalCode(args.code || "");
+      if (!code) {
+        await setSecretSetting(ctx, "worker_code", null);
+        await setSecretSetting(ctx, "worker_sessions", {});
+        await audit(ctx, actor.displayName, "إلغاء رمز دخول العمال", "worker", "", null, null);
+        ctx.invalidateQueries();
+        return { ok: true, hasWorkerCode: false };
+      }
+      if (code.length < 4) throw new Error("رمز العمال قصير — 4 خانات على الأقل");
+      const db = ctx.db<typeof schema>();
+      const allStores = await db.select().from(schema.stores);
+      const clash = allStores.find((st) => st.portalCodeHash && st.portalCodeSalt
+        && hashPw(code, st.portalCodeSalt) === st.portalCodeHash);
+      if (clash) throw new Error("هذا الرمز مستخدم لمتجر — اختر رمزاً مختلفاً للعمال");
+      const salt = randomUUID();
+      await setSecretSetting(ctx, "worker_code", { hash: hashPw(code, salt), salt });
+      await audit(ctx, actor.displayName, "تعيين رمز دخول العمال", "worker", "", null, null);
+      ctx.invalidateQueries();
+      return { ok: true, hasWorkerCode: true };
+    },
+  }),
+
+  workerState: defineAction({
+    description: "بيانات قسم العمال للقراءة فقط: كل موديلات المتاجر بصورتها وبياناتها دون أسعار.",
+    request: loose({ token: z.string().min(1) }),
+    response: anyRes,
+    async handler(ctx, args) {
+      await requireWorker(ctx, args.token);
+      const db = ctx.db<typeof schema>();
+      const stores = await db.select().from(schema.stores);
+      const models = await db.select().from(schema.models);
+      return {
+        stores: stores.filter((x) => x.status === "active").map((x) => ({ id: x.id, name: x.name })),
+        models: await Promise.all(models.map(async (m) => ({
+          id: m.id, storeId: m.storeId, name: m.name, sku: m.sku, description: m.description,
+          fabric: m.fabric, color: m.color, cut: m.cut, sleeve: m.sleeve, cloosh: m.cloosh,
+          additions: m.additions, fabricQty: m.fabricQty, notes: m.notes,
+          imageUrl: await blobUrl(ctx, m.imageBlob),
+        }))),
+      };
     },
   }),
 
@@ -754,6 +826,13 @@ export const Actions = {
           return { kind: "store", token, storeName: store.name };
         }
         if (store && store.status !== "active") throw new Error("هذا المتجر موقوف — تواصلي مع المشغل");
+        if (await workerCodeMatches(ctx, args.password)) {
+          if (guard.fails?.length || guard.lockedUntil)
+            await setSecretSetting(ctx, "login_guard", { fails: [], lockedUntil: 0 });
+          const token = await createWorkerSession(ctx);
+          await audit(ctx, "عامل", "دخول قسم العمال بالرمز الخاص", "worker", "", null, null);
+          return { kind: "worker", token };
+        }
         const fails = [...(Array.isArray(guard.fails) ? guard.fails : []).filter((t: number) => now - t < 10 * 60_000), now];
         const lockedUntil = fails.length >= 10 ? now + 5 * 60_000 : 0;
         await setSecretSetting(ctx, "login_guard", { fails: lockedUntil ? [] : fails, lockedUntil });

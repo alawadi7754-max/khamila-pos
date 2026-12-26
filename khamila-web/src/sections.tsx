@@ -1531,6 +1531,10 @@ export function WorkersSection({ c }: Any) {
   const [q, setQ] = useState("");
   const [storeFilter, setStoreFilter] = useState<string>("all");
   const [open, setOpen] = useState<Any>(null);
+  const [workerCode, setWorkerCode] = useState("");
+  const [codeBusy, setCodeBusy] = useState(false);
+  const isAdmin = !!(c.user?.id && c.can && c.can("manage_stores"));
+  const hasWorkerCode = !!state.settings?.hasWorkerCode;
   const storeName = (id: Any) => state.stores.find((s: Any) => s.id === id)?.name || "";
   const norm = (v: Any) => String(v || "").toLowerCase();
   const query = norm(q).trim();
@@ -1554,6 +1558,35 @@ export function WorkersSection({ c }: Any) {
   return (
     <div>
       <SectionHead title="قسم العمال" sub="مرجع الخياط: كل موديلات المتاجر المسجلة بصورتها وبياناتها — ابحث برقم الموديل أو اسمه وافتحه لتراه كاملاً" />
+      {isAdmin && (
+        <section className="card3d p-4 sm:p-5 mb-4" aria-label="رمز دخول العمال">
+          <h3 className="font-bold flex items-center gap-2"><KeyRound size={18} /> رمز دخول العمال
+            <span className={`badge ${hasWorkerCode ? "b-ok" : "b-warn"}`}>{hasWorkerCode ? "مفعّل" : "غير معيّن بعد"}</span></h3>
+          <p className="text-sm text-[#68766D] mt-1">رمز خاص تعطيه للخياط: يدخله في خانة كلمة المرور عند فتح التطبيق فيدخل مباشرة على قسم الموديلات للقراءة فقط، دون أي صلاحية تعديل أو رؤية أسعار.</p>
+          <div className="flex flex-wrap gap-2 mt-3">
+            <input aria-label="رمز العمال الجديد" dir="ltr" className="!w-auto flex-1 min-w-[180px] text-left"
+              placeholder={hasWorkerCode ? "رمز جديد لاستبداله" : "مثال: kh2026"} value={workerCode}
+              onChange={(e) => setWorkerCode(e.target.value)} />
+            <button type="button" className="btn btn-gold" disabled={codeBusy || workerCode.trim().length < 4} onClick={async () => {
+              setCodeBusy(true);
+              try {
+                await api.setWorkerCode({ actorId: c.user.id, code: workerCode.trim() });
+                setWorkerCode(""); await c.refresh();
+                c.toast("تم تعيين رمز العمال — أعطه للخياط ليدخل به على قسم الموديلات");
+              } catch (e) { c.toast(errMsg(e)); }
+              setCodeBusy(false);
+            }}>{codeBusy ? "جارٍ الحفظ…" : "حفظ الرمز"}</button>
+            {hasWorkerCode && (
+              <button type="button" className="btn btn-danger" disabled={codeBusy} onClick={async () => {
+                setCodeBusy(true);
+                try { await api.setWorkerCode({ actorId: c.user.id, code: "" }); await c.refresh(); c.toast("أُلغي رمز العمال وأُغلقت جلساتهم"); }
+                catch (e) { c.toast(errMsg(e)); }
+                setCodeBusy(false);
+              }}>إلغاء الرمز</button>
+            )}
+          </div>
+        </section>
+      )}
       <div className="flex flex-wrap gap-2 pb-3">
         <button type="button" className={`chip shrink-0 ${storeFilter === "all" ? "on" : ""}`} onClick={() => setStoreFilter("all")}>
           كل المتاجر <span className="badge b-gold">{(state.models || []).length}</span>
