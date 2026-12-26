@@ -145,3 +145,29 @@ Connection). الطريقة العاملة الآن بطلبين كتابيين 
 تحقق حي 2026.12.26-2 (dist@4afe3ba): / 200 بأصول جديدة، sw.js
 2026.12.26-2، bootstrap needsSetup:false appVersion 2026.12.26-2،
 أيقونة PNG سليمة. عامل الخدمة يحدّث المثبّت تلقائياً عند الفحص الدوري.
+
+## نجاح 2026.12.26-3: رمز العمال + نشر خادم bootstrap
+دخول العامل برمز خاص لقسم الموديلات. نشر الخادم على Vercel بطريقة
+bootstrap: create_deployment بملفات صغيرة فقط (package.json +
+vercel.json + scripts/bootstrap.mjs + api/*) وبناء يجلب المصدر كاملاً
+من jsDelivr عند commit مثبّت ثم يبني — لأن Vercel من Git يحتاج Login
+Connection، وحمولة الملفات المباشرة فوق حد وسيط CLI (128KB). تحقق:
+معاينة ثم إنتاج READY، bootstrap needsSetup:false appVersion
+2026.12.26-3، وworkerState يرد على الرابط الحي. كل نشر قادم:
+دفع مصدر، دفع dist، نشر Vercel bootstrap (عند تغيير الخادم)، تنفيذ
+Cloudflare واحد بتحديث DIST_SHA/الإصدار.
+
+## 2026.12.27-1: إصلاح رابط المشاركة + أيقونة KH الذهبية + بلا بوستر بداية
+- واتساب بطاقة رابط المتاجر: `api.whatsapp.com/send?text=` بدل `wa.me/?text=`
+  (بلا رقم يفشل داخل التطبيق) + زر مشاركة نظام + بديل نسخ execCommand.
+- رابط تتبع واتساب: الأساس الافتراضي https://khamila.khamila.workers.dev
+  عند غياب أساس عام (إعداد المدير أولوية) — لا رسالة بلا رابط.
+- كتالوج الموديلات: crossOrigin للصور + try/catch كامل وبديل تنزيل.
+- عامل الخدمة: CACHE v5 (طرد أي index نصية مخزنة) ولا تخزين تنقّل إلا text/html.
+- الـWorker: دعم Range (206) للفيديو/الصوت في serveBinary.
+- الأيقونة: KH ذهبي مطرّز على أسود من صورة المستخدم (192/512/maskable/apple-touch/webp).
+- بداية التشغيل: حذف بوستر ما قبل الفيديو نهائياً — فيديو الافتتاح ثم الدخول.
+النشر: دفع واحد (مصدر+dist) ثم تنفيذ Cloudflare واحد بتحديث DIST_SHA/الإصدار.
+- إصلاح تمرير «حسابي والدفع»: `.ink-panel{overflow:hidden}` كان يغلب
+  `overflow-y-auto` فيُقصّ المحتوى؛ قاعدة `.ink-panel.overflow-y-auto`
+  تفرض التمرير + حشوة سفلية وافرة في كل شاشات البوابة والمودالات.

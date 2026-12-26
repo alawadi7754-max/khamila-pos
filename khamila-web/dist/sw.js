@@ -5,8 +5,8 @@
    ويُفعَّل فوراً (skipWaiting + clients.claim) ثم تعيد الصفحة تحميل نفسها
    مرة واحدة — دون أي تدخل من المستخدم ودون فقد بيانات (الشغل المحلي
    وصندوق المزامنة في IndexedDB لا يمسهما التحديث). */
-/* khamila-sw-version: 2026.12.26-3 */
-const CACHE = "khamila-shell-v4";
+/* khamila-sw-version: 2026.12.27-1 */
+const CACHE = "khamila-shell-v5";
 const CORE = [
   "/",
   "/manifest.webmanifest",
@@ -20,7 +20,12 @@ const CORE = [
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(CACHE).then(async (c) => {
-      await c.addAll(CORE);
+      await c.addAll(CORE.filter((u) => u !== "/"));
+      try {
+        const home = await fetch("/", { cache: "no-cache" });
+        if (home.ok && (home.headers.get("content-type") || "").includes("text/html"))
+          await c.put("/", home.clone());
+      } catch (_) { /* التخزين وقت التشغيل يكمل الباقي */ }
       /* اكتشاف أصول البناء المُجزّأة (JS/CSS/صور/فيديو الافتتاحية) من الصفحة
          وتخزينها مسبقاً حتى يعمل التطبيق المثبّت دون اتصال من أول تشغيل. */
       try {
@@ -46,7 +51,7 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || url.pathname.startsWith("/api/")) return;
   if (e.request.mode === "navigate") {
     e.respondWith(fetch(e.request).then((r) => {
-      if (r.ok) {
+      if (r.ok && (r.headers.get("content-type") || "").includes("text/html")) {
         const copy = r.clone();
         caches.open(CACHE).then((c) => c.put("/", copy));
       }

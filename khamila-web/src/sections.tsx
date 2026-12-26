@@ -50,9 +50,22 @@ export function Err({ error }: { error: string }) {
 export const APP_LINK = "https://khamila.khamila.workers.dev";
 export function AppLinkCard({ toast }: Any) {
   const shareText = `تطبيق خميلة لطلبات المتاجر:\n${APP_LINK}\nافتحي الرابط وثبّتي التطبيق على الشاشة الرئيسية، ثم ادخلي بكلمة مرور متجرك.`;
+  const canShare = typeof navigator !== "undefined" && !!(navigator as Any).share;
   async function copyLink() {
-    try { await navigator.clipboard.writeText(APP_LINK); toast("نُسخ رابط التطبيق — الصقه وأرسله للمتجر"); }
-    catch { toast("تعذّر النسخ التلقائي — انسخ الرابط الظاهر يدوياً"); }
+    try { await navigator.clipboard.writeText(APP_LINK); toast("نُسخ رابط التطبيق — الصقه وأرسله للمتجر"); return; }
+    catch { /* بديل النسخ القديم لأجهزة ترفض clipboard */ }
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = APP_LINK; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      toast(ok ? "نُسخ رابط التطبيق — الصقه وأرسله للمتجر" : "تعذّر النسخ التلقائي — انسخ الرابط الظاهر يدوياً");
+    } catch { toast("تعذّر النسخ التلقائي — انسخ الرابط الظاهر يدوياً"); }
+  }
+  async function shareLink() {
+    try { await (navigator as Any).share({ title: "تطبيق خميلة للمتاجر", text: shareText, url: APP_LINK }); }
+    catch (e: Any) { if (e?.name !== "AbortError") await copyLink(); }
   }
   return (
     <section className="card3d p-4 sm:p-5 mb-4" aria-label="رابط التطبيق للمشاركة مع المتاجر">
@@ -64,10 +77,14 @@ export function AppLinkCard({ toast }: Any) {
         </div>
       </div>
       <p dir="ltr" className="mt-3 bg-[#EFF3F0] border border-[#DCE4DE] rounded-xl px-3 py-2.5 text-center font-bold text-[15px] break-all select-all">{APP_LINK}</p>
-      <div className="grid grid-cols-2 gap-2 mt-3">
+      <div className={`grid gap-2 mt-3 ${canShare ? "grid-cols-3" : "grid-cols-2"}`}>
         <button type="button" className="btn btn-ink" aria-label="نسخ رابط التطبيق" onClick={copyLink}><Copy size={17} /> نسخ الرابط</button>
+        {/* api.whatsapp.com/send يفتح منتقي جهات الاتصال؛ wa.me بلا رقم يفشل داخل التطبيق */}
         <a className="btn btn-gold" aria-label="إرسال رابط التطبيق عبر واتساب" target="_blank" rel="noreferrer"
-          href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}><MessageCircle size={17} /> واتساب</a>
+          href={`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`}><MessageCircle size={17} /> واتساب</a>
+        {canShare && (
+          <button type="button" className="btn btn-ghost" aria-label="مشاركة رابط التطبيق" onClick={shareLink}><Share2 size={17} /> مشاركة</button>
+        )}
       </div>
     </section>
   );
@@ -800,7 +817,11 @@ export function Stores({ c }: Any) {
                 </button>)}
               <button type="button" className="icon-action" aria-label="مشاركة كتالوج الموديلات" title="مشاركة كتالوج الموديلات" onClick={async () => {
                 c.toast("جارٍ تجهيز الكتالوج…");
-                c.toast(await shareCatalog(store, state.models, !!store.shareShowPrice, state.settings.currency));
+                try {
+                  c.toast(await shareCatalog(store, state.models, !!store.shareShowPrice, state.settings.currency));
+                } catch {
+                  c.toast("تعذّر تجهيز الكتالوج — حاول مرة أخرى");
+                }
               }}>
                 <span className="ia-icon"><Share2 size={19} /></span>الكتالوج
               </button>

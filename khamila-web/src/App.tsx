@@ -21,9 +21,7 @@ import {
 } from "lucide-react";
 import abayaImg from "./assets/abaya.jpg";
 import splashVideoUrl from "./assets/splash.mp4";
-import splashPosterUrl from "./assets/splash-poster.jpg";
 import splashPortraitUrl from "./assets/splash-portrait.mp4";
-import splashPortraitPosterUrl from "./assets/splash-portrait-poster.jpg";
 import { hasOfflineCred, saveOfflineCred, verifyOffline, hasPortalCred, savePortalCred, verifyPortalOffline } from "./offline";
 import { playNotificationSound, unlockNotificationAudio, showBrowserNotification } from "./notify";
 import { loadSoundCfg, storeSoundCfg, playIntroSound, stopIntroSound, normalizeSoundCfg, preloadIntroSound } from "./sounds";
@@ -66,7 +64,7 @@ function Splash({ onDone }: { onDone: () => void }) {
   // عمودي للجوال (9:16) وأفقي للشاشات العريضة — ملء الشاشة كاملة بلا أشرطة
   const portrait = typeof window !== "undefined" && window.innerHeight >= window.innerWidth;
   const src = portrait ? splashPortraitUrl : splashVideoUrl;
-  const poster = portrait ? splashPortraitPosterUrl : splashPosterUrl;
+  /* بلا بوستر/صورة قبل الفيديو: البداية فيديو الافتتاح مباشرة ثم الدخول */
 
   useEffect(() => {
     const finish = () => {
@@ -127,7 +125,7 @@ function Splash({ onDone }: { onDone: () => void }) {
     };
     const onPlaying = () => startAudio();
     v.addEventListener("playing", onPlaying);
-    void v.play().catch(() => { /* الملصق ظاهر والمراقب ينقل للدخول */ });
+    void v.play().catch(() => { /* المراقب ينقل للدخول مباشرة */ });
     const unlock = () => {
       if (!soundOnRef.current || soundLiveRef.current || doneRef.current) return;
       // إعادة متزامنة: الفيديو والصوت من الصفر معاً بدل صوت متأخر عن الصورة
@@ -152,13 +150,11 @@ function Splash({ onDone }: { onDone: () => void }) {
     <div className={`fixed inset-0 z-[70] bg-black text-[#EFF3F0] overflow-hidden transition-opacity duration-[650ms] ${leaving ? "opacity-0" : "opacity-100"}`}
       style={{ width: "100dvw", height: "100dvh" }} role="status" aria-label="خميلة">
       <span className="sr-only">KHAMILA — Crafted for Excellence</span>
-      {!videoFailed ? (
+      {!videoFailed && (
         <video ref={videoRef} className="absolute inset-0 w-full h-full object-cover object-center" src={src}
-          poster={poster} autoPlay muted playsInline preload="auto" disablePictureInPicture
+          autoPlay muted playsInline preload="auto" disablePictureInPicture
           onEnded={finishNow}
-          onError={() => { setVideoFailed(true); setTimeout(finishNow, 900); }} />
-      ) : (
-        <img src={poster} alt="" className="absolute inset-0 w-full h-full object-cover object-center" />
+          onError={() => { setVideoFailed(true); finishNow(); }} />
       )}
       <button type="button" aria-label={soundOn ? "كتم صوت المقدمة" : "تشغيل صوت المقدمة"}
         aria-pressed={soundOn}
@@ -448,7 +444,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
   }
 
   return (
-    <div className={view === "home" ? "min-h-dvh px-3.5 sm:px-6 pt-5 pb-8 pb-safe" : "h-dvh flex flex-col px-3.5 sm:px-6 pt-3 pb-safe"}>
+    <div className={view === "home" ? "min-h-dvh px-3.5 sm:px-6 pt-5 pb-[max(2.5rem,env(safe-area-inset-bottom))]" : "h-dvh flex flex-col px-3.5 sm:px-6 pt-3 pb-safe"}>
       <div className={view === "home" ? "max-w-5xl mx-auto w-full" : "max-w-5xl mx-auto w-full flex-1 min-h-0 flex flex-col"}>
         {view === "home" && <div className="flex justify-center pb-1"><Logo size={52} /></div>}
         {!d && q.isPending && <p className="text-center text-[#68766D] mt-8">جارٍ فتح بوابة متجرك…</p>}
@@ -583,7 +579,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
 
 
             {historyOpen && (
-            <section className="card3d p-4 sm:p-5 mt-2 fade-up flex-1 min-h-0 overflow-y-auto" aria-label="سجل الدفعات وفترات الحساب">
+            <section className="card3d p-4 sm:p-5 pb-12 mt-2 fade-up flex-1 min-h-0 overflow-y-auto" aria-label="سجل الدفعات وفترات الحساب">
               <h2 className="font-bold text-xl mb-3">سجل دفعاتي وفترات الحساب</h2>
               {(d.paymentHistory || []).length === 0
                 ? <p className="p-4 text-center text-[#68766D]">لا دفعات مسجلة بعد — دفعاتك الكاملة والجزئية تظهر هنا بالتواريخ والمبالغ.</p>
@@ -629,7 +625,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
             )}
 
             {view === "register" && (
-            <section className="card3d p-4 sm:p-5 mt-2 flex-1 min-h-0 overflow-y-auto" aria-label="تسجيل طلب جديد">
+            <section className="card3d p-4 sm:p-5 pb-12 mt-2 flex-1 min-h-0 overflow-y-auto" aria-label="تسجيل طلب جديد">
             {!formOpen && (<>
             <div className="flex items-center justify-between gap-3">
               <h2 className="font-bold text-xl">تسجيل طلب جديد</h2>
@@ -740,7 +736,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
             )}
 
             {view === "orders" && (
-            <section className="card3d p-4 sm:p-5 mt-2 flex-1 min-h-0 overflow-y-auto" aria-label="طلباتي المسجلة">
+            <section className="card3d p-4 sm:p-5 pb-12 mt-2 flex-1 min-h-0 overflow-y-auto" aria-label="طلباتي المسجلة">
               <div className="w-full flex items-center justify-between gap-3 text-right">
                 <span className="font-bold text-xl">طلباتي المسجلة
                   <span className="badge b-gold mr-2">{(d.myOrders || []).length} طلب</span>
@@ -806,7 +802,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
             )}
 
             {view === "pay" && (
-            <section aria-label="خانة الدفع" className="ink-panel rounded-[26px] p-5 sm:p-7 mt-2 flex-1 min-h-0 overflow-y-auto fade-up">
+            <section aria-label="خانة الدفع" className="ink-panel rounded-[26px] p-5 pb-14 sm:p-7 sm:pb-16 mt-2 flex-1 min-h-0 overflow-y-auto fade-up">
               <div className="w-full flex items-center justify-between gap-3 text-right">
                 <span className="font-bold text-lg">حسابي والدفع
                   <span className="badge b-gold mr-2">المتبقي: <span className="num">{fmt(d.account?.balance || 0, d.currency)}</span></span>
@@ -1089,7 +1085,7 @@ const NAV: [string, string, Any, string?][] = [
 ];
 
 const LOCK_AFTER_MS = 15 * 60 * 1000;
-const APP_VERSION = "2026.12.26-3";
+const APP_VERSION = "2026.12.27-1";
 /* المقدمة عند الفتح الجديد فقط: علامة الجلسة تمنع إعادتها عند التحديث داخل
    التطبيق أو زر «تحديث الآن»، ونوع التنقل reload يغطي أول تحديث من نسخة أقدم.
    الإغلاق الكلي يمسح sessionStorage فتظهر المقدمة عند الفتح التالي. */
@@ -1715,7 +1711,7 @@ export function App() {
 
       {menuOpen && (
         <div className="fixed inset-0 z-50 bg-[var(--bg)] xl:hidden" role="dialog" aria-modal="true" aria-label="كل أقسام خميلة">
-          <div className="h-full p-5 pb-safe overflow-y-auto fade-up">
+          <div className="h-full p-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] overflow-y-auto fade-up">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-3"><Logo size={44} />
                 <div><p className="font-bold">{freshUser.displayName}</p>

@@ -101,6 +101,9 @@ button.card3d:active, a.card3d:active { transform: scale(.985); }
   content: ""; position: absolute; inset-inline: 22px; bottom: 0; height: 2px;
   background: linear-gradient(90deg, transparent, rgba(176,138,79,.9), transparent);
 }
+/* لوحة داكنة قابلة للتمرير (حسابي والدفع): التمرير العمودي يغلب قصّ اللوحة
+   دائماً — بدونه تُقصّ الكتابة تحت ولا يمكن التمرير لا لتحت ولا لفوق */
+.ink-panel.overflow-y-auto { overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .stitch { border-top: 2px dashed rgba(11,92,70,.45); }
 .gold-line { height: 2px; background: linear-gradient(90deg, transparent, var(--brass), transparent); }
 .gold-thread { height: 2px; border-radius: 999px; background: linear-gradient(90deg, var(--brass), rgba(176,138,79,0)); }

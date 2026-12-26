@@ -7,13 +7,19 @@
    - البيانات: /api/* تُمرَّر لمشروع Vercel الحالي (نفس قاعدة البيانات).
    - bootstrap: يُختم appVersion بإصدار الواجهة المنشورة. */
 const ORIGIN = "https://khamila-alawadi7754-3163.vercel.app";
-const APP_VERSION = "2026.12.26-2";
-const DIST_SHA = "4afe3ba4eb1d7a0491d984e0425cc1834815a06b";
+const APP_VERSION = "2026.12.27-1";
+const DIST_SHA = "c4e735023236a7f2180da12f2191f19dc6675f43";
 const DIST = `https://cdn.jsdelivr.net/gh/alawadi7754-max/khamila-pos@${DIST_SHA}/khamila-web/dist`;
 const BIN = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
   mp4: "video/mp4", m4a: "audio/mp4", ico: "image/x-icon" };
+/* jsDelivr يقدّم .html كنص عادي — نفرض النوع الصحيح دائماً حسب الامتداد */
+const MIME = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8",
+  mjs: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8",
+  json: "application/json; charset=utf-8", webmanifest: "application/manifest+json; charset=utf-8",
+  svg: "image/svg+xml", txt: "text/plain; charset=utf-8", xml: "application/xml",
+  woff: "font/woff", woff2: "font/woff2", ttf: "font/ttf", map: "application/json", ...BIN };
 
-async function serveBinary(pathname, ext) {
+async function serveBinary(pathname, ext, request) {
   const key = pathname.replace(/^\//, "").replaceAll("/", "__");
   let b64 = "";
   for (let i = 0; ; i++) {
@@ -25,10 +31,26 @@ async function serveBinary(pathname, ext) {
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return new Response(bytes, { headers: {
+  const headers = {
     "content-type": BIN[ext] || "application/octet-stream",
     "cache-control": "public, max-age=31536000, immutable",
-  } });
+    "accept-ranges": "bytes",
+  };
+  /* دعم Range: الفيديو/الصوت على الجوال يطلب أجزاء (206) لا الملف كاملاً */
+  const range = request?.headers.get("range");
+  const m = range && /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+  if (m && (m[1] !== "" || m[2] !== "")) {
+    let start, end;
+    if (m[1] === "") { start = Math.max(0, bytes.length - Number(m[2])); end = bytes.length - 1; }
+    else { start = Number(m[1]); end = m[2] === "" ? bytes.length - 1 : Math.min(Number(m[2]), bytes.length - 1); }
+    if (start > end || start >= bytes.length)
+      return new Response(null, { status: 416, headers: { ...headers, "content-range": `bytes */${bytes.length}` } });
+    const part = bytes.subarray(start, end + 1);
+    return new Response(part, { status: 206, headers: { ...headers,
+      "content-range": `bytes ${start}-${end}/${bytes.length}`,
+      "content-length": String(part.length) } });
+  }
+  return new Response(bytes, { headers: { ...headers, "content-length": String(bytes.length) } });
 }
 
 export default {
@@ -62,7 +84,7 @@ export default {
 
     const ext = (path.split(".").pop() || "").toLowerCase();
     if (BIN[ext]) {
-      const r = await serveBinary(path, ext);
+      const r = await serveBinary(path, ext, request);
       if (r) return r;
     }
     const isPage = path === "/" || !path.split("/").pop().includes(".");
@@ -76,6 +98,7 @@ export default {
     const headers = new Headers(res.headers);
     headers.delete("content-encoding");
     headers.delete("content-length");
+    headers.set("content-type", isPage ? MIME.html : (MIME[ext] || "application/octet-stream"));
     if (isPage || path === "/sw.js" || path === "/manifest.webmanifest")
       headers.set("cache-control", "no-cache");
     else if (path.startsWith("/assets/"))

@@ -297,15 +297,17 @@ export function Cashier({ state, user, initialType, editInvoice, presetCustomer,
 }
 
 /* لا نُصدر أبداً رابطاً على نطاق داخلي غير قابل للوصول خارج التطبيق.
-   الأساس العام: إعداد المدير إن وُجد، وإلا أصل الصفحة إن كان عاماً. */
+   الأساس العام: إعداد المدير إن وُجد، وإلا أصل الصفحة إن كان عاماً،
+   وإلا رابط التطبيق المثبّت الرسمي — فلا تُرسل رسالة تتبع بلا رابط أبداً. */
 const INTERNAL_HOST = /(^|\.)(metaaivm\.com|localhost|artifact-capture\.invalid)$|^(127\.|192\.168\.|10\.)/;
+export const DEFAULT_PUBLIC_BASE = "https://khamila.khamila.workers.dev";
 export function publicBase(override?: string): string {
   const clean = (u: string) => (u.split("#")[0] ?? u).replace(/\/$/, "");
   if (override) {
     try { const u = new URL(override); if (/^https?:$/.test(u.protocol) && !INTERNAL_HOST.test(u.hostname)) return clean(override); } catch { /* غير صالح */ }
   }
-  if (typeof window === "undefined") return "";
-  return INTERNAL_HOST.test(window.location.hostname) ? "" : clean(window.location.href);
+  if (typeof window === "undefined") return DEFAULT_PUBLIC_BASE;
+  return INTERNAL_HOST.test(window.location.hostname) ? DEFAULT_PUBLIC_BASE : clean(window.location.href);
 }
 export function trackingUrl(token: string, override?: string) {
   const base = publicBase(override);

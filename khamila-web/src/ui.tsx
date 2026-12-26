@@ -106,7 +106,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
             <h3 className="font-bold text-lg truncate">{title}</h3><span aria-hidden="true" className="gold-thread w-14 shrink-0 hidden sm:block" />
           </div>
         </div>
-        <div className={`mx-auto ${wide ? "max-w-4xl" : "max-w-2xl"} p-4 sm:p-5 pb-safe`}>{children}</div>
+        <div className={`mx-auto ${wide ? "max-w-4xl" : "max-w-2xl"} p-4 sm:p-5 pb-[max(3rem,env(safe-area-inset-bottom))]`}>{children}</div>
       </div>
     </div>
   );
