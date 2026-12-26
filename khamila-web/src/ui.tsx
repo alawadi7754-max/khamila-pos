@@ -227,12 +227,12 @@ export function SearchBox({ value, onChange, placeholder }: { value: string; onC
 export function SectionHead({ title, sub, action }: { title: string; sub?: string; action?: ReactNode }) {
   return (
     <div className="flex items-end justify-between gap-3 mb-4 fade-up">
-      <div>
+      <div className="flex-1 min-w-0">
         <h2 className="text-[27px] font-bold leading-snug">{title}</h2>
         {sub && <p className="text-[#68766D] text-sm mt-1">{sub}</p>}
         <div className="gold-thread w-20 mt-2.5" />
       </div>
-      {action}
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   );
 }

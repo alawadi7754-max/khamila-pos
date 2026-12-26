@@ -7,8 +7,8 @@
    - البيانات: /api/* تُمرَّر لمشروع Vercel الحالي (نفس قاعدة البيانات).
    - bootstrap: يُختم appVersion بإصدار الواجهة المنشورة. */
 const ORIGIN = "https://khamila-alawadi7754-3163.vercel.app";
-const APP_VERSION = "2026.12.27-1";
-const DIST_SHA = "c4e735023236a7f2180da12f2191f19dc6675f43";
+const APP_VERSION = "2026.12.27-2";
+const DIST_SHA = "47b71896ce1ec70724ba05be07fc9d359552394d";
 const DIST = `https://cdn.jsdelivr.net/gh/alawadi7754-max/khamila-pos@${DIST_SHA}/khamila-web/dist`;
 const BIN = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
   mp4: "video/mp4", m4a: "audio/mp4", ico: "image/x-icon" };
