@@ -885,7 +885,7 @@ export function scheduleSync(delay = 450) {
   syncTimer = setTimeout(() => { void syncOutbox(); }, delay);
 }
 /* حالة المزامنة الحقيقية للواجهة: لا «جارٍ مزامنة» إلا وهي تجري فعلاً،
-   وإن كانت معلقة على جلسة منتهية أو فشل سابق يُقال ذلك صراحة. */
+   وإن تعذّر التحقق من دخول الجهاز على الخادم يُقال ذلك دون إخراج المستخدم. */
 export function getSyncStatus() {
   const failed = ops.filter((o) => o.failed).length;
   return { pending: ops.length, failed, syncing, needsAuth: syncNeedsAuth && ops.length > 0 };
@@ -902,33 +902,10 @@ function withSyncTimeout<T>(pr: Promise<T>, ms = 25000): Promise<T> {
 export function announceNet(ok: boolean) {
   try { window.dispatchEvent(new CustomEvent("khamila-net", { detail: { ok } })); } catch { /* ignore */ }
 }
-const isAuthError = (msg: string) => /انتهت الجلسة|جلسة غير صالحة|جلسة غير موثّقة|انتهت جلسة البوابة/.test(msg);
-
-let expiredAnnouncedFor = "";
-let verifyingExpiry = false;
-function announceSessionExpired(action: string, e: unknown) {
-  if (["login", "setupAdmin", "logout", "bootstrap"].includes(action)) return;
-  const m = String((e as Any)?.message || e || "");
-  if (!isAuthError(m)) return;
-  const sid = String(sessionId() || "");
-  const uid = currentUserId();
-  if (!sid || expiredAnnouncedFor === sid || verifyingExpiry) return;
-  // لا قفل من أول خطأ: قد يكون سباق جلسة/قراءة قديمة عابرة. تحقق بجلب
-  // فعلي بالجلسة الحالية؛ إن نجح فالجلسة حية ولا يُقفل على المستخدم.
-  verifyingExpiry = true;
-  setTimeout(async () => {
-    verifyingExpiry = false;
-    if (String(sessionId() || "") !== sid) return; // دخل من جديد أثناء التحقق
-    try {
-      await (raw as Any).getState({ actorId: uid, sessionId: sid });
-      return; // الجلسة سليمة — كان خطأ عابراً
-    } catch (err: Any) {
-      if (!isAuthError(String(err?.message || ""))) return; // شبكة/غيره: لا قفل
-    }
-    expiredAnnouncedFor = sid;
-    try { window.dispatchEvent(new Event("khamila-session-expired")); } catch { /* ignore */ }
-  }, 900);
-}
+/* كشف رفض التحقق من الدخول داخلياً فقط لتسمية حالة المزامنة — لا قفل ولا
+   خروج ولا رسالة انتهاء أبداً؛ الدخول دائم والخروج يدوي فقط. */
+const isAuthError = (msg: string) =>
+  /تعذّر التحقق من دخول|انتهت\s+جل|جلسة غير صالحة|جلسة غير موثّقة/.test(msg);
 
 async function runBatch(batch: OutboxOp[], envelope: Any): Promise<Any[]> {
   try {
@@ -965,8 +942,8 @@ export async function syncOutbox(): Promise<number> {
   const uid = currentUserId();
   const staffReady = !!sid && !String(sid).startsWith("offline:") && !!uid;
   if (!staffReady && ops.some((o) => !PORTAL_ACTIONS.has(o.action))) {
-    // عمليات موظف بلا جلسة خادم صالحة (دخول دون نت): معلقة على تسجيل
-    // الدخول باتصال، ويجب أن تقول الواجهة ذلك لا «جارٍ مزامنة».
+    // عمليات موظف بلا رمز خادم بعد (دخول دون نت): تنتظر وصول رمز حقيقي،
+    // ويجب أن تقول الواجهة ذلك لا «جارٍ مزامنة» — دون إخراج المستخدم.
     syncNeedsAuth = true; notifyOutbox();
   }
   syncing = true;
@@ -1013,7 +990,7 @@ export async function syncOutbox(): Promise<number> {
         try {
           results = await runBatch(batch, envelope);
         } catch (e: Any) {
-          if (isAuthError(String(e?.message || ""))) { syncNeedsAuth = true; announceSessionExpired("syncOps", e); }
+          if (isAuthError(String(e?.message || ""))) { syncNeedsAuth = true; }
           throw e;
         }
         for (let i = 0; i < batch.length; i++) {
@@ -1043,7 +1020,7 @@ export async function syncOutbox(): Promise<number> {
             }
           } else {
             const msg = String(r?.error || "تعذّرت مزامنة العملية");
-            if (isAuthError(msg)) { syncNeedsAuth = true; announceSessionExpired(op.action, new Error(msg)); throw new Error(msg); }
+            if (isAuthError(msg)) { syncNeedsAuth = true; throw new Error(msg); }
             op.failed = msg;
             op.attempts = (op.attempts || 0) + 1;
             try {
@@ -1124,7 +1101,7 @@ export const api = new Proxy(raw, {
           announceNet(false);
           if (ONLINE_ONLY[action]) throw new Error(ONLINE_ONLY[action]);
         }
-        announceSessionExpired(action, e); throw e;
+        throw e;
       }
     };
   },

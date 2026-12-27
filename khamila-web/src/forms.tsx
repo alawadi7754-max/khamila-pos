@@ -17,7 +17,13 @@ import atelierImg from "./assets/atelier.jpg";
 import sewingImg from "./assets/sewing.jpg";
 const FIELDS = actionFields<typeof Actions>();
 
-const errMsg = (e: Any) => e?.message || "حدث خطأ غير متوقع";
+const errMsg = (e: Any) => {
+  const m = String(e?.message || "");
+  // قرار نهائي: لا رسالة انتهاء جلسة أبداً — أي صياغة قديمة من خادم لم يُحدَّث
+  // بعد تُستبدل هنا قبل أن تصل الشاشة.
+  if (/انتهت\s+جل/.test(m)) return "تعذّر إتمام الطلب على الخادم الآن — عملك محفوظ على الجهاز، واصل العمل وستُزامَن العمليات تلقائياً.";
+  return m || "حدث خطأ غير متوقع";
+};
 
 function RowEditor({ rows, setRows, namePh, withQty }: { rows: Any[]; setRows: (r: Any[]) => void; namePh: string; withQty?: boolean }) {
   return (

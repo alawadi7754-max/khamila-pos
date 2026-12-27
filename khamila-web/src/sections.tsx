@@ -30,7 +30,13 @@ import abaya2Img from "./assets/abaya2.jpg";
 import creamImg from "./assets/cream-sewing.jpg";
 const FIELDS = actionFields<typeof Actions>();
 
-const errMsg = (e: Any) => e?.message || "حدث خطأ غير متوقع";
+const errMsg = (e: Any) => {
+  const m = String(e?.message || "");
+  // قرار نهائي: لا رسالة انتهاء جلسة أبداً — أي صياغة قديمة من خادم لم يُحدَّث
+  // بعد تُستبدل هنا قبل أن تصل الشاشة.
+  if (/انتهت\s+جل/.test(m)) return "تعذّر إتمام الطلب على الخادم الآن — عملك محفوظ على الجهاز، واصل العمل وستُزامَن العمليات تلقائياً.";
+  return m || "حدث خطأ غير متوقع";
+};
 export function useBusy(toast: Any) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -1091,7 +1097,7 @@ export function Stores({ c }: Any) {
 
 function StoreForm({ c, initial, onClose }: Any) {
   /* مسودة النموذج تُحفظ على الجهاز أثناء الكتابة: إن انقفل التطبيق أو أُعيد
-     تحميله أو انتهت الجلسة لا يضيع ما كُتب، وتُمسح عند الحفظ أو الإغلاق. */
+     تحميله لا يضيع ما كُتب، وتُمسح عند الحفظ أو الإغلاق. */
   const draftKey = `khamila-store-draft-${initial.id || "new"}`;
   const draft = (() => { try { return JSON.parse(localStorage.getItem(draftKey) || "null"); } catch { return null; } })();
   const [f, setF] = useState<Any>({ name: "", phone: "", manager: "", notes: "", status: "active", logoBlob: "", logoUrl: null, ...initial, ...(draft?.f || {}) });

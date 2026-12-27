@@ -12,7 +12,13 @@ import {
   PackageCheck, FileText, FileSignature, Sparkles, Plus, Printer, Pencil, Trash2, X, CheckCircle2,
 } from "lucide-react";
 
-const errMsg = (e: Any) => e?.message || "حدث خطأ غير متوقع";
+const errMsg = (e: Any) => {
+  const m = String(e?.message || "");
+  // قرار نهائي: لا رسالة انتهاء جلسة أبداً — أي صياغة قديمة من خادم لم يُحدَّث
+  // بعد تُستبدل هنا قبل أن تصل الشاشة.
+  if (/انتهت\s+جل/.test(m)) return "تعذّر إتمام الطلب على الخادم الآن — عملك محفوظ على الجهاز، واصل العمل وستُزامَن العمليات تلقائياً.";
+  return m || "حدث خطأ غير متوقع";
+};
 const num = (v: Any) => {
   const n = Number(normalizeDigits(String(v ?? "")).replace(/[^\d.]/g, ""));
   return Number.isFinite(n) ? n : 0;

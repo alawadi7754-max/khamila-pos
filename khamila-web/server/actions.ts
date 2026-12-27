@@ -123,7 +123,7 @@ async function getSettings(ctx: Ctx): Promise<Record<string, any>> {
   for (const r of rows) out[r.k] = parse(r.v, r.v);
   return out;
 }
-const SECRET_SETTING_KEYS = ["passwordReset", "portal_code_guard", "portal_sessions", "login_guard", "sizeChart", "session_secret"];
+const SECRET_SETTING_KEYS = ["passwordReset", "portal_code_guard", "portal_sessions", "worker_code", "worker_sessions", "login_guard", "sizeChart", "session_secret"];
 function publicSettings(s: Record<string, any>): Record<string, any> {
   const out = { ...s };
   for (const k of SECRET_SETTING_KEYS) delete out[k];
@@ -142,7 +142,7 @@ type UserRow = typeof schema.users.$inferSelect;
    التوقيع مربوط بسرّ خادمي وببصمة كلمة مرور المستخدم، فتغيير كلمة المرور
    يُبطل كل التوكنات. فائدته: إن ضاع سجل الجلسة من قاعدة البيانات (استبدال
    ملف القاعدة بنسخة أقدم في استضافة الويب) يُعاد إنشاؤه تلقائياً بدل أن
-   يفاجأ المستخدم بـ«انتهت الجلسة» وهو داخل التطبيق. الجلسة المُلغاة صراحة
+   يُرفض طلبه وهو داخل التطبيق. الجلسة المُلغاة صراحة
    (تسجيل خروج/إنهاء جهاز/استعادة كلمة مرور) سجلها موجود وغير نشط فلا تُشفى. */
 async function sessionSecret(ctx: Ctx): Promise<string> {
   let secret = await getSecretSetting(ctx, "session_secret", "");
@@ -167,7 +167,8 @@ async function healSession(ctx: Ctx, user: UserRow, sessionId: string): Promise<
   const m = /^kh1\.(\d+)\.(\d+)\.([0-9a-f-]{36})\.([0-9a-f]{16})$/.exec(sessionId);
   if (!m || Number(m[1]) !== user.id) return false;
   const issued = Number(m[2]);
-  if (!issued || Date.now() - issued > 90 * 24 * 60 * 60_000 || issued > Date.now() + 60_000) return false;
+  // لا انتهاء زمني أبداً مهما قدم التوكن؛ فقط توكن من المستقبل مرفوض كتالف.
+  if (!issued || issued > Date.now() + 60_000) return false;
   if (signSession(await sessionSecret(ctx), user, issued, m[3]!) !== m[4]) return false;
   const db = ctx.db<typeof schema>();
   await db.insert(schema.sessions).values({ id: sessionId, userId: user.id, device: "" })
@@ -180,16 +181,16 @@ async function requireActor(ctx: Ctx, args: { actorId?: number; sessionId?: stri
   const all = await db.select().from(schema.users);
   if (all.length === 0) throw new Error("لم يتم إنشاء حساب المدير بعد");
   const user = all.find((u) => u.id === args.actorId);
-  if (!user || !user.active) throw new Error("جلسة غير صالحة، سجّل الدخول من جديد");
+  if (!user || !user.active) throw new Error("تعذّر التحقق من دخول هذا الجهاز على الخادم");
   // The actor is only trusted with the server-issued session token from login.
-  if (!args.sessionId) throw new Error("جلسة غير موثّقة، سجّل الدخول من جديد");
+  if (!args.sessionId) throw new Error("تعذّر التحقق من دخول هذا الجهاز على الخادم");
   const [session] = await db.select().from(schema.sessions).where(eq(schema.sessions.id, args.sessionId));
   if (!session) {
     // سجل الجلسة مفقود (لا مُلغى): توكن موقّع صحيح يُعيد إنشاءه ويكمل العمل
     if (!(await healSession(ctx, user, args.sessionId)))
-      throw new Error("انتهت الجلسة، سجّل الدخول من جديد");
+      throw new Error("تعذّر التحقق من دخول هذا الجهاز على الخادم");
   } else if (!session.active || session.userId !== user.id) {
-    throw new Error("انتهت الجلسة، سجّل الدخول من جديد");
+    throw new Error("تعذّر التحقق من دخول هذا الجهاز على الخادم");
   } else if (Date.now() - new Date(session.lastSeenAt).getTime() > 5 * 60_000) {
     // تجديد الجلسة أثناء الاستخدام، بكتابة متباعدة لا مع كل طلب
     await db.update(schema.sessions).set({ lastSeenAt: new Date() }).where(eq(schema.sessions.id, session.id));
@@ -731,11 +732,10 @@ async function setSecretSetting(ctx: Ctx, k: string, v: any) {
     .onConflictDoUpdate({ target: schema.settings.k, set: { v: val } });
 }
 async function createPortalSession(ctx: Ctx, storeId: number): Promise<string> {
+  // دخول المتجر دائم بلا انتهاء زمني — لا يخرج إلا يدوياً أو بتغيير كلمته.
   const all = await getSecretSetting(ctx, "portal_sessions", {});
-  const now = Date.now();
-  for (const k of Object.keys(all)) if (!all[k] || all[k].exp < now) delete all[k];
   const token = `ps_${randomUUID()}`;
-  all[token] = { storeId, exp: now + 12 * 60 * 60_000 };
+  all[token] = { storeId };
   await setSecretSetting(ctx, "portal_sessions", all);
   return token;
 }
@@ -752,18 +752,17 @@ async function workerCodeMatches(ctx: Ctx, pw: string): Promise<boolean> {
   return norm.length >= 4 && hashPw(norm, rec.salt) === rec.hash;
 }
 async function createWorkerSession(ctx: Ctx): Promise<string> {
+  // دخول العامل دائم بلا انتهاء زمني — لا يخرج إلا يدوياً أو بإلغاء الرمز.
   const all = await getSecretSetting(ctx, "worker_sessions", {});
-  const now = Date.now();
-  for (const k of Object.keys(all)) if (!all[k] || all[k].exp < now) delete all[k];
   const token = `wk_${randomUUID()}`;
-  all[token] = { exp: now + 12 * 60 * 60_000 };
+  all[token] = {};
   await setSecretSetting(ctx, "worker_sessions", all);
   return token;
 }
 async function requireWorker(ctx: Ctx, token: string) {
   const sessions = await getSecretSetting(ctx, "worker_sessions", {});
   const sess = sessions[String(token || "")];
-  if (!sess || sess.exp < Date.now()) throw new Error("انتهت جلسة العامل — أدخل رمز العمال من جديد");
+  if (!sess) throw new Error("تعذّر التحقق من دخول هذا الجهاز على الخادم");
 }
 
 async function portalStore(ctx: Ctx, code: string) {
@@ -771,11 +770,11 @@ async function portalStore(ctx: Ctx, code: string) {
   if (String(code || "").startsWith("ps_")) {
     const sessions = await getSecretSetting(ctx, "portal_sessions", {});
     const sess = sessions[code];
-    if (sess && sess.exp > Date.now()) {
+    if (sess) {
       const [store] = await db.select().from(schema.stores).where(eq(schema.stores.id, sess.storeId));
       if (store && store.status === "active" && store.portalCodeHash) return store;
     }
-    throw new Error("انتهت جلسة البوابة — أدخلي كلمة مرور متجرك من جديد");
+    throw new Error("تعذّر التحقق من دخول هذا الجهاز على الخادم");
   }
   const guardRow = await db.select().from(schema.settings).where(eq(schema.settings.k, "portal_code_guard"));
   const guard = parse<any>(guardRow[0]?.v, { fails: [], lockedUntil: 0 });
@@ -938,7 +937,7 @@ export const Actions = {
       const db = ctx.db<typeof schema>();
       const users = await db.select().from(schema.users);
       const s = await getSettings(ctx);
-      return { needsSetup: users.length === 0, businessName: s.businessName, phone: s.phone, appVersion: "2026.12.27-8" };
+      return { needsSetup: users.length === 0, businessName: s.businessName, phone: s.phone, appVersion: "2026.12.27-9" };
     },
   }),
 
@@ -1103,21 +1102,14 @@ export const Actions = {
   }),
 
   refreshSession: defineAction({
-    description: "تجديد جلسة الدخول تلقائياً أثناء الاستخدام حتى لا تنتهي والمستخدم داخل التطبيق.",
+    description: "إصدار رمز دخول إضافي للجهاز؛ الدخول دائم بلا انتهاء زمني.",
     request: loose({ actorId: z.number(), sessionId: str, device: str }),
     response: anyRes,
     async handler(ctx, args) {
       const user = await requireActor(ctx, args);
       const db = ctx.db<typeof schema>();
       const sessionId = await createSession(ctx, user, args.device || "");
-      // لا تُلغى الجلسة القديمة أبداً هنا: طلبات جارية بها (جلب دوري/مزامنة)
-      // كانت تفشل بـ«انتهت الجلسة» وتقفل الشاشة على المستخدم كل 15 دقيقة.
-      // التنظيف للجلسات الخاملة القديمة فقط (>90 يوماً بلا نشاط).
-      const all = await db.select().from(schema.sessions).where(eq(schema.sessions.userId, user.id));
-      for (const old of all) {
-        if (old.id !== sessionId && Date.now() - new Date(old.lastSeenAt).getTime() > 90 * 24 * 60 * 60_000)
-          await db.delete(schema.sessions).where(eq(schema.sessions.id, old.id));
-      }
+      // لا إلغاء ولا حذف زمني لأي رمز هنا أبداً: الدخول دائم، والخروج يدوي.
       return { ok: true, sessionId };
     },
   }),
@@ -3091,7 +3083,7 @@ ${args.image ? "عند وجود صورة موديل حلّلها بأقسام و
             opArgs = { ...(op.args || {}), token: args.token };
           } else {
             if (!STAFF_OPS.has(name)) throw new Error("عملية غير مسموحة للمزامنة");
-            if (!args.actorId) throw new Error("جلسة غير موثّقة، سجّل الدخول من جديد");
+            if (!args.actorId) throw new Error("تعذّر التحقق من دخول هذا الجهاز على الخادم");
             opArgs = { ...(op.args || {}), actorId: args.actorId, sessionId: (args as any).sessionId };
           }
           const parsed = def.request.parse(opArgs);

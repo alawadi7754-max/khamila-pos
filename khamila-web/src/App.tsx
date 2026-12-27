@@ -29,7 +29,13 @@ import { playNotificationSound, unlockNotificationAudio, showBrowserNotification
 import { loadSoundCfg, storeSoundCfg, playIntroSound, stopIntroSound, normalizeSoundCfg, preloadIntroSound } from "./sounds";
 const FIELDS = actionFields<typeof Actions>();
 
-const errMsg = (e: Any) => e?.message || "حدث خطأ غير متوقع";
+const errMsg = (e: Any) => {
+  const m = String(e?.message || "");
+  // قرار نهائي: لا رسالة انتهاء جلسة أبداً — أي صياغة قديمة من خادم لم يُحدَّث
+  // بعد تُستبدل هنا قبل أن تصل الشاشة.
+  if (/انتهت\s+جل/.test(m)) return "تعذّر إتمام الطلب على الخادم الآن — عملك محفوظ على الجهاز، واصل العمل وستُزامَن العمليات تلقائياً.";
+  return m || "حدث خطأ غير متوقع";
+};
 
 /* طباعة تلقائية لفاتورة متجر محفوظة للتو: تدخل الطابور الخلفي فوراً دون
    عرض الفاتورة، وتُحرَّر الواجهة في نفس اللحظة لفاتورة تالية */
@@ -934,7 +940,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
   );
 }
 
-function Login({ bootstrap, onLogin, onTracking, lockMessage }: Any) {
+function Login({ bootstrap, onLogin, onTracking }: Any) {
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
@@ -957,7 +963,7 @@ function Login({ bootstrap, onLogin, onTracking, lockMessage }: Any) {
       if (!bootstrap.needsSetup) {
         // دخول فوري من الجهاز: كلمة معروفة على هذا الجهاز تفتح فوراً دون انتظار خادم.
         // لكن الجلسة المختومة على الجهاز قد تكون ماتت خادمياً (إلغاء/استعادة/ضياع
-        // سجل) — إعادتها كما هي كانت حلقة «انتهت الجلسة» وعمليات لا تتزامن أبداً.
+        // سجل) — إعادتها كما هي كانت حلقة رفض وعمليات لا تتزامن أبداً.
         // الحل: فتح فوري + تجديد جلسة من الخادم في الخلفية بنفس الكلمة المدخلة،
         // فتصل جلسة حية خلال ثوانٍ وتنطلق المزامنة المعلقة في نفس اللحظة.
         const off = await verifyOffline(password);
@@ -978,13 +984,10 @@ function Login({ bootstrap, onLogin, onTracking, lockMessage }: Any) {
               }
               onLogin(res);
               scheduleSync(200);
-            } catch (err: Any) {
-              const m = String(err?.message || "");
-              // كلمة تغيّرت خادمياً: البصمة المحلية قديمة، يُقفل ويُطلب الدخول
-              // بالجديدة. أخطاء الشبكة/القفل المؤقت: يبقى الدخول المحلي كما هو.
-              if (/كلمة المرور غير صحيحة|هذا الحساب موقوف/.test(m)) {
-                try { window.dispatchEvent(new Event("khamila-session-expired")); } catch { /* ignore */ }
-              }
+            } catch {
+              // قرار نهائي: لا خروج ولا قفل تلقائي أبداً مهما كان سبب فشل
+              // التجديد الخلفي (شبكة/كلمة تغيّرت) — يبقى داخلاً ويعمل محلياً،
+              // ولا يخرج إلا بتسجيل خروج يدوي بنفسه.
             }
           })();
           return;
@@ -1006,7 +1009,7 @@ function Login({ bootstrap, onLogin, onTracking, lockMessage }: Any) {
   return (
     <div className="min-h-dvh grid lg:grid-cols-2">
       <section className="relative hidden lg:block">
-        <img src={loginAbayaImg} alt="عباية ساتان سوداء فاخرة بدانتيل ذهبي" className="absolute inset-0 w-full h-full object-cover object-[62%_25%]" />
+        <img src={loginAbayaImg} alt="خياطة ترسم باترون عباية على قماش أسود في مشغل خياطة" className="absolute inset-0 w-full h-full object-cover object-[38%_center]" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#06231B]/92 via-[#06231B]/35 to-[#06231B]/10" />
         <div className="absolute bottom-10 right-10 text-white">
           <Logo size={76} dark />
@@ -1017,13 +1020,12 @@ function Login({ bootstrap, onLogin, onTracking, lockMessage }: Any) {
       <section className="relative flex items-center justify-center px-4 py-8 sm:py-10">
         <div className="w-full max-w-md fade-up">
           <div className="lg:hidden relative overflow-hidden rounded-[22px] mb-5 border border-[#B08A4F]/50 shadow-[0_24px_48px_-24px_rgba(6,35,27,.65)]">
-            <img src={loginAbayaImg} alt="عباية ساتان سوداء فاخرة بدانتيل ذهبي" className="w-full h-56 object-cover object-[62%_20%]" />
+            <img src={loginAbayaImg} alt="خياطة ترسم باترون عباية على قماش أسود في مشغل خياطة" className="w-full h-56 object-cover object-[50%_32%]" />
             <span className="absolute inset-0 bg-gradient-to-t from-[#06231B]/92 via-[#06231B]/30 to-transparent" />
             <span className="absolute bottom-4 right-5"><Logo size={64} dark /></span>
             <span className="absolute bottom-5 left-5 serif-latin text-[10px] tracking-[.34em] text-[#D8B878]">CRAFTED FOR EXCELLENCE</span>
           </div>
           <h1 className="text-3xl font-bold text-center">{bootstrap.needsSetup ? "إنشاء حساب المدير الرئيسي" : "تسجيل الدخول"}</h1>
-          {lockMessage && <p role="alert" className="bg-[#fdf3e3] text-[#8a5a12] border border-[#ecd9ae] rounded-2xl px-4 py-3 text-sm font-bold text-center mt-4">{lockMessage}</p>}
           <p className="text-[#68766D] text-center mt-1.5 text-sm">
             {bootstrap.needsSetup
               ? "أول تشغيل لخميلة: أنشئ حساب المدير الرئيسي بكلمة مرور خاصة بك — الدخول بعدها بكلمة المرور فقط دون اسم مستخدم."
@@ -1110,8 +1112,7 @@ const NAV: [string, string, Any, string?][] = [
   ["settings", "الإعدادات", SettingsIcon],
 ];
 
-const LOCK_AFTER_MS = 15 * 60 * 1000;
-const APP_VERSION = "2026.12.27-8";
+const APP_VERSION = "2026.12.27-9";
 /* المقدمة عند الفتح الجديد فقط: علامة الجلسة تمنع إعادتها عند التحديث داخل
    التطبيق أو زر «تحديث الآن»، ونوع التنقل reload يغطي أول تحديث من نسخة أقدم.
    الإغلاق الكلي يمسح sessionStorage فتظهر المقدمة عند الفتح التالي. */
@@ -1129,30 +1130,23 @@ function shouldShowSplash(hasHashToken: boolean): boolean {
   } catch { splashDecision = true; }
   return splashDecision;
 }
-const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-function initialLock(session: Any): string | null {
-  if (!session?.user) return null;
-  try {
-    // تحديث الصفحة من داخل التطبيق (أو زر تحديث النسخة) لا يقفل: علامة
-    // sessionStorage تبقى مع التحديث وتزول عند إغلاق التطبيق/التبويب كلياً.
-    const alive = sessionStorage.getItem("khamila-alive") === "1";
-    // داخل التطبيق لا قفل أبداً مهما طال البقاء على الشاشة؛ القفل للخلفية فقط.
-    const hiddenAt = Number(localStorage.getItem("khamila-hidden-at") || 0);
-    if (alive && hiddenAt && Date.now() - hiddenAt > LOCK_AFTER_MS) return "idle";
-    if (alive) return null; // تحديث/بقاء داخل التطبيق لا يقفل أبداً، ولو عبر منتصف الليل
-  } catch { /* ignore */ }
-  // فتح جديد بعد إغلاق كلي: كلمة المرور الخاصة دائماً.
-  return "reopen";
-}
-
 export function App() {
   const queryClient = useQueryClient();
   const hashToken = typeof window !== "undefined" && window.location.hash.startsWith("#track=")
     ? decodeURIComponent(window.location.hash.slice(7)) : "";
   const [splash, setSplash] = useState(() => shouldShowSplash(!!hashToken));
   const [tracking, setTracking] = useState<string | null>(hashToken || null);
-  const [portal, setPortal] = useState<{ token: string; storeName: string } | null>(null);
-  const [worker, setWorker] = useState<{ token: string } | null>(null);
+  // الدخول دائم بلا أي انتهاء زمني: جلسة الموظف والمتجر والعامل محفوظة على
+  // الجهاز ويبقى صاحبها داخلاً بعد الإغلاق والخلفية مهما طال الوقت، ولا
+  // يخرج إلا بزر تسجيل الخروج اليدوي.
+  const [portal, setPortal] = useState<{ token: string; storeName: string } | null>(() => {
+    try { const v = JSON.parse(localStorage.getItem("khamila-portal-session") || "null");
+      return v?.token && v?.storeName ? v : null; } catch { return null; }
+  });
+  const [worker, setWorker] = useState<{ token: string } | null>(() => {
+    try { const v = JSON.parse(localStorage.getItem("khamila-worker-session") || "null");
+      return v?.token ? v : null; } catch { return null; }
+  });
   const [session, setSession] = useState<Any>(() => {
     try { return JSON.parse(localStorage.getItem("khamila-session") || "null"); } catch { return null; }
   });
@@ -1208,67 +1202,6 @@ export function App() {
     document.addEventListener("beforeinput", onBeforeInput, { capture: true });
     return () => document.removeEventListener("beforeinput", onBeforeInput, { capture: true });
   }, []);
-  const [locked, setLocked] = useState<string | null>(() => {
-    try { return initialLock(JSON.parse(localStorage.getItem("khamila-session") || "null")); } catch { return null; }
-  });
-
-  // سياسة الدخول: لا انتهاء أثناء الاستخدام أبداً؛ القفل فقط إغلاق كامل
-  // أو بقاء في الخلفية أكثر من 15 دقيقة.
-  useEffect(() => {
-    if (!session?.user || locked) return;
-    try { sessionStorage.setItem("khamila-alive", "1"); } catch { /* ignore */ }
-    const stamp = () => { try { localStorage.setItem("khamila-last-active", String(Date.now())); } catch { /* ignore */ } };
-    const check = (returning = false) => {
-      try {
-        const hiddenAt = Number(localStorage.getItem("khamila-hidden-at") || 0);
-        // القفل فقط إذا بقي التطبيق في الخلفية 15 دقيقة دون رجوع؛
-        // أثناء وجود المستخدم داخل التطبيق لا قفل مهما طال البقاء.
-        if ((document.hidden || returning) && hiddenAt && Date.now() - hiddenAt > LOCK_AFTER_MS) setLocked("idle");
-      } catch { /* ignore */ }
-    };
-    let wasHidden = document.hidden;
-    const onVis = () => {
-      try {
-        if (document.hidden) { wasHidden = true; localStorage.setItem("khamila-hidden-at", String(Date.now())); }
-        else { check(true); wasHidden = false; localStorage.removeItem("khamila-hidden-at"); stamp(); }
-      } catch { /* ignore */ }
-    };
-    // تركيز عابر (لوحة مفاتيح/حوار نظام/كاميرا) ليس رجوعاً من الخلفية
-    const onFocus = () => { if (wasHidden && !document.hidden) { check(true); wasHidden = false; try { localStorage.removeItem("khamila-hidden-at"); } catch { /* ignore */ } } stamp(); };
-    let lastStamp = 0;
-    const onActivity = () => { const n = Date.now(); if (n - lastStamp > 30000) { lastStamp = n; stamp(); } };
-    check(); stamp();
-    document.addEventListener("visibilitychange", onVis);
-    window.addEventListener("focus", onFocus);
-    window.addEventListener("pointerdown", onActivity);
-    window.addEventListener("keydown", onActivity);
-    const iv = setInterval(check, 30000);
-    return () => {
-      document.removeEventListener("visibilitychange", onVis);
-      window.removeEventListener("focus", onFocus);
-      window.removeEventListener("pointerdown", onActivity);
-      window.removeEventListener("keydown", onActivity);
-      clearInterval(iv);
-    };
-  }, [session?.user?.id]);
-
-  // انتهاء جلسة فعلي من الخادم: قفل فوري فوق الشاشة الحالية — النموذج المفتوح
-  // يبقى كما هو تحت شاشة الدخول، وبعد إعادة الدخول يكمل المستخدم من مكانه.
-  useEffect(() => {
-    const onExpired = () => {
-      try {
-        const sess = JSON.parse(localStorage.getItem("khamila-session") || "null");
-        if (!sess?.user) return;
-        setLocked(String(sess.sessionId || "").startsWith("offline:") ? "sync" : "expired");
-      } catch { /* ignore */ }
-    };
-    window.addEventListener("khamila-session-expired", onExpired);
-    return () => window.removeEventListener("khamila-session-expired", onExpired);
-  }, []);
-
-  // لا تدوير للجلسة أثناء الاستخدام: توكن الجلسة صالح طويلاً ويُشفى خادمياً
-  // إن ضاع سجله، والتدوير كان يسبب «انتهت جلستك» مع الطلبات الجارية.
-
   useEffect(() => {
     const on = () => { setOnline(true); scheduleSync(300); };
     const off = () => setOnline(false);
@@ -1310,7 +1243,7 @@ export function App() {
     enabled: !!user && !tracking,
     retry: 1,
     // تحديث خلفي هادئ: العمل كله محلي فوري، والخادم للمزامنة بين الأجهزة فقط.
-    refetchInterval: () => (navigator.onLine && !locked ? (document.hidden ? 120000 : 30000) : false),
+    refetchInterval: () => (navigator.onLine ? (document.hidden ? 120000 : 30000) : false),
     refetchOnWindowFocus: true,
   });
   useEffect(() => { if (user?.id) void loadLocalState(user.id); }, [user?.id]);
@@ -1433,7 +1366,7 @@ export function App() {
   const seenNotifRef = useRef<{ userId: number; keys: Set<string> } | null>(null);
   useEffect(() => unlockNotificationAudio(), []);
   useEffect(() => {
-    if (!state || !freshUser?.id || locked || portal !== null) return;
+    if (!state || !freshUser?.id || portal !== null) return;
     const fresh = computeNotifications(state, can)
       .filter((n: Any) => ["portalOrder", "portalPayment"].includes(n.kind));
     if (!seenNotifRef.current || seenNotifRef.current.userId !== freshUser.id) {
@@ -1448,11 +1381,11 @@ export function App() {
     toast(arrived[0].title);
     if (document.hidden) showBrowserNotification(arrived[0].title, arrived[0].sub || "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state, locked, portal]);
+  }, [state, portal]);
   // ماسح الباركود عالمياً: في أي قسم من التطبيق، المسح يسلّم الطلب فوراً دون تأكيد أو دخول قسم معين
   const scanBusyRef = useRef("");
   useEffect(() => {
-    if (!state || !freshUser?.id || locked || portal !== null || scanOpen) return;
+    if (!state || !freshUser?.id || portal !== null || scanOpen) return;
     const sc = scannerCfg(state.settings);
     if (sc.wedgeEnabled === false) return;
     const inScanTest = () => !!(document.activeElement as Any)?.dataset?.scanTest;
@@ -1517,22 +1450,39 @@ export function App() {
     window.addEventListener("keydown", onKey, { capture: true });
     return () => { window.removeEventListener("keydown", onKey, { capture: true }); offBle(); if (timer) clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state, locked, portal, scanOpen, freshUser?.id]);
-  if (worker !== null) return <WorkerView token={worker.token} onExit={() => setWorker(null)} />;
-  if (portal !== null) return <StorePortalView token={portal.token} storeName={portal.storeName} onExit={() => setPortal(null)} />;
+  }, [state, portal, scanOpen, freshUser?.id]);
+  if (worker !== null) return <WorkerView token={worker.token} onExit={() => {
+    localStorage.removeItem("khamila-worker-session"); setWorker(null); }} />;
+  if (portal !== null) return <StorePortalView token={portal.token} storeName={portal.storeName} onExit={() => {
+    localStorage.removeItem("khamila-portal-session"); setPortal(null); }} />;
   if (splash) return <Splash onDone={() => setSplash(false)} />;
   if (tracking !== null) return <TrackingView initialToken={tracking} onBack={() => setTracking(null)} />;
   if (bootstrap.isPending && online && !hasOfflineCred() && !hasPortalCred()) return <div className="min-h-dvh grid place-items-center"><Logo size={72} /></div>;
   const handleLogin = (res: Any) => {
-    if (res?.kind === "worker") { setWorker({ token: res.token }); return; }
-    if (res?.kind === "store") { setPortal({ token: res.token, storeName: res.storeName || "" }); return; }
-    try { sessionStorage.setItem("khamila-alive", "1"); } catch { /* ignore */ }
+    // مفاتيح القفل الزمني القديمة تُمسح نهائياً — لا قفل بعد اليوم
+    for (const k of ["khamila-hidden-at", "khamila-last-active", "khamila-login-date"])
+      localStorage.removeItem(k);
+    if (res?.kind === "worker") {
+      localStorage.removeItem("khamila-session");
+      localStorage.removeItem("khamila-portal-session");
+      localStorage.setItem("khamila-worker-session", JSON.stringify({ token: res.token }));
+      setSession(null); setPortal(null); setWorker({ token: res.token }); return;
+    }
+    if (res?.kind === "store") {
+      localStorage.removeItem("khamila-session");
+      localStorage.removeItem("khamila-worker-session");
+      // رمز دون اتصال مؤقت لا يُحفظ دائماً؛ الرمز الحقيقي يبقى بلا انتهاء
+      if (String(res.token || "").startsWith("ps_"))
+        localStorage.setItem("khamila-portal-session",
+          JSON.stringify({ token: res.token, storeName: res.storeName || "" }));
+      setSession(null); setWorker(null);
+      setPortal({ token: res.token, storeName: res.storeName || "" }); return;
+    }
+    localStorage.removeItem("khamila-portal-session");
+    localStorage.removeItem("khamila-worker-session");
     localStorage.setItem("khamila-session", JSON.stringify(res));
-    localStorage.setItem("khamila-login-date", todayKey());
-    localStorage.setItem("khamila-last-active", String(Date.now()));
-    localStorage.removeItem("khamila-hidden-at");
+    setPortal(null); setWorker(null);
     setSession(res);
-    setLocked(null);
     queryClient.invalidateQueries();
     // مزامنة عمليات دون اتصال فور إعادة الدخول باتصال
     if (navigator.onLine && !String(res.sessionId || "").startsWith("offline:"))
@@ -1561,12 +1511,19 @@ export function App() {
   const savedInvoice = afterSave ? state.invoices.find((i: Any) => i.id === afterSave.res.id) : null;
   const visibleNav = NAV.filter(([, , , perm]) => !perm || can(perm) || perm === "view_reports" && can("view_profits"));
 
-  async function logout() {
-    try { await api.logout({ actorId: freshUser.id, sessionId: session.sessionId }); } catch { /* local logout anyway */ }
+  function logout() {
+    // الخروج اليدوي فوري دائماً: لا انتظار لخادم أو شبكة أبداً (كان الزر
+    // يعلّق إن تأخر الرد). إلغاء الرمز خادمياً يجري في الخلفية بمهلة صارمة،
+    // وإن فشل يبقى الخروج المحلي نافذاً كما ضغطه المستخدم.
+    const actorId = freshUser.id;
+    const sid = session.sessionId;
+    void Promise.race([
+      api.logout({ actorId, sessionId: sid }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 8000)),
+    ]).catch(() => { /* الخروج المحلي تمّ فعلاً */ });
     localStorage.removeItem("khamila-session");
-    localStorage.removeItem("khamila-login-date");
-    localStorage.removeItem("khamila-hidden-at");
-    localStorage.removeItem("khamila-last-active");
+    for (const k of ["khamila-hidden-at", "khamila-last-active", "khamila-login-date"])
+      localStorage.removeItem(k);
     setPendingOps(listOutbox().length);
     setSession(null);
     queryClient.clear();
@@ -1680,7 +1637,7 @@ export function App() {
             أنت دون اتصال الآن — التطبيق كامل يعمل على الجهاز: فواتير ومصممات ومحفظة ومخزون ومصروفات وإقفال وطباعة. كل عملية تُحفظ فوراً على الجهاز وتُزامَن تلقائياً عند عودة الإنترنت دون تكرار.{pendingOps > 0 ? ` بانتظار المزامنة: ${pendingOps} عملية.` : ""}</p>}
           {online && pendingOps > 0 && listFailedOps().length === 0 && (getSyncStatus().needsAuth
             ? <p role="alert" className="bg-[#fdf3e3] text-[#8a5a12] rounded-2xl px-4 py-3 font-semibold text-sm mb-4">
-                محفوظ على الجهاز — {pendingOps} عملية بانتظار تسجيل الدخول باتصال لإتمام مزامنتها مع السحابة، ولن تضيع.</p>
+                محفوظ على الجهاز — {pendingOps} عملية بانتظار إتمام مزامنتها مع السحابة، ولن تضيع. واصل العمل كما أنت.</p>
             : <p role="status" className="bg-[#fdf3e3] text-[#8a5a12] rounded-2xl px-4 py-3 font-semibold text-sm mb-4">
                 محفوظ على الجهاز — جارٍ مزامنة {pendingOps} عملية في الخلفية الآن، واصل العمل دون انتظار…</p>)}
           {listFailedOps().length > 0 && (
@@ -1857,21 +1814,13 @@ export function App() {
               </>}
         </Modal>
       )}
-      {locked && (
-        <div className="fixed inset-0 z-[80] overflow-y-auto bg-[var(--bg)]" role="dialog" aria-modal="true" aria-label="التطبيق مقفل">
-          <Login bootstrap={bootstrap.data || { needsSetup: false }} onTracking={() => setTracking("")} onLogin={handleLogin}
-            lockMessage={locked === "reopen" ? "سجّل الدخول بكلمة مرورك الخاصة للمتابعة." : locked === "expired" ? "انتهت جلستك — سجّل الدخول من جديد للمتابعة. شغلك الحالي والنموذج المفتوح محفوظان كما هما، وبعد الدخول تكمل من مكانك." : locked === "sync" ? "عاد الاتصال — سجّل الدخول مرة واحدة لمزامنة عملياتك المحفوظة دون اتصال مع السحابة." : locked === "daily"
-              ? "انقفل التطبيق لبداية يوم جديد — سجّل الدخول بكلمة مرورك الخاصة للمتابعة. شغلك الحالي محفوظ كما هو."
-              : "انقفل التطبيق لأنه بقي في الخلفية أكثر من 15 دقيقة — سجّل الدخول من جديد للمتابعة. شغلك الحالي محفوظ كما هو."} />
-        </div>
-      )}
       {updateAvailable && (
         <div role="status" className="fixed z-[70] top-3 inset-x-4 sm:inset-x-auto sm:left-6 sm:max-w-sm bg-[#0E1F18] text-[#EFF3F0] rounded-2xl px-4 py-3 shadow-2xl fade-up flex items-center gap-3">
           <span className="font-semibold text-sm flex-1">يتوفر تحديث جديد للتطبيق (إصدار {bootstrap.data.appVersion}) — حدّث لتحميل أحدث نسخة دون إعادة تثبيت، وبياناتك محفوظة.</span>
           <button type="button" className="btn btn-gold !min-h-[40px] shrink-0" onClick={() => window.location.reload()}>تحديث الآن</button>
         </div>
       )}
-      {page === "dashboard" && !scanOpen && !locked && (
+      {page === "dashboard" && !scanOpen && (
         <button type="button" aria-label="مسح باركود بالكاميرا — تسليم فوري" onClick={() => setScanOpen(true)}
           className="fixed z-40 left-4 bottom-safe-offset-24 xl:bottom-6 w-14 h-14 rounded-full bg-[#0E1F18] text-[#BFD9CC] shadow-2xl grid place-items-center border border-[#0B5C46]/60">
           <ScanBarcode size={26} />
