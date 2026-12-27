@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
-import { api, listOutbox, listFailedOps, syncOutbox, scheduleSync, retryFailedOps, discardOp,
-  getLocalState, loadLocalState, setServerState, getPortalState, loadPortalState, setPortalServerState } from "./api";
+import {
+  api, listOutbox, listFailedOps, syncOutbox, scheduleSync, retryFailedOps, discardOp,
+  getLocalState, loadLocalState, setServerState, getPortalState, loadPortalState, setPortalServerState
+} from "./api";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import { type Any, fmt, dateAr, TYPE_AR, PROD_AR, PAY_AR, Modal, Logo, QrImg, invoiceCfg, sizeForType, MEASURE_FIELDS, MeasureDiagram, MeasureField, Field, NeutralChips, neutralChipCls, PrintDot, CustomFields, KLOSH_OPTIONS, kloshLabel, scannerCfg, scanFeedback, normalizeDigits, photoForAi } from "./ui";
@@ -19,7 +21,6 @@ import {
   LockKeyhole, BarChart3, Search, Settings as SettingsIcon, Sparkles, Menu, X, LogOut,
   Eye, EyeOff, Camera, Wifi, WifiOff, MessageCircle, Printer, Plus, ScanBarcode, Bell, PackageCheck, CheckCircle2, Pencil, Trash2, Lock, Volume2, VolumeX, ChevronRight, ChevronLeft, ClipboardList as OrdersIcon, WalletCards as PayIcon, Shirt,
 } from "lucide-react";
-import abayaImg from "./assets/abaya.jpg";
 import loginAbayaImg from "./assets/login-abaya.jpg";
 import splashVideoUrl from "./assets/splash.mp4";
 import splashPortraitUrl from "./assets/splash-portrait.mp4";
@@ -358,7 +359,9 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
     setAiMsgs((x) => [...x, { role: "user", text: aiPhoto ? `صورة موديل — ${question}` : question }]);
     setAiInput(""); setAiBusy(true);
     try {
-      const r: Any = await (api as Any).storeAiAsk({ token, question, ...(aiPhoto ? { image: aiPhoto } : {}) });
+      const history = aiMsgs.slice(-8).map((m: Any) => ({ role: m.role, text: String(m.text || "").slice(0, 300) }));
+      const r: Any = await (api as Any).storeAiAsk({ token, question, history,
+        ...(aiPhoto ? { image: { dataBase64: aiPhoto.dataBase64, mimeType: aiPhoto.mimeType } } : {}) });
       setAiMsgs((x) => [...x, { role: "ai", text: r.answer, basis: r.basis, confidence: r.confidence }]);
       if (r.needsClearer) setAiMsgs((x) => [...x, { role: "ai", text: "الصورة/المعلومات غير كافية لحكم دقيق — أرسلي صورة أوضح من الأمام بإضاءة جيدة أو قياسات إضافية، وسأعيد التحليل دون تخمين." }]);
     } catch (e) { setAiMsgs((x) => [...x, { role: "ai", text: `تعذّر الوصول للمساعد: ${errMsg(e)}` }]); }
@@ -535,8 +538,8 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                 {["كم طلباتي هذا الشهر والشهر الماضي؟", "ما طلباتي المتأخرة؟", "كم المتبقي عليّ وكيف أدفع؟", "ما أكثر موديل طلباً وما الأقل؟", "كيف أسجّل طلباً جديداً؟", "ما أفضل قماش لعباية صيفية خفيفة لا يشفّ؟"].map((q) => (
                   <button key={q} type="button" className="chip" disabled={aiBusy} onClick={() => askStoreAi(q)}>{q}</button>
                 ))}
-                <label className="chip cursor-pointer"><Camera size={16} /> تصوير/إرفاق صورة موديل
-                  <input type="file" accept="image/*" capture="environment" className="hidden" aria-label="تصوير أو إرفاق صورة موديل لتحليل القماش"
+                <label className="chip cursor-pointer"><Camera size={16} /> صورة موديل من المعرض أو الكاميرا
+                  <input type="file" accept="image/*" className="hidden" aria-label="إرفاق صورة موديل من المعرض أو الكاميرا لتحليل القماش"
                     onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
                       try { setAiPhoto(await photoForAi(f));
                         setAiMsgs((x) => [...x, { role: "ai", text: "استلمت الصورة. اضغطي «تحليل الصورة الآن» وسأعطيك القماش الأفضل (طايح/واقف، خفيف/ثقيل) بأنواع محددة، والقصّة والكلوش، وكمية القماش، والإضافات والتطريز — أو اكتبي سؤالك عنها." }]);
@@ -1080,7 +1083,7 @@ const NAV: [string, string, Any, string?][] = [
 ];
 
 const LOCK_AFTER_MS = 15 * 60 * 1000;
-const APP_VERSION = "2026.12.27-6";
+const APP_VERSION = "2026.12.27-7";
 /* المقدمة عند الفتح الجديد فقط: علامة الجلسة تمنع إعادتها عند التحديث داخل
    التطبيق أو زر «تحديث الآن»، ونوع التنقل reload يغطي أول تحديث من نسخة أقدم.
    الإغلاق الكلي يمسح sessionStorage فتظهر المقدمة عند الفتح التالي. */

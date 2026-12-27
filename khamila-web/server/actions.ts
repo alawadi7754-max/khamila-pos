@@ -408,7 +408,7 @@ function sizeChartAnswer(settings: Record<string, any>, question: string): { ans
   if (!specific || wants(/فتحة/)) parts.push(`فتحة الكم: ${row.sleeveOpening} إنش (تقديرية مرافقة للجدول)`);
   const fromUser = !extended && row.src === "user";
   const note = extended
-    ? "\nتنبيه: هذا المقاس خارج صفوف الجدول (40–66)، والقيم امتداد تقديري بنفس النمط."
+    ? "\nتنبيه: هذا المقاس ليس صفاً مباشراً في الجدول، والقيم امتداد تقديري بنفس نمطه."
     : fromUser ? "" : "\nملاحظة: هذا الصف مكمّل من جداول مقاسات عبايات خليجية منشورة ومتسق مع نمط جدول خميلة الرسمي (50–60)، وليس من صفوف الجدول الرسمي نفسه.";
   return {
     answer: `مقاس ${row.size} ${fromUser ? "من جدول مقاسات خميلة الرسمي" : "من جدول مقاسات خميلة المكمّل"}:\n${parts.map((x) => `• ${x}`).join("\n")}\nكلها بالإنش.${note} المقاس الفعلي للعميلة يُؤكَّد قبل القص إن اختلف جسمها عن القياسي.`,
@@ -419,6 +419,232 @@ function sizeChartAnswer(settings: Record<string, any>, question: string): { ans
         : "صف مكمّل من جداول مقاسات عبايات خليجية منشورة (رقم المقاس = الطول بالإنش، الكم +1 لكل مقاسين، الصدر يتدرج 2–3 إنش) متسقاً مع جدول خميلة الرسمي 50–60، والعرض مستنتج كنصف محيط الصدر",
     confidence: fromUser ? "عالية" : "متوسطة", needsClearer: false,
   };
+}
+
+/* مساعد بوابة المتجر: محرك إجابة حتمي من بيانات المتجر نفسه + قاعدة خياطة
+   مهنية. يجيب عن كل سؤال ضمن نطاقه بصدق: أرقام من البيانات فقط، ونصائح
+   قماش/قصّة معللة، واعتراف صريح عند غياب المعلومة — لا تخمين ولا حشو.
+   يعمل في كل الاستضافات (لا يحتاج مفتاح AI)، والتحليل الحر/الصورة يمر
+   على الاستدلال عند توفره. */
+type AiAnswer = { answer: string; basis: string; confidence: string; needsClearer: boolean };
+const aiAns = (answer: string, basis: string, confidence = "عالية"): AiAnswer =>
+  ({ answer, basis, confidence, needsClearer: false });
+
+function storeAssistantAnswer(facts: any, question: string, history: any[] = []): AiAnswer | null {
+  const raw = String(question || "");
+  const q = raw.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[ً-ٰٟ]/g, "").replace(/إ|أ|آ/g, "ا").replace(/ى/g, "ي").trim();
+  const has = (re: RegExp) => re.test(q);
+  const cur = facts.currency || "ر.س";
+  const money = (n: number) => `${r2(n)} ${cur}`;
+  const dataBasis = "أرقام حقيقية من بيانات بوابة متجرك الآن";
+  const prevUser = [...(history || [])].reverse().find((m: any) => m?.role === "user")?.text || "";
+
+  // خارج النطاق: متاجر أخرى أو أموال المشغل الداخلية
+  if (has(/متجر ثاني|متاجر اخري|مصممات اخري|مصممه ثانيه|غيري من المتاجر|ارباح المشغل|رواتب الموظفين|مصروفات المشغل|حسابات المشغل|بيانات عميلات المشغل/)
+    || (has(/موديلات متجر|طلبات متجر|حساب متجر|بيانات متجر/) && !q.includes(String(facts.storeName || "").replace(/إ|أ|آ/g, "ا"))))
+    return aiAns("هذا خارج بوابتك: أجيب من بيانات متجرك فقط (طلباتك وموديلاتك وحسابك)، ولا أطّلع على متاجر أخرى أو حسابات المشغل الداخلية.", "حدود بوابة المتجر");
+
+  // تحية وشكر وهوية وقدرات — فقط إن لم يحمل السؤال طلب بيانات
+  const dataWords = /(^|\s)كم(\s|؟|\?|$)|طلب|حساب|متبقي|موديل|متاخر|قماش|مقاس|دفع|شهر|اسبوع/;
+  if (!dataWords.test(q)) {
+    if (has(/^(السلام عليكم|سلام|هلا|مرحبا|اهلا|صباح|مساء|هاي|hi|hello)/))
+      return aiAns(`وعليكم السلام ورحمة الله، أهلاً بك في بوابة ${facts.storeName}. اسأليني عن طلباتك وحسابك وموديلاتك والمقاسات والقماش والقصّة، وأجيبك من بيانات متجرك مباشرة.`, "ترحيب");
+    if (has(/شكرا|مشكور|يعطيك العافيه|تسلم/))
+      return aiAns("العفو، في خدمتك دائماً. إذا احتجتِ أي شيء عن طلباتك أو حسابك أو موديلاتك اسأليني.", "ترحيب");
+    if (has(/من انت|وش انت|ايش انت|مين انت/))
+      return aiAns(`أنا مساعد خميلة AI داخل بوابة متجرك «${facts.storeName}»: أجيب من بيانات متجرك فقط — طلباتك وحالاتها والمتأخر منها، حسابك ودفعاتك، موديلاتك والأكثر والأقل طلباً، المقاسات بالإنش، ونصائح القماش والقصّة والكلوش. ما لا أعرفه أقوله صراحة ولا أخمّنه.`, "تعريف بالمساعد");
+    if (has(/وش تقدر|ايش تقدر|ماذا تستطيع|قدراتك|كيف تساعد|وش تسوي|ايش تسوي/))
+      return aiAns("أقدر أساعدك في:\n• طلباتك: العدد والحالة (لم تُطبع/قيد التنفيذ/جاهزة/مستلمة) والمتأخرة وأحدثها، والبحث برقم طلب أو اسم عميلة.\n• حسابك: المتبقي، آخر دفعة، المشتريات المقدمة، وطريقة الدفع.\n• فترات: اليوم والأسبوع والشهر ومقارنتها بما قبلها.\n• موديلاتك: قائمتها والأكثر والأقل طلباً وبيانات كل موديل.\n• المقاسات بالإنش من جدول خميلة، واقتراح مقاس من الطول والوزن.\n• القماش والقصّة والكلوش وكمية القماش، وتحليل صورة موديل ترسلينها من المعرض أو الكاميرا.\nكل ذلك من بيانات متجرك فقط.", "تعريف بالمساعد");
+    if (has(/مع السلامه|باي|الى اللقاء/))
+      return aiAns("مع السلامة، وأهلاً بك في أي وقت.", "ترحيب");
+  }
+
+  const orders: any[] = facts.allOrders || [];
+  const statusAr = (o: any) => o.receiptStatus === "received" ? "مستلمة"
+    : o.productionStatus === "ready" ? "جاهزة بانتظار التسليم"
+    : o.printed ? "قيد التنفيذ (طُبعت عند المشغل)" : "مسجلة لم تُطبع بعد عند المشغل";
+  const orderLine = (o: any) => `${o.number} — ${o.customer || "بدون اسم"}${o.model ? ` (${o.model})` : ""}: ${statusAr(o)}، منذ ${o.ageDays} يوم${o.remaining > 0.001 ? `، المتبقي منها ${money(o.remaining)}` : "، مسددة"}`;
+
+  // بحث برقم طلب محدد
+  const numMatch = q.match(/[a-z]{1,4}[- ]?\d{2,}/i) || (has(/طلب رقم|فاتوره رقم|رقم الطلب/) ? q.match(/\d{2,}/) : null);
+  if (numMatch) {
+    const needle = numMatch[0].replace(/\s/g, "").toLowerCase();
+    const found = orders.filter((o) => String(o.number).replace(/\s/g, "").toLowerCase().includes(needle));
+    if (found.length) return aiAns(found.slice(0, 5).map(orderLine).join("\n"), dataBasis);
+    return aiAns(`لا يوجد في طلبات متجرك طلب برقم «${numMatch[0]}». تأكدي من الرقم كما يظهر في «طلباتي»، أو اسأليني عن أحدث طلباتك.`, dataBasis);
+  }
+  // بحث باسم عميلة داخل طلباتها
+  if (has(/عميله|طلبات.*اسم|طلب.*ل/) || orders.some((o) => o.customer && o.customer.length >= 3 && q.includes(String(o.customer).replace(/إ|أ|آ/g, "ا")))) {
+    const named = orders.filter((o) => o.customer && o.customer.length >= 3 && q.includes(String(o.customer).replace(/إ|أ|آ/g, "ا")));
+    if (named.length)
+      return aiAns(`طلبات ${named[0].customer} عندك (${named.length}):\n${named.slice(0, 8).map(orderLine).join("\n")}`, dataBasis);
+  }
+
+  // موديل محدد بالاسم
+  const modelNamed = (facts.modelStats || []).find((m: any) => m.model && m.model.length >= 3 && q.includes(String(m.model).replace(/إ|أ|آ/g, "ا")));
+  if (modelNamed && !has(/اكثر|اقل/)) {
+    const info = (facts.models || []).find((m: any) => m.name === modelNamed.model) || {};
+    const bits = [`موديل «${modelNamed.model}»: ${modelNamed.orders} طلب إجمالاً بمبلغ ${money(modelNamed.amount)} (هذا الشهر ${modelNamed.thisMonth}، الشهر الماضي ${modelNamed.lastMonth}).`];
+    if (info.fabric) bits.push(`القماش المسجل: ${info.fabric}.`);
+    if (info.cloosh) bits.push(`الكلوش: ${info.cloosh}.`);
+    if (info.cut) bits.push(`القصّة: ${info.cut}.`);
+    if (info.description) bits.push(info.description);
+    if (typeof info.price === "number") bits.push(`السعر المتفق: ${money(info.price)} (شامل الطرحة، وبدون طرحة أقل بـ5 ${cur}).`);
+    else if (has(/سعر|بكم|كم يكلف/)) bits.push("السعر غير معروض في بوابتك (إظهار السعر مقفل من المشغل)، فلا أذكره من عندي.");
+    return aiAns(bits.join(" "), dataBasis);
+  }
+  if (has(/اكثر موديل|الاكثر طلب|الافضل مبيعا|اكثر مبيعا/) || has(/اقل موديل|الاقل طلب/)) {
+    const most = facts.mostOrderedModel, least = facts.leastOrderedModel, leastOrd = facts.leastAmongOrderedModel;
+    if (!most) return aiAns(`لا طلبات مسجلة بعد على موديلاتك (${(facts.models || []).length} موديل)، فلا يوجد أكثر أو أقل طلباً حتى الآن.`, dataBasis);
+    return aiAns(`الأكثر طلباً: «${most.model}» (${most.orders} طلب، ${money(most.amount)}). الأقل: «${least?.model}» (${least?.orders} طلب)${least && least.orders === 0 && leastOrd && leastOrd.model !== least.model ? `، والأقل بين الموديلات المطلوبة فعلاً: «${leastOrd.model}» (${leastOrd.orders} طلب)` : ""}.`, dataBasis);
+  }
+
+  // متأخرة / حالات
+  if (has(/متاخر|تاخير|تاخرت/)) {
+    const late = facts.lateOrders || [];
+    return aiAns(late.length
+      ? `عندك ${late.length} طلب متأخر (مرّ عليه ${facts.lateDays} أيام فأكثر دون تسليم):\n${late.slice(0, 10).map((o: any) => `${o.number} — ${o.customer}${o.model ? ` (${o.model})` : ""}، منذ ${o.ageDays} يوم، ${o.printed ? "طُبع وقيد التنفيذ" : "لم يُطبع بعد"}`).join("\n")}`
+      : `لا طلبات متأخرة عندك الآن (التأخير يُحسب بعد ${facts.lateDays} أيام من التسجيل أو الطباعة دون تسليم). طلباتك قيد التنفيذ ${facts.orders.inProgress} والجاهزة ${facts.orders.ready}.`, dataBasis);
+  }
+  if (has(/جاهز|جهز|استلم|تسليم/) && has(/كم|عدد|عندي|طلب/) && !has(/متي|متى|كم ياخذ|مده/))
+    return aiAns(`الجاهزة بانتظار التسليم: ${facts.orders.ready} طلب. قيد التنفيذ: ${facts.orders.inProgress}، لم تُطبع بعد: ${facts.orders.unprinted}، المستلمة: ${facts.orders.received}، من إجمالي ${facts.orders.total} طلب.`, dataBasis);
+  if (has(/لم تطبع|ما انطبعت|غير مطبوع|بانتظار الطباعه/))
+    return aiAns(`الطلبات المسجلة التي لم يطبعها المشغل بعد: ${facts.orders.unprinted} من إجمالي ${facts.orders.total}. قبل الطباعة تقدرين تعدّلين الطلب أو تحذفينه من «طلباتي»، وبعد الطباعة يُقفل التعديل.`, dataBasis);
+  if (has(/قيد التنفيذ|تحت التنفيذ|يشتغلون|ينفذون/))
+    return aiAns(`قيد التنفيذ الآن: ${facts.orders.inProgress} طلب (طُبعت ولم تجهز بعد)، والجاهزة ${facts.orders.ready}، ولم تُطبع ${facts.orders.unprinted}.`, dataBasis);
+  if (has(/متي يجهز|متى يجهز|كم ياخذ|مده التنفيذ|وقت التنفيذ|كم يوم ياخذ/))
+    return aiAns(`لا أعدك بموعد من عندي، فالتنفيذ عند المشغل. ما أعرفه من بياناتك: قيد التنفيذ ${facts.orders.inProgress}، جاهزة ${facts.orders.ready}، متأخرة ${(facts.lateOrders || []).length} (بعد ${facts.lateDays} أيام تُعد متأخرة). اسأليني برقم طلب محدد وأعطيك حالته وعمره بالضبط.`, dataBasis);
+  if (has(/احدث|اخر طلب|اخر الطلبات|جديد.*طلباتي|طلباتي الاخيره/)) {
+    const recent = facts.recentOrders || [];
+    return aiAns(recent.length ? `أحدث طلباتك:\n${recent.slice(0, 8).map(orderLine).join("\n")}` : "لا طلبات مسجلة بعد في بوابتك.", dataBasis);
+  }
+
+  // فترات ومقارنات (مع متابعة سياق: «والماضي؟»)
+  const periodAnswer = (label: string, p: any) => `${label}: ${p.orders} طلب بمبلغ ${money(p.amount)}${p.unpaidRemaining > 0.001 ? `، المتبقي منها ${money(p.unpaidRemaining)}` : ""}.`;
+  const P = facts.periods || {};
+  if (has(/مقارنه|قارن|الفرق بين|هذا الشهر والشهر الماضي|الشهرين/) || (has(/والماضي|اللي قبل|قبلها|وكم كان/) && /شهر/.test(prevUser)))
+    return aiAns(`${periodAnswer("هذا الشهر", P.thisMonth)} ${periodAnswer("الشهر الماضي", P.lastMonth)} الفرق: ${facts.thisVsLastMonth.ordersDiff >= 0 ? "+" : ""}${facts.thisVsLastMonth.ordersDiff} طلب و${facts.thisVsLastMonth.amountDiff >= 0 ? "+" : ""}${money(facts.thisVsLastMonth.amountDiff)}.`, dataBasis);
+  if (has(/هذا الاسبوع|الاسبوع هذا/) || (has(/والماضي|اللي قبل/) && /اسبوع/.test(prevUser) && has(/هذا/)))
+    return aiAns(periodAnswer("هذا الأسبوع (من الأحد)", P.thisWeek), dataBasis);
+  if (has(/الاسبوع الماضي|اسبوع اللي فات|الاسبوع اللي قبل/))
+    return aiAns(`${periodAnswer("الأسبوع الماضي", P.lastWeek)} ${periodAnswer("وهذا الأسبوع", P.thisWeek)}`, dataBasis);
+  if (has(/الشهر الماضي|شهر اللي فات|الشهر اللي قبل/))
+    return aiAns(periodAnswer("الشهر الماضي", P.lastMonth), dataBasis);
+  if (has(/هذا الشهر|الشهر هذا|شهريا|في الشهر/))
+    return aiAns(periodAnswer("هذا الشهر", P.thisMonth), dataBasis);
+  if (has(/امس|بالامس/)) return aiAns(periodAnswer("أمس", P.yesterday), dataBasis);
+  if (has(/اليوم/) && has(/طلب|كم|مبيعات|سجلت/)) return aiAns(periodAnswer("اليوم", P.today), dataBasis);
+  if (has(/اخر 30|ثلاثين يوم|30 يوم/)) return aiAns(periodAnswer("آخر 30 يوماً", P.last30Days), dataBasis);
+  if (has(/هذه السنه|السنه هذه|سنويا|في السنه/)) return aiAns(periodAnswer("هذه السنة", P.thisYear), dataBasis);
+  if (has(/متوسط|معدل/) && has(/طلب|شهر/)) {
+    const ms = facts.monthlySeries || [];
+    const avg = ms.length ? r2(ms.reduce((a: number, m: any) => a + m.orders, 0) / ms.length) : 0;
+    return aiAns(`متوسط طلباتك في آخر ${ms.length} أشهر: ${avg} طلب شهرياً (${ms.map((m: any) => `${m.month}: ${m.orders}`).join("، ")}).`, dataBasis);
+  }
+
+  // حساب ودفع
+  if (has(/كيف ادفع|طريقه الدفع|الدفع كيف|اسدد كيف|كيف اسدد/))
+    return aiAns(`من خانة «حسابي والدفع» في بوابتك: ادفعي المبلغ كاملاً أو مبلغاً معيناً دون تحديد طلبات، والمتبقي يرحّل للدفعة القادمة. المتبقي عليك الآن ${money(facts.balance)} عن ${facts.unpaidOrders} طلب. بعد إبلاغك بالدفع يؤكّد المشغل الاستلام من حسابك.`, dataBasis);
+  if (has(/اخر دفعه|اخر دفع|اخر سداد|دفعاتي|سجل الدفع/)) {
+    const pays = facts.recentPayments || [];
+    return aiAns(pays.length
+      ? `أحدث دفعاتك:\n${pays.slice(0, 6).map((p: any) => `${p.date}: ${money(p.amount)}${p.verified ? " (مؤكدة الاستلام)" : " (بانتظار تأكيد المشغل)"}`).join("\n")}\nالمتبقي عليك الآن ${money(facts.balance)}.`
+      : `لا دفعات مسجلة بعد. المتبقي عليك ${money(facts.balance)} عن ${facts.unpaidOrders} طلب.`, dataBasis);
+  }
+  if (has(/مشتريات|مقدمه|قدمها المشغل|سلف|عهد/)) {
+    const adv = (facts.advances || []).filter((a: any) => a.remaining > 0.001);
+    return aiAns(adv.length
+      ? `مشتريات قدّم المشغل فلوسها من عنده ولم تُسدد كاملة:\n${adv.map((a: any) => `${a.name}: ${money(a.amount)}، المسدد ${money(a.paidAmount)}، المتبقي ${money(a.remaining)} (${a.date})`).join("\n")}\nوهي داخلة في إجمالي المتبقي عليك ${money(facts.balance)}.`
+      : `لا مشتريات مقدمة متبقية عليك. إجمالي المتبقي ${money(facts.balance)} من طلباتك فقط.`, dataBasis);
+  }
+  if (has(/متبقي|المبلغ علي|كم علي|حسابي|رصيدي|مديون|ديون|المستحق|كم ادفع|كم اسدد/))
+    return aiAns(facts.balance > 0.001
+      ? `المتبقي عليك الآن ${money(facts.balance)} عن ${facts.unpaidOrders} طلب لم يُسدد كاملاً${(facts.advances || []).some((a: any) => a.remaining > 0.001) ? " (شاملاً مشتريات قدّمها المشغل من عنده)" : ""}. تقدرين تدفعين كاملاً أو مبلغاً معيناً من «حسابي والدفع» والمتبقي يرحّل.${facts.lastPayment ? ` آخر دفعة ${money(facts.lastPayment.amount)} بتاريخ ${facts.lastPayment.date}${facts.lastPayment.verified ? " ومؤكدة" : " وبانتظار تأكيد المشغل"}.` : ""}`
+      : "حسابك مصفّر: لا مبلغ متبقي عليك الآن. أحسنتِ.", dataBasis);
+
+  // عدد الطلبات / الموديلات
+  if (has(/كم طلب|عدد طلباتي|طلباتي كم|اجمالي طلباتي|مجموع طلباتي/))
+    return aiAns(`إجمالي طلباتك ${facts.orders.total}: لم تُطبع ${facts.orders.unprinted}، قيد التنفيذ ${facts.orders.inProgress}، جاهزة ${facts.orders.ready}، مستلمة ${facts.orders.received}. هذا الشهر ${P.thisMonth?.orders ?? 0} والشهر الماضي ${P.lastMonth?.orders ?? 0}.`, dataBasis);
+  if (has(/موديلاتي|وش موديلات|قائمه الموديلات|كم موديل/)) {
+    const ms = facts.models || [];
+    return aiAns(ms.length
+      ? `موديلاتك عند المشغل (${ms.length}):\n${ms.slice(0, 15).map((m: any) => `• ${m.name}${m.fabric ? ` — ${m.fabric}` : ""}${m.cloosh ? `، ${m.cloosh}` : ""}${typeof m.price === "number" ? `، ${money(m.price)}` : ""}`).join("\n")}${ms.length > 15 ? `\nو${ms.length - 15} موديلات أخرى في خانة التسجيل.` : ""}`
+      : "لا موديلات مسجلة لك بعد عند المشغل — يضيفها المشغل لمكتبة موديلاتك فتظهر هنا للتسجيل منها.", dataBasis);
+  }
+
+  // كيف أسجل / أعدل / أحذف
+  if (has(/كيف اسجل|كيف اطلب|تسجيل طلب|طلب جديد كيف|اضيف طلب/))
+    return aiAns("من خانة «تسجيل طلب جديد — موديلاتي»: اضغطي صورة الموديل فتظهر خانة القياسات وخيارات التسجيل (الطرحة/الطقطق/الكلوش/الملاحظات) ثم حفظ وإرسال. يصل الطلب للمشغل جاهزاً للطباعة والتنفيذ.", "طريقة عمل البوابة");
+  if (has(/اعدل طلب|تعديل طلب|اغير طلب|احذف طلب|الغاء طلب|الغي طلب/))
+    return aiAns("قبل أن يطبع المشغل الطلب تقدرين تعدّلينه أو تحذفينه من «طلباتي». بعد الطباعة يُقفل التعديل والحذف لأن التنفيذ بدأ — عندها تواصلي مع المشغل مباشرة.", "طريقة عمل البوابة");
+  if (has(/طرحه|طقطق|ازرار|سحاب/) && has(/سعر|فرق|خصم|اضافه|كم/))
+    return aiAns(`السعر المتفق للموديل شامل الطرحة؛ وبدون طرحة يكون السعر أقل بـ5 ${cur}. الطقطق خيار تسجيل في الطلب ولا يغيّر السعر المتفق ما لم تتفقي مع المشغل على غير ذلك.`, "قاعدة تسعير متفق عليها مع المشغل");
+  if (has(/كلوش/) && has(/مقاس|احجام|انواع|وش الفرق|الفرق/) && !has(/متر|يحتاج|كميه/))
+    return aiAns("أنواع الكلوش ومقاسها: ستريت 18، ربع كلوش 20، نص كلوش 22، كلوش كامل 26. كلما زاد الرقم زاد اتساع ذيل العباية وانسيابيتها واحتاجت قماشاً أكثر. الستريت أنسب للعمل اليومي، والنص والكامل للمناسبات والقصّات المنسدلة.", "قاعدة خياطة عبايات", "متوسطة");
+
+  // اقتراح مقاس من طول ووزن مكتوبين في السؤال
+  const hMatch = q.match(/(?:طولها|طولي|الطول)\s*(\d{2,3}(?:\.\d+)?)/);
+  const wMatch = q.match(/(?:وزنها|وزني|الوزن)\s*(\d{2,3}(?:\.\d+)?)/);
+  if (hMatch && wMatch) {
+    const rawH = Number(hMatch[1]), W = Number(wMatch[1]);
+    const H = rawH > 90 ? rawH / 2.54 : rawH;
+    if (H >= 36 && H <= 90 && W >= 15 && W <= 350) {
+      const bmi = W / Math.pow((H * 2.54) / 100, 2);
+      const r1 = (n: number) => Math.round(n * 10) / 10;
+      const length = H - 9, width = (52 + Math.max(0, bmi - 20) * 1.6) / 2.54;
+      const size = Math.round(length / 2) * 2 + (width >= 27 ? 2 : 0);
+      return aiAns(`المقاس المقترح: ${size} (تقدير بنطاق — يُؤكَّد بالمقاس الفعلي قبل القص)\n• الطول: ${r1(length - 1)}–${r1(length + 1)} إنش\n• العرض: ${r1(width - 1)}–${r1(width + 1)} إنش\n• الكتف: ${r1(H * 0.235 - 0.5)}–${r1(H * 0.235 + 0.5)} إنش\n• طول الكم: ${r1(H * 0.36 - 1)}–${r1(H * 0.36 + 1)} إنش\n• الكلوش: ${bmi >= 28 ? "واسع لانسيابية أفضل" : bmi >= 23 ? "متوسط" : "خفيف أو قصّة مستقيمة"}`,
+        `حساب ثابت بالإنش: طول العباية = الطول الكلي − 9، المقاس الرقمي زوجي بلا قيد 50–60، العرض من مؤشر كتلة الجسم (${bmi.toFixed(1)})`, "متوسطة");
+    }
+    return aiAns("الأرقام غير واضحة: أعطيني الطول بالإنش (أو بالسنتيمتر وأحوّله) والوزن بالكيلو حتى لا أعطيك تقديراً خاطئاً.", "حساب مقاسات", "متوسطة");
+  }
+  if (has(/مقاس مناسب|وش المقاس|اي مقاس|اختيار المقاس|مقاس عميله|طويله ونحيفه|قصيره|ممتلئه|سمينه|نحيفه/))
+    return aiAns("المقاس الرقمي للعباية يساوي طولها بالإنش تقريباً، ولا يُقيَّد بـ50–60: الأقصر من 50 والأطول من 60 له مقاسه. اكتبي لي طول العميلة ووزنها (مثال: طولها 65 ووزنها 60) وأحسب لك المقاس والعرض والكتف والكم بنطاقات، أو اسأليني عن مقاس محدد (مثال: مقاس 54 كم العرض؟). التقدير يُؤكَّد بالمقاس الفعلي قبل القص دائماً.", "قاعدة مقاسات خميلة", "متوسطة");
+
+  // كمية قماش
+  if (has(/كم متر|كميه القماش|كم يحتاج قماش|كم ياخذ قماش|امتار/)) {
+    const lenM = q.match(/طول\s*(\d{2,3})/);
+    const lenIn = lenM ? Number(lenM[1]) : 56;
+    const lenMtr = (lenIn * 2.54) / 100;
+    const full = has(/كامل|دبل/);
+    const half = has(/نص|نصف/);
+    const lengths = full ? 3 : half ? 2.5 : 2;
+    const qty = Math.round((lenMtr * lengths + 0.4) * 10) / 10;
+    return aiAns(`تقديراً لعباية طولها ${lenIn} إنش (${r2(lenMtr)} متر) ${full ? "بكلوش كامل" : half ? "بنص كلوش" : "بقصّة عادية/ستريت"}: تحتاج نحو ${qty} متر قماش بعرض 58–60 إنش (طول العباية × ${lengths} + هامش قص وكم وطرحة). يزيد مع التطريز الثقيل أو القماش ذي الاتجاه/النقشة، ويُؤكَّد عند القص حسب عرض القماش الفعلي.`,
+      "حساب كمية قماش: طول العباية × عدد الأطوال + هامش", "متوسطة");
+  }
+
+  // نصائح قماش وقصّة
+  if (has(/قماش|خامه|كريب|ساتان|شيفون|لينن|ندى|تفته|حرير|مخمل|قطن/)) {
+    if (has(/صيف|حار|خفيف|بارد/))
+      return aiAns("للصيف والحر: قماش خفيف منسدل لا يشفّ — كريب سعودي خفيف أو ندى بوزن متوسط، فهما أبرد من الكريب الملكي الثقيل ولا يحتاجان بطانة غالباً. الشيفون أخف لكنه يشفّ ويحتاج بطانة تزيد الحرارة، فلا أنصح به وحده لعباية يومية. تجنبي الساتان اللامع صيفاً (يحبس الحرارة ويُظهر العرق) والمخمل نهائياً.", "قاعدة خياطة: وزن القماش وشفافيته مقابل الموسم", "متوسطة");
+    if (has(/شف|شفاف|يبين/))
+      return aiAns("حتى لا يشفّ القماش: اختاري كريباً ملكياً أو سعودياً بوزن متوسط/ثقيل، أو ندى كثيف النسج، وابتعدي عن الشيفون والساتان الخفيف إلا ببطانة كاملة. اختبار سريع قبل الشراء: ضعي يدك خلف القماش أمام إضاءة قوية؛ إن ظهرت ملامحها بوضوح فهو يشفّ.", "قاعدة خياطة: كثافة النسج والشفافية", "متوسطة");
+    if (has(/كلوش|طايح|منسدل|انسياب|واسع/))
+      return aiAns("للكلوش والانسيابية: قماش طايح منسدل خفيف إلى متوسط — كريب ملكي طايح أو ندى منسدل أو شيفون مبطّن للمناسبات. القماش الواقف (تفته/لينن قاسٍ) يقاوم الكلوش ويعطي نفخة غير مرغوبة، فهو أنسب للقصّات المستقيمة والهيكلية. كلما زاد الكلوش (نص 22/كامل 26) احتجت قماشاً أطيح وأكثر أمتاراً.", "قاعدة خياطة: انسيابية القماش مقابل الكلوش", "متوسطة");
+    if (has(/واقف|متماسك|هيكلي|رسمي|ثابت/))
+      return aiAns("للقصّة الواقفة المتماسكة: تفته أو كريب ثقيل متماسك أو لينن بوزن متوسط؛ تحافظ على خط الكتف والياقة ولا تنهار. لا تناسب الكلوش الواسع، وتناسب الستريت والقصّات الرسمية. انتبهي: التفته تُظهر خطوط الكي والخياطة، فتتطلب قصّاً وخياطة نظيفين.", "قاعدة خياطة: تماسك القماش مقابل القصّة", "متوسطة");
+    if (has(/تطريز|مطرز|شك|خرز/))
+      return aiAns("للتطريز والشك: قماش متماسك لا يتمدد — كريب ملكي ثقيل أو تفته أو مخمل للمناسبات؛ القماش الطايح الخفيف يشدّ حول التطريز ويتجعّد. التطريز الثقيل يحتاج تقوية (فازلين) خلفه، ويزيد وزن العباية فانتبهي لتوزيعه على الصدر والأكمام لا الذيل وحده.", "قاعدة خياطة: تحمل القماش لوزن التطريز", "متوسطة");
+    if (has(/شتا|برد|ثقيل|دافي/))
+      return aiAns("للشتاء: كريب ملكي ثقيل أو مخمل أو صوف خفيف مخصص للعبايات؛ أدفأ وأفخم وقعاً. المخمل لا يناسب الكلوش الواسع اليومي (ثقيل ويلتقط الغبار) وأنسبه قصّة مستقيمة للمناسبات.", "قاعدة خياطة: وزن القماش مقابل الموسم", "متوسطة");
+    return aiAns("اختيار القماش يتبع القصّة والموسم: للكلوش والانسيابية قماش طايح (كريب ملكي طايح/ندى منسدل)، وللقصّة الواقفة الرسمية قماش متماسك (تفته/كريب ثقيل)، وللصيف خفيف لا يشفّ (كريب سعودي خفيف/ندى متوسط)، وللتطريز متماسك ثقيل. قولي لي قصّة الموديل وموسمه وأرشّح لك نوعين محددين ببدائلهما، أو أرسلي صورة الموديل من المعرض.", "قاعدة خياطة عامة", "متوسطة");
+  }
+  if (has(/قصه|قصّة|تصميم|موديل جديد|فكره موديل/))
+    return aiAns("لقصّة متوازنة: حدّدي أولاً الكلوش (ستريت 18 لليومي، ربع 20، نص 22، كامل 26 للمناسبات) ثم القماش يتبعه: الطايح للواسع والمتماسك للمستقيم. الكم الواسع يناسب الكلوش، والضيق يناسب الستريت. أرسلي صورة موديل من المعرض أو صفيه لي (كلوش؟ كم؟ تطريز؟) وأعطيك القماش والكمية والإضافات المناسبة.", "قاعدة خياطة عامة", "متوسطة");
+  if (has(/كم واسع|فتحه الكم|اساور|سواره/))
+    return aiAns("فتحة الكم القياسية حول 8.5–9.5 إنش، وتزيد إلى 9.5–10.5 للكم الواسع أو الذراع الممتلئة. اسأليني عن مقاس محدد وأعطيك فتحة كمه من جدول خميلة.", "جدول مقاسات خميلة", "متوسطة");
+
+  return null;
+}
+
+function storeAssistantFallback(_facts: any, hasImage: boolean): AiAnswer {
+  if (hasImage)
+    return { answer: "وصلتني الصورة، لكن تحليل الصور غير متاح الآن فلا أخمّن ما فيها. صفي لي الموديل بكلماتك (الكلوش، الكم، التطريز، انسيابية القماش) وأعطيك القماش الأفضل والكمية والإضافات، أو جرّبي إرسال الصورة مرة أخرى بعد قليل.",
+      basis: "اعتراف صريح بتعذر تحليل الصورة الآن دون تخمين", confidence: "منخفضة", needsClearer: true };
+  return aiAns(`سؤالك خارج ما أستطيع الإجابة عنه بدقة من بيانات متجرك، ولن أخمّن. أجيب عن: طلباتك وحالاتها والمتأخرة، حسابك ودفعاتك، موديلاتك والأكثر والأقل طلباً، فترات اليوم والأسبوع والشهر، المقاسات بالإنش، والقماش والقصّة والكلوش. جرّبي صياغة سؤالك ضمن هذه المواضيع أو أرسلي صورة موديل من المعرض.`,
+    "حدود المساعد: بيانات متجرك وقواعد الخياطة فقط", "متوسطة");
 }
 
 function paymentStatus(paid: number, total: number) {
@@ -1185,7 +1411,8 @@ export const Actions = {
 
   storeAiAsk: defineAction({
     description: "مساعد خميلة AI داخل بوابة المتجر: مقاسات وطلباتها المتأخرة وحسابها ونصائح قماش/قصّة، من بيانات متجرها فقط مع أساس وثقة.",
-    request: loose({ token: z.string().min(4), question: z.string().trim().min(2).max(500),
+    request: loose({ token: z.string().min(4), question: z.string().trim().min(1).max(500),
+      history: z.array(z.object({ role: z.string(), text: z.string().max(600) })).max(12).optional(),
       image: z.object({ dataBase64: z.string(), mimeType: z.string() }).optional() }),
     response: anyRes,
     async handler(ctx, args) {
@@ -1196,7 +1423,8 @@ export const Actions = {
       const settings = await getSettings(ctx);
       const lateDays = Number(settings.lateDays) || 7;
       const myModels = (await db.select().from(schema.models).where(eq(schema.models.storeId, store.id)))
-        .map((m) => ({ name: m.name, fabric: m.fabric, cloosh: m.cloosh,
+        .map((m) => ({ name: m.name, sku: m.sku, fabric: m.fabric, cloosh: m.cloosh, cut: m.cut,
+          sleeve: m.sleeve, description: m.description, additions: m.additions,
           ...(store.shareShowPrice ? { price: m.basePrice } : {}) }));
       const myInvoices = (await db.select().from(schema.invoices).where(eq(schema.invoices.storeId, store.id)))
         .filter((i) => !i.cancelled).sort((a, b) => b.id - a.id);
@@ -1270,11 +1498,19 @@ export const Actions = {
         unpaidOrders: myInvoices.filter((i) => i.remaining > 0.001).length,
         lastPayment: settlements[0] ? { amount: settlements[0].amount, date: settlements[0].date,
           verified: !!settlements[0].verified } : null,
+        allOrders: myInvoices.slice(0, 200).map((i) => ({ number: i.number, customer: i.customerName,
+          model: parse<any>(i.payload, {}).modelSnapshot?.name || "", ageDays: ageDays(i),
+          printed: !!parse<any>(i.payload, {}).printed, productionStatus: i.productionStatus,
+          receiptStatus: i.receiptStatus, remaining: r2(i.remaining), total: r2(i.total), dueDate: i.dueDate })),
+        recentPayments: settlements.slice(0, 10).map((x) => ({ amount: r2(x.amount), date: x.date,
+          method: x.method, verified: !!x.verified })),
         howToOrder: "اضغطي صورة الموديل فتظهر خانة القياسات وخيارات التسجيل (الطرحة/الطقطق/الكلوش/الملاحظات) ثم حفظ وإرسال. قبل طباعة المشغل تقدرين تعدّلين الطلب أو تحذفينه من طلباتي، وبعد الطباعة يُقفل. الدفع: دفع كامل أو مبلغ معين دون تحديد طلبات، والمتبقي يرحّل.",
       };
       if (!args.image) {
-        const fromChart = sizeChartAnswer(await getSettings(ctx), args.question);
+        const fromChart = /وزن|متر|كمية القماش|كمية قماش/.test(args.question) ? null : sizeChartAnswer(settings, args.question);
         if (fromChart) return fromChart;
+        const direct = storeAssistantAnswer(facts, args.question, args.history || []);
+        if (direct) return direct;
       }
       const schemaOut = z.object({
         answer: z.string(), confidence: z.enum(["عالية", "متوسطة", "منخفضة"]),
@@ -1288,18 +1524,14 @@ export const Actions = {
 - نصائح القماش/القصّة/الكلوش مهنية مع سببها. عند وجود صورة موديل حلّلها بأقسام واضحة: 1) ما يظهر فعلاً في الصورة (القصّة، الكلوش، الكم، الإضافات، انسيابية القماش الظاهرة) مميزاً عن التقدير. 2) القماش الأفضل لهذا الموديل: حدّد صراحة هل يناسبه قماش طايح منسدل أم واقف متماسك، خفيف أم ثقيل، ولماذا، مع أنواع قماش محددة بالاسم (مثل كريب ملكي، كريب سعودي، تفته، ندى، شيفون مبطّن، لينن، ساتان مطفي) وبديلين على الأقل، وتنبيه الشفافية والحاجة لبطانة إن وجدت. 3) القصّة والكلوش المناسب (ستريت 18/ربع 20/نص 22/كامل 26) وسبب الاختيار. 4) كمية القماش التقديرية بالمتر كنطاق مع أساس الحساب (طول العباية × عدد الأطوال + هامش قص/كلوش) وعبارة: يُؤكَّد بالمقاس الفعلي. 5) الإضافات والتطريز المناسب ومكانه. 6) خطوات التنفيذ مرتبة وملاحظات قص وخياطة. إن لم تكن الصورة واضحة أو لا تُظهر الموديل كاملاً فقل ذلك، واجعل needsClearer=true والثقة منخفضة، واطلب صورة أوضح من الأمام بإضاءة جيدة بدل التخمين.
 - اذكر في basis أساس الإجابة: بيانات بوابتك الآن/حساب مقاسات/قاعدة خياطة/ما يظهر في الصورة.
 بيانات متجرك: ${JSON.stringify(facts)}
-سؤال المتجر: ${args.question}`;
+${(args.history || []).length ? `سياق المحادثة (الأحدث أخيراً):\n${(args.history || []).slice(-8).map((m: any) => `${m.role === "user" ? "المتجر" : "المساعد"}: ${String(m.text).slice(0, 300)}`).join("\n")}\n` : ""}سؤال المتجر: ${args.question}`;
       try {
         return await ctx.inference.complete(prompt, {
           schema: schemaOut, timeout_secs: 60,
           ...(args.image ? { images: [{ dataBase64: args.image.dataBase64, mimeType: args.image.mimeType as "image/jpeg" | "image/png", filename: "model.jpg", caption: "صورة موديل عباية للتحليل" }] } : {}),
         });
       } catch {
-        const c = facts.currency;
-        return {
-          answer: `من بيانات بوابتك الآن: الفرق بين هذا الشهر والشهر الماضي ${facts.thisVsLastMonth.ordersDiff >= 0 ? "+" : ""}${facts.thisVsLastMonth.ordersDiff} طلب. الأكثر طلباً: ${facts.mostOrderedModel ? `${facts.mostOrderedModel.model} (${facts.mostOrderedModel.orders} طلب)` : "لا طلبات بعد"}، والأقل: ${facts.leastOrderedModel ? `${facts.leastOrderedModel.model} (${facts.leastOrderedModel.orders} طلب)` : "—"}. طلباتك هذا الشهر ${facts.periods.thisMonth.orders} بمبلغ ${facts.periods.thisMonth.amount} ${facts.currency}، والشهر الماضي ${facts.periods.lastMonth.orders} بمبلغ ${facts.periods.lastMonth.amount} ${facts.currency}. إجمالي طلباتك ${facts.orders.total} (لم تُطبع ${facts.orders.unprinted}، قيد التنفيذ ${facts.orders.inProgress}، جاهزة ${facts.orders.ready}). المتأخرة ${facts.lateOrders.length}${facts.lateOrders.length ? ": " + facts.lateOrders.map((o) => `${o.number} (${o.customer}، منذ ${o.ageDays} يوم)`).join("، ") : ""}. المبلغ المتبقي عليك ${facts.balance} ${c} عن ${facts.unpaidOrders} طلب. ${facts.howToOrder} تعذّر التحليل الذكي الحر الآن فلم أخمّن إجابة إضافية — جرّبي مرة أخرى أو استخدمي حاسبة المقاسات.`,
-          confidence: "عالية", basis: "أرقام حقيقية من بيانات بوابة متجرك الآن", needsClearer: false,
-        };
+        return storeAssistantFallback(facts, !!args.image);
       }
     },
   }),

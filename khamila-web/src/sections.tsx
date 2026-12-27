@@ -10,9 +10,9 @@ import {
 } from "./ui";
 import {
   Wallet, ClipboardList, X, Store, Boxes, WalletCards, Users, Truck,
-  ReceiptText, LockKeyhole, Search, Sparkles, Plus, Pencil, Trash2, BarChart3, Settings as SettingsIcon, ChevronLeft,
+  ReceiptText, LockKeyhole, Search, Sparkles, Plus, Pencil, Trash2, Settings as SettingsIcon,
   AlertTriangle, ScanBarcode, Printer, Camera,
-  FileDown, ShieldCheck, PackageCheck, History, Ruler, Scissors, ArrowLeftRight, Eye, EyeOff, Bluetooth, MonitorSmartphone, ArrowUp, ArrowDown, Share2, KeyRound, Lock, Volume2, Bell, Music4, Play, Square,
+  FileDown, ShieldCheck, History, Ruler, Scissors, ArrowLeftRight, Eye, EyeOff, Bluetooth, MonitorSmartphone, ArrowUp, ArrowDown, Share2, KeyRound, Lock, Volume2, Bell, Music4, Play, Square,
   Link2, Copy, MessageCircle, ChevronRight
 } from "lucide-react";
 import { DesignerInvoiceForm, InvoicePrint, enqueueInvoicePrint } from "./forms";
@@ -226,15 +226,9 @@ export function computeNotifications(state: Any, can: (p: string) => boolean) {
 
 export function Dashboard({ c }: Any) {
   const { state, go, openInvoice, can } = c;
-  const invs = state.invoices.filter((i: Any) => !i.cancelled);
   // تنبيهات تشغيلية فقط على الرئيسية — لا مبالغ ولا مبيعات ولا إقفال
   const alerts = computeAlerts(state).filter((a: Any) => ["late", "due", "ready", "stock"].includes(a.kind));
-  const inProgress = invs.filter((i: Any) => i.productionStatus !== "ready" && i.receiptStatus !== "received").length;
-  const ready = invs.filter((i: Any) => i.productionStatus === "ready" && i.receiptStatus !== "received").length;
-  const late = alerts.filter((a: Any) => a.kind === "late").length;
-  const lowStock = state.inventory.filter((i: Any) => i.qty <= i.minQty).length;
   const canInvoice = can("create_invoice");
-  const canReports = can("view_reports") || can("view_profits");
 
   const primary: Any[] = [
     canInvoice && {
@@ -255,25 +249,6 @@ export function Dashboard({ c }: Any) {
     },
   ].filter(Boolean);
 
-  const tiles: Any[] = [
-    { title: "محفظة المقاسات", sub: "مقاسات العميلات وسجل زياراتهن", icon: <Wallet size={24} />, badge: state.customers.length ? `${fmtN(state.customers.length)} عميلة` : undefined, onClick: () => go("wallet") },
-    { title: "الطلبات", sub: "متابعة الإنتاج والتسليم", icon: <ClipboardList size={24} />,
-      badge: (() => { const inc = invs.filter((i: Any) => i.payload?.source === "store_portal" && !i.payload?.printed).length;
-        return inc ? `${fmtN(inc)} وارد لم يُطبع` : late ? `${fmtN(late)} متأخر` : inProgress ? `${fmtN(inProgress)} قيد التنفيذ` : undefined; })(),
-      badgeTone: "b-danger", onClick: () => go("orders") },
-    { title: "المخزون", sub: "أقمشة المشغل وكل مصممة على حدة", icon: <Boxes size={24} />, badge: lowStock ? `${fmtN(lowStock)} منخفض` : undefined, badgeTone: "b-warn", onClick: () => go("inventory") },
-    canInvoice && { title: "الجملة", sub: "فواتير جملة وتعريف سعر وعقود اتفاق", icon: <PackageCheck size={24} />,
-      badge: state.wholesale?.length ? `${fmtN(state.wholesale.length)} مستند` : undefined, onClick: () => go("wholesale") },
-    { title: "مسح باركود", sub: "الماسح يعمل من أي مكان — المسح يسلّم الطلب فوراً دون تأكيد", icon: <ScanBarcode size={24} />, badge: ready ? `${fmtN(ready)} بانتظار التسليم` : undefined, onClick: () => c.openScan() },
-    { title: "البحث الموحد", sub: "عميلة، جوال، فاتورة، موديل، قماش", icon: <Search size={24} />, onClick: () => go("search") },
-    { title: "المصروفات", sub: "تسجيل مصروفات المشغل وتصنيفها", icon: <WalletCards size={24} />, onClick: () => go("expenses") },
-    { title: "الموظفون", sub: "الرواتب والسحبيات والإكراميات", icon: <Users size={24} />, onClick: () => go("staff") },
-    { title: "الموردون", sub: "مشتريات القماش وحسابات التجار", icon: <Truck size={24} />, onClick: () => go("suppliers") },
-    { title: "الإقفال", sub: "إقفال اليوم والأسبوع والشهر", icon: <LockKeyhole size={24} />, onClick: () => go("closing") },
-    canReports && { title: "التقارير والمحاسبة", sub: "تقارير المشغل وتصديرها", icon: <BarChart3 size={24} />, onClick: () => go("reports") },
-    { title: "مساعد KH AI", sub: "اسأل عن الطلبات والمخزون والحسابات", icon: <Sparkles size={24} />, onClick: () => go("ai") },
-    { title: "الإعدادات", sub: "المستخدمون والصلاحيات والطباعة والضريبة", icon: <SettingsIcon size={24} />, onClick: () => go("settings") },
-  ].filter(Boolean);
 
   return (
     <div className="fade-up">
@@ -284,7 +259,7 @@ export function Dashboard({ c }: Any) {
           <Logo size={54} dark />
           <p className="serif-latin text-[10px] tracking-[.38em] text-[#CBE0D4] mt-4">ATELIER MANAGEMENT</p>
           <h2 className="text-[27px] sm:text-[34px] font-bold leading-snug mt-1.5">أهلاً بك في {state.settings.businessName}</h2>
-          <p className="text-white/80 mt-1.5 text-sm sm:text-base leading-relaxed">اختر القسم الذي تريد العمل عليه — إضافة فاتورة، المصممات، المخزون، وبقية أقسام المشغل.</p>
+          <p className="text-white/80 mt-1.5 text-sm sm:text-base leading-relaxed">إضافة فاتورة تفصيل أو تعديلات، أو الدخول على المصممات والمتاجر.</p>
         </div>
       </section>
 
@@ -306,20 +281,6 @@ export function Dashboard({ c }: Any) {
         ))}
       </div>
 
-      <div className="flex items-center gap-3 mt-7 mb-3"><h3 className="font-bold text-lg">أقسام المشغل</h3><span aria-hidden="true" className="gold-thread flex-1 opacity-70" /></div>
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 stagger">
-        {tiles.map((t: Any) => (
-          <button key={t.title} type="button" onClick={t.onClick} className="card3d !rounded-[22px] p-4 sm:p-5 text-right min-h-[140px] flex flex-col">
-            <span className="flex items-start justify-between gap-2">
-              <span className="w-12 h-12 rounded-[16px] grid place-items-center ink-panel text-[#CBE0D4]">{t.icon}</span>
-              {t.badge && <span className={`badge ${t.badgeTone || "b-gold"}`}>{t.badge}</span>}
-            </span>
-            <span className="font-bold text-[17px] mt-3 flex items-center gap-1">{t.title}
-              <ChevronLeft size={17} className="text-[#0B5C46]" /></span>
-            <span className="text-[13px] text-[#68766D] mt-0.5 leading-relaxed">{t.sub}</span>
-          </button>
-        ))}
-      </div>
 
       {alerts.length > 0 && (
         <section className="card3d p-4 mt-5">
@@ -2342,8 +2303,8 @@ export function AiAssistant({ c }: Any) {
         </div>
       </div>
       <div className="flex flex-wrap gap-2 mt-3 shrink-0 pb-1">
-        <label className="chip cursor-pointer shrink-0"><Camera size={16} /> تصوير/إرفاق صورة موديل
-          <input type="file" accept="image/*" capture="environment" className="hidden" aria-label="تصوير أو إرفاق صورة موديل لتحليل القماش"
+        <label className="chip cursor-pointer shrink-0"><Camera size={16} /> صورة موديل من المعرض أو الكاميرا
+          <input type="file" accept="image/*" className="hidden" aria-label="إرفاق صورة موديل من المعرض أو الكاميرا لتحليل القماش"
             onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
               try { setPhoto(await photoForAi(f));
                 push({ role: "ai", text: "استلمت الصورة. اضغط «تحليل الصورة الآن» وسأعطيك القماش الأفضل (طايح/واقف، خفيف/ثقيل) بأنواع محددة، والقصّة والكلوش، وكمية القماش، والإضافات والتطريز — أو اكتب سؤالك عنها." });

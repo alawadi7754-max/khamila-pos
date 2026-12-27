@@ -142,6 +142,10 @@ export async function openSession(): Promise<DbSession> {
 
   await applyMigrations(client);
   const db = drizzle(client, { schema });
+  // بصمة الملف بعد الترحيلات: commit يرفع فقط إن تغيّرت البيانات فعلاً،
+  // فأسئلة المساعد والقراءات لا تعيد رفع القاعدة كاملة كل مرة.
+  const hashFile = () => { try { return createHash("sha256").update(readFileSync(filePath)).digest("hex"); } catch { return ""; } };
+  let initialHash = blobBacked && filePath ? hashFile() : "";
 
   const ctx: Ctx = {
     db: () => db,
@@ -172,7 +176,9 @@ export async function openSession(): Promise<DbSession> {
     async commit() {
       if (blobBacked && filePath && existsSync(filePath)) {
         try { await client.execute("PRAGMA wal_checkpoint(TRUNCATE)"); } catch { /* لا WAL */ }
+        if (initialHash && hashFile() === initialHash) return;
         await uploadDbFile(filePath);
+        initialHash = hashFile();
       }
     },
     close() {
