@@ -8,7 +8,7 @@ import {
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import { type Any, fmt, dateAr, TYPE_AR, PROD_AR, PAY_AR, Modal, Logo, QrImg, invoiceCfg, sizeForType, MEASURE_FIELDS, MeasureDiagram, MeasureField, Field, NeutralChips, neutralChipCls, PrintDot, CustomFields, KLOSH_OPTIONS, kloshLabel, scannerCfg, scanFeedback, normalizeDigits, photoForAi } from "./ui";
-import { Cashier, InvoiceDetail, InvoicePrint, ScanModal, trackingUrl, whatsappLink, enqueueInvoicePrint, PrintQueueBadge } from "./forms";
+import { Cashier, InvoiceDetail, InvoicePrint, ScanModal, trackingUrl, whatsappLink, openTrackingWhatsapp, enqueueInvoicePrint, PrintQueueBadge } from "./forms";
 import { WholesaleSection } from "./wholesale";
 import { printerConnected, printViaBluetooth, escposForInvoice, onBleScan, ensurePrinterConnected } from "./bluetooth";
 import { printCfg } from "./ui";
@@ -207,16 +207,27 @@ function Splash({ onDone }: { onDone: () => void }) {
   );
 }
 
-function TrackingView({ initialToken, onBack }: { initialToken: string; onBack: () => void }) {
-  const [token, setToken] = useState(initialToken);
-  const [submitted, setSubmitted] = useState(initialToken);
+/* صفحة متابعة العميل: حالة الطلب فقط — لا دخول فريق ولا أي صلاحية أخرى،
+   حتى لو فُتح الرابط على جهاز مسجّل دخوله. الطلب يُحفظ على جهاز المشغل
+   أولاً ثم يُزامَن، فالرابط قد يُفتح قبل وصوله الخادم بلحظات: نعيد
+   المحاولة تلقائياً بدل إعلان «الرابط غير صحيح» من أول رد. */
+const cleanTrackingToken = (raw: string) => {
+  const m = String(raw || "").match(/[0-9a-f]{32}/i);
+  return m ? m[0].toLowerCase() : String(raw || "").trim();
+};
+function TrackingView({ initialToken, onExit }: { initialToken: string; onExit?: () => void }) {
+  const fromLink = !!cleanTrackingToken(initialToken);
+  const [token, setToken] = useState(cleanTrackingToken(initialToken));
+  const [submitted, setSubmitted] = useState(cleanTrackingToken(initialToken));
   const q = useQuery({
     queryKey: ["tracking", submitted],
     queryFn: () => api.getTracking({ token: submitted }),
     enabled: submitted.length >= 8,
-    retry: false,
+    retry: 10,
+    retryDelay: (attempt) => Math.min(2000 + attempt * 2000, 8000),
   });
   const t: Any = q.data;
+  const checking = submitted.length >= 8 && !t && (q.isFetching || q.failureCount > 0) && !q.error;
   const steps = [
     { label: "تم تسجيل الطلب", done: !!t },
     { label: "قيد التنفيذ", done: !!t && !t.cancelled },
@@ -228,14 +239,23 @@ function TrackingView({ initialToken, onBack }: { initialToken: string; onBack: 
       <div className="max-w-md mx-auto">
         <div className="flex justify-center"><Logo size={70} dark /></div>
         <h1 className="text-2xl font-bold text-center mt-5">متابعة طلبك في خميلة</h1>
-        <p className="text-white/65 text-sm text-center mt-1">أدخل رمز المتابعة المطبوع على فاتورتك أو المرسل إليك عبر واتساب.</p>
-        <form className="flex gap-2 mt-6" onSubmit={(e) => { e.preventDefault(); setSubmitted(token.trim()); }}>
-          <input {...FIELDS.getTracking.token} aria-label="رمز المتابعة" placeholder="رمز المتابعة" dir="ltr" className="text-left !bg-white/10 !border-white/25 !text-white placeholder:text-white/40"
-            value={token} onChange={(e) => setToken(e.target.value)} />
-          <button type="submit" className="btn btn-gold shrink-0">متابعة</button>
-        </form>
-        {q.isFetching && <p className="text-center text-white/60 mt-6">جارٍ جلب حالة الطلب…</p>}
-        {q.error && submitted && <p role="alert" className="mt-6 bg-red-500/15 border border-red-400/40 text-red-100 rounded-2xl p-4 text-center">{errMsg(q.error)}</p>}
+        {!fromLink && (
+          <>
+            <p className="text-white/65 text-sm text-center mt-1">أدخل رمز المتابعة المطبوع على فاتورتك أو المرسل إليك عبر واتساب.</p>
+            <form className="flex gap-2 mt-6" onSubmit={(e) => { e.preventDefault(); setSubmitted(cleanTrackingToken(token)); }}>
+              <input {...FIELDS.getTracking.token} aria-label="رمز المتابعة" placeholder="رمز المتابعة" dir="ltr" className="text-left !bg-white/10 !border-white/25 !text-white placeholder:text-white/40"
+                value={token} onChange={(e) => setToken(e.target.value)} />
+              <button type="submit" className="btn btn-gold shrink-0">متابعة</button>
+            </form>
+          </>
+        )}
+        {checking && <p className="text-center text-white/70 mt-8">جارٍ جلب حالة طلبك… لحظات</p>}
+        {q.error && submitted && !t && (
+          <div role="alert" className="mt-8 bg-red-500/15 border border-red-400/40 text-red-100 rounded-2xl p-4 text-center">
+            <p>{errMsg(q.error)}</p>
+            <button type="button" className="btn btn-gold mt-4" onClick={() => void q.refetch()}>إعادة المحاولة</button>
+          </div>
+        )}
         {t && (
           <section className="glass !bg-white/95 text-[#0E1F18] rounded-3xl p-5 mt-6 fade-up">
             <div className="flex justify-between items-start">
@@ -266,12 +286,10 @@ function TrackingView({ initialToken, onBack }: { initialToken: string; onBack: 
               <MessageCircle size={18} /> تواصل مع المشغل واتساب</a>}
           </section>
         )}
-        <button type="button" onClick={onBack} className="btn w-full mt-6 bg-white/10 border border-white/25 text-white">دخول فريق خميلة</button>
       </div>
     </div>
   );
 }
-
 /* بوابة طلبات المتجر: موديلاتها فقط، تسجل طلبها بنفسها فيصل الأدمن جاهزاً للطباعة.
    قبل الطباعة تقدر تعدّل/تحذف طلبها، وبعد طباعة الأدمن يُقفل (نقطة خضراء). */
 /* قسم العمال بدخول الرمز الخاص: الموديلات بصورتها وبياناتها للقراءة فقط */
@@ -1232,7 +1250,7 @@ const NAV: [string, string, Any, string?][] = [
   ["settings", "الإعدادات", SettingsIcon],
 ];
 
-const APP_VERSION = "2026.12.27-10";
+const APP_VERSION = "2026.12.27-11";
 /* المقدمة عند الفتح الجديد فقط: علامة الجلسة تمنع إعادتها عند التحديث داخل
    التطبيق أو زر «تحديث الآن»، ونوع التنقل reload يغطي أول تحديث من نسخة أقدم.
    الإغلاق الكلي يمسح sessionStorage فتظهر المقدمة عند الفتح التالي. */
@@ -1573,12 +1591,14 @@ export function App() {
     return () => { window.removeEventListener("keydown", onKey, { capture: true }); offBle(); if (timer) clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, portal, scanOpen, freshUser?.id]);
+  // رابط متابعة العميل يعلو على كل شيء: حالة الطلب فقط، بلا أي مدخل
+  // لحساب الفريق أو المتجر أو العامل حتى على جهاز مسجّل دخوله.
+  if (tracking !== null) return <TrackingView initialToken={tracking} onExit={tracking ? undefined : () => setTracking(null)} />;
   if (worker !== null) return <WorkerView token={worker.token} onExit={() => {
     localStorage.removeItem("khamila-worker-session"); setWorker(null); }} />;
   if (portal !== null) return <StorePortalView token={portal.token} storeName={portal.storeName} onExit={() => {
     localStorage.removeItem("khamila-portal-session"); setPortal(null); }} />;
   if (splash) return <Splash onDone={() => setSplash(false)} />;
-  if (tracking !== null) return <TrackingView initialToken={tracking} onBack={() => setTracking(null)} />;
   if (bootstrap.isPending && online && !hasOfflineCred() && !hasPortalCred()) return <div className="min-h-dvh grid place-items-center"><Logo size={72} /></div>;
   const handleLogin = (res: Any) => {
     // مفاتيح القفل الزمني القديمة تُمسح نهائياً — لا قفل بعد اليوم
@@ -1872,8 +1892,8 @@ export function App() {
           {invoiceCfg(state.settings).whatsappPrompt && <p className="font-bold mt-5 mb-2">هل تريد إرسال الفاتورة إلى العميل عبر واتساب؟</p>}
           <div className="grid gap-2 mt-4">
             {invoiceCfg(state.settings).whatsappPrompt && (savedInvoice && whatsappLink(state, savedInvoice).href
-              ? <a className="btn btn-ink w-full" href={whatsappLink(state, savedInvoice).href} target="_blank" rel="noreferrer">
-                  <MessageCircle size={18} /> إرسال الآن عبر واتساب</a>
+              ? <button type="button" className="btn btn-ink w-full" onClick={() => void openTrackingWhatsapp(state, savedInvoice, toast)}>
+                  <MessageCircle size={18} /> إرسال الآن عبر واتساب</button>
               : <button type="button" className="btn btn-ghost w-full" disabled>لا يوجد رقم جوال للإرسال</button>)}
             <button type="button" className="btn btn-gold w-full" onClick={() => {
               const res = afterSave.res; setAfterSave(null);

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
-import { api } from "./api";
+import { api, syncOutbox } from "./api";
 import { enqueuePrint, subscribePrintQueue, getPrintQueueStatus, retryFailedPrints, clearFailedPrints } from "./printQueue";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
@@ -332,6 +332,57 @@ export function whatsappLink(state: Any, inv: Any) {
   msg = msg.replace(/\n{3,}/g, "\n\n").trim();
   const phone = (inv.phone || "").replace(/[^\d]/g, "").replace(/^0/, "966");
   return { href: phone ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}` : "", msg, url };
+}
+
+/* لا يُرسل رابط متابعة أبداً قبل التأكد أنه يعمل على الخادم الذي يشير
+   إليه الرابط نفسه: الفاتورة تُحفظ على الجهاز أولاً ثم تُزامَن، فإرسال
+   الرابط فور الحفظ كان يوصل العميل إلى «رابط المتابعة غير صحيح».
+   نزامن الآن، ثم نتحقق من الرابط ذاته، ولا نفتح واتساب إلا بعد نجاحه. */
+async function verifyTrackingOnServer(state: Any, inv: Any): Promise<boolean> {
+  const url = trackingUrl(inv.trackingToken, state.settings.publicBaseUrl);
+  if (!url || !inv.trackingToken) return false;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try { await syncOutbox(); } catch { /* التحقق التالي هو الحكم */ }
+    try {
+      const u = new URL(url);
+      if (typeof window !== "undefined" && u.origin === window.location.origin) {
+        await api.getTracking({ token: inv.trackingToken });
+      } else {
+        const res = await fetch(`${u.origin}/api/action`, {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ action: "getTracking", args: { token: inv.trackingToken } }),
+        });
+        const json: Any = await res.json().catch(() => null);
+        if (!res.ok || json?.error || !json?.result) throw new Error(json?.error || "verify failed");
+      }
+      return true;
+    } catch {
+      if (attempt < 3) await new Promise((r) => setTimeout(r, 1800));
+    }
+  }
+  return false;
+}
+export async function openTrackingWhatsapp(state: Any, inv: Any, toast: (m: string) => void) {
+  const wa = whatsappLink(state, inv);
+  if (!wa.href) { toast("لا يوجد رقم جوال للإرسال"); return; }
+  const win = window.open("", "_blank");
+  toast("جارٍ تأكيد الطلب على الخادم قبل إرسال رابط المتابعة…");
+  if (await verifyTrackingOnServer(state, inv)) {
+    if (win) win.location.href = wa.href;
+    else window.open(wa.href, "_blank");
+  } else {
+    win?.close();
+    toast("الطلب لم يصل الخادم بعد — تحقق من الاتصال ثم أعد الإرسال، حتى لا يصل العميل رابط لا يعمل");
+  }
+}
+export async function copyTrackingMessage(state: Any, inv: Any, toast: (m: string) => void) {
+  toast("جارٍ تأكيد الطلب على الخادم قبل نسخ رابط المتابعة…");
+  if (await verifyTrackingOnServer(state, inv)) {
+    await navigator.clipboard?.writeText(whatsappLink(state, inv).msg);
+    toast("تم نسخ رسالة المتابعة ورابطها المؤكد");
+  } else {
+    toast("الطلب لم يصل الخادم بعد — تحقق من الاتصال ثم أعد النسخ، حتى لا يصل العميل رابط لا يعمل");
+  }
 }
 
 export function InvoicePrint({ state, inv, size, copies }: Any) {
@@ -769,9 +820,9 @@ export function InvoiceDetail({ state, user, inv, can, refresh, toast, onClose, 
             : setShowPrint(true)}>
           <Printer size={17} /> {inv.type === "store" ? "طباعة مباشرة" : "طباعة"}</button>
         {wa.href
-          ? <a className="btn btn-ghost" href={wa.href} target="_blank" rel="noreferrer"><MessageCircle size={17} /> واتساب</a>
+          ? <button type="button" className="btn btn-ghost" onClick={() => void openTrackingWhatsapp(state, inv, toast)}><MessageCircle size={17} /> واتساب</button>
           : <button type="button" className="btn btn-ghost" disabled title="لا يوجد رقم جوال"><MessageCircle size={17} /> واتساب</button>}
-        <button type="button" className="btn btn-ghost" onClick={() => { navigator.clipboard?.writeText(wa.msg); toast("تم نسخ رسالة المتابعة ورمزها"); }}>
+        <button type="button" className="btn btn-ghost" onClick={() => void copyTrackingMessage(state, inv, toast)}>
           <Copy size={17} /> نسخ المتابعة
         </button>
         {!inv.cancelled && can("edit_invoice") && (
