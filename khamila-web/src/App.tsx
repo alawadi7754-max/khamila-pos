@@ -286,6 +286,9 @@ function TrackingView({ initialToken, onExit }: { initialToken: string; onExit?:
               <MessageCircle size={18} /> تواصل مع المشغل واتساب</a>}
           </section>
         )}
+        {!fromLink && onExit && (
+          <button type="button" onClick={onExit} className="btn w-full mt-6 bg-white/10 border border-white/25 text-white">رجوع لتسجيل الدخول</button>
+        )}
       </div>
     </div>
   );
@@ -1250,7 +1253,7 @@ const NAV: [string, string, Any, string?][] = [
   ["settings", "الإعدادات", SettingsIcon],
 ];
 
-const APP_VERSION = "2026.12.27-11";
+const APP_VERSION = "2026.12.27-12";
 /* المقدمة عند الفتح الجديد فقط: علامة الجلسة تمنع إعادتها عند التحديث داخل
    التطبيق أو زر «تحديث الآن»، ونوع التنقل reload يغطي أول تحديث من نسخة أقدم.
    الإغلاق الكلي يمسح sessionStorage فتظهر المقدمة عند الفتح التالي. */
