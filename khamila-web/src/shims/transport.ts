@@ -11,6 +11,7 @@ export function createActionClient<T extends Record<string, any>>(): T {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ action, args }),
+          signal: AbortSignal.timeout(30000),
         });
         const data = await res.json().catch(() => null);
         if (!res.ok) throw new Error(data?.error || "تعذّر الاتصال بالخادم، حاول مرة أخرى");

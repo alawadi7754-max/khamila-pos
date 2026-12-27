@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api } from "./api";
+import { api, syncOutbox, listOutbox } from "./api";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import {
@@ -1141,11 +1141,19 @@ function StoreForm({ c, initial, onClose }: Any) {
             {initial.id && (
               <button type="button" className="btn btn-gold shrink-0" disabled={busy} onClick={async () => {
                 if (portalCode.trim().replace(/\s+/g, "").length < 4) { c.toast("كلمة مرور المتجر 4 أحرف أو أرقام على الأقل"); return; }
+                // تأكيد فعلي: تُزامَن الآن ويُتحقق أنها وصلت الخادم قبل قول
+                // «تم» — كلمة معلقة على الجهاز لا يدخل بها المتجر.
                 const r = await run(async () => {
                   await api.manageStoreShare({ actorId: c.user.id, storeId: initial.id, op: "setCode", code: portalCode.trim() });
+                  await Promise.race([syncOutbox(), new Promise((res) => setTimeout(res, 15000))]);
+                  const pending = listOutbox().find((o) => o.action === "manageStoreShare"
+                    && (o.args as Any).storeId === initial.id && (o.args as Any).op === "setCode");
+                  if (pending?.failed) throw new Error(`لم تصل كلمة المرور للخادم: ${pending.failed}`);
                   await c.refresh();
-                }, `تم ضبط كلمة مرور ${initial.name}`);
-                if (r !== null) { setHasCode(true); setPortalCode(""); }
+                  return pending ? "queued" : "synced";
+                }, "");
+                if (r === "synced") { setHasCode(true); setPortalCode(""); c.toast(`تم ضبط كلمة مرور ${initial.name} — تدخل بها الآن من خانة الدخول`); }
+                else if (r === "queued") { setHasCode(true); setPortalCode(""); c.toast("حُفظت كلمة المرور على الجهاز وستُفعَّل فور اكتمال المزامنة — راجع شريط المزامنة أعلى الشاشة"); }
               }}>{hasCode ? "تغيير الكلمة" : "حفظ الكلمة"}</button>
             )}
           </div>
@@ -1182,6 +1190,15 @@ function StoreForm({ c, initial, onClose }: Any) {
             const payload = { actorId: c.user.id, id: initial.id, name: f.name, phone: f.phone, manager: f.manager,
               notes: f.notes, status: f.status, logoBlob: f.logoBlob || "", portalCode: code || undefined };
             const saved: Any = await api.saveStore(payload);
+            if (code) {
+              // كلمة مرور مع الحفظ: مزامنة فورية وتأكيد وصول قبل ادعاء جاهزيتها
+              await Promise.race([syncOutbox(), new Promise((res) => setTimeout(res, 15000))]);
+              const pending = listOutbox().find((o) => o.action === "saveStore"
+                && ((o.args as Any).portalCode || (o.args as Any).name === f.name));
+              if (pending?.failed) throw new Error(`حُفظ المتجر على الجهاز لكن كلمة مروره لم تصل الخادم: ${pending.failed}`);
+              await c.refresh();
+              return pending ? "queued" : "synced";
+            }
             if (navigator.onLine && !saved?.queued) {
               const verify = async () => {
                 const st: Any = await api.getState({ actorId: c.user.id });
@@ -1195,7 +1212,12 @@ function StoreForm({ c, initial, onClose }: Any) {
               }
             }
             await c.refresh();
-          }, initial.id ? "تم حفظ إعدادات المصممة" : "تمت إضافة المصممة وكلمة مرورها جاهزة لدخول بوابتها");
+            return "synced";
+          }, "");
+          if (r === "synced") c.toast(portalCode.trim()
+            ? "تم الحفظ وكلمة مرور المتجر مفعّلة — تدخل بها الآن من خانة الدخول"
+            : initial.id ? "تم حفظ إعدادات المصممة" : "تمت إضافة المصممة");
+          else if (r === "queued") c.toast("حُفظ على الجهاز وكلمة المرور تُفعَّل فور اكتمال المزامنة — راجع شريط المزامنة أعلى الشاشة");
           if (r !== null) close();
         }}>حفظ المصممة</button>
         {initial.id && <button type="button" className="btn btn-danger w-full" disabled={busy} onClick={async () => {

@@ -781,6 +781,7 @@ function localExecute(action: string, argsIn: Any): Any {
   const args: Any = { ...argsIn };
   const isPortal = PORTAL_ACTIONS.has(action);
   const uid = args.actorId ?? currentUserId();
+  if (!isPortal && args.actorId == null && uid) args.actorId = uid;
   const state = uid ? localStates.get(uid) : null;
   const storeName = String(args.__storeName || "");
   delete args.__storeName;
@@ -875,13 +876,29 @@ function localExecute(action: string, argsIn: Any): Any {
 
 /* ---------------- المزامنة الخلفية ---------------- */
 let syncing = false;
+let syncAgain = false;
+let syncStartedAt = 0;
+let syncNeedsAuth = false;
 let syncTimer: ReturnType<typeof setTimeout> | null = null;
 export function scheduleSync(delay = 450) {
   if (syncTimer) clearTimeout(syncTimer);
   syncTimer = setTimeout(() => { void syncOutbox(); }, delay);
 }
+/* حالة المزامنة الحقيقية للواجهة: لا «جارٍ مزامنة» إلا وهي تجري فعلاً،
+   وإن كانت معلقة على جلسة منتهية أو فشل سابق يُقال ذلك صراحة. */
+export function getSyncStatus() {
+  const failed = ops.filter((o) => o.failed).length;
+  return { pending: ops.length, failed, syncing, needsAuth: syncNeedsAuth && ops.length > 0 };
+}
+export function clearSyncAuth() { syncNeedsAuth = false; notifyOutbox(); }
 const isNetworkError = (e: Any) =>
-  /fetch|network|failed to|load failed|offline|تعذّر الاتصال|networkerror|aborted/i.test(String(e?.message || e || ""));
+  /fetch|network|failed to|load failed|offline|تعذّر الاتصال|networkerror|aborted|timeout|timed out|__sync_timeout__/i.test(String(e?.message || e || ""));
+/* مهلة صارمة لكل طلب مزامنة: طلب معلّق على شبكة جوال متقطعة كان يجمّد
+   المزامنة كلها (syncing=true للأبد) فتتراكم العمليات ولا تصل أبداً. */
+function withSyncTimeout<T>(pr: Promise<T>, ms = 25000): Promise<T> {
+  return Promise.race([pr, new Promise<never>((_, rej) =>
+    setTimeout(() => rej(new Error("__sync_timeout__ تعذّر الاتصال بالخادم")), ms))]);
+}
 export function announceNet(ok: boolean) {
   try { window.dispatchEvent(new CustomEvent("khamila-net", { detail: { ok } })); } catch { /* ignore */ }
 }
@@ -915,10 +932,10 @@ function announceSessionExpired(action: string, e: unknown) {
 
 async function runBatch(batch: OutboxOp[], envelope: Any): Promise<Any[]> {
   try {
-    const res: Any = await (raw as Any).syncOps({
+    const res: Any = await withSyncTimeout((raw as Any).syncOps({
       ...envelope,
       ops: batch.map((o) => ({ action: o.action, args: o.args })),
-    });
+    }));
     if (Array.isArray(res?.results) && res.results.length === batch.length) return res.results;
     throw new Error("__bad_batch__");
   } catch (e: Any) {
@@ -929,7 +946,7 @@ async function runBatch(batch: OutboxOp[], envelope: Any): Promise<Any[]> {
         const fn = (raw as Any)[o.action];
         const args = envelope.token ? { ...o.args, token: envelope.token }
           : { ...o.args, actorId: envelope.actorId, sessionId: envelope.sessionId };
-        results.push({ ok: true, result: await fn(args) });
+        results.push({ ok: true, result: await withSyncTimeout(fn(args)) });
       } catch (err: Any) {
         if (isNetworkError(err)) throw err;
         results.push({ ok: false, error: String(err?.message || "تعذّرت المزامنة") });
@@ -940,12 +957,21 @@ async function runBatch(batch: OutboxOp[], envelope: Any): Promise<Any[]> {
 }
 
 export async function syncOutbox(): Promise<number> {
-  if (syncing) return 0;
+  // جولة جارية: لا يُبتلع الطلب، تُعاد الجولة فور انتهائها. وحارس زمني
+  // يحرّر القفل إن علقت جولة رغم المهلة (طلب لا يستجيب أبداً).
+  if (syncing && Date.now() - syncStartedAt < 90000) { syncAgain = true; return 0; }
   await hydrateOutbox();
   const sid = sessionId();
   const uid = currentUserId();
   const staffReady = !!sid && !String(sid).startsWith("offline:") && !!uid;
+  if (!staffReady && ops.some((o) => !PORTAL_ACTIONS.has(o.action))) {
+    // عمليات موظف بلا جلسة خادم صالحة (دخول دون نت): معلقة على تسجيل
+    // الدخول باتصال، ويجب أن تقول الواجهة ذلك لا «جارٍ مزامنة».
+    syncNeedsAuth = true; notifyOutbox();
+  }
   syncing = true;
+  syncStartedAt = Date.now();
+  notifyOutbox();
   let done = 0;
   try {
     for (let round = 0; round < 20; round++) {
@@ -956,7 +982,9 @@ export async function syncOutbox(): Promise<number> {
         && !pendingTemps.some((tid) => tid !== o.tempId && referencesTemp(o.args, tid))
         && (PORTAL_ACTIONS.has(o.action)
         ? !!(o.args as Any).token && !String((o.args as Any).token).startsWith("offline")
-        : staffReady && (o.args as Any).actorId === uid));
+        // عملية بلا actorId (أُنشئت قبل ختمه) تُتبنّى لحساب الدخول الحالي
+        // بدل أن تبقى معلقة للأبد لا تُرسل ولا تفشل.
+        : staffReady && ((o.args as Any).actorId === uid || (o.args as Any).actorId == null)));
       if (!ready.length) break;
       const groups = new Map<string, OutboxOp[]>();
       for (const o of ready) {
@@ -965,8 +993,19 @@ export async function syncOutbox(): Promise<number> {
       }
       let progressed = false;
       for (const [key, group] of groups) {
-        const batch = group.slice(0, 50);
-        for (const o of batch) await uploadLocalImages(o);
+        const sliced = group.slice(0, 50);
+        // رفع صورة عملية واحدة إن فشل لا يحجب بقية الدفعة كلها خلفه:
+        // تُعلَّم عمليته فاشلة ظاهرة وتُعاد، والباقي يكمل في نفس الجولة.
+        const batch: OutboxOp[] = [];
+        for (const o of sliced) {
+          try { await withSyncTimeout(uploadLocalImages(o), 30000); batch.push(o); }
+          catch (e: Any) {
+            if (isNetworkError(e)) throw e;
+            o.failed = `تعذّر رفع صورة العملية: ${String(e?.message || "خطأ غير معروف")}`;
+            o.attempts = (o.attempts || 0) + 1;
+          }
+        }
+        if (!batch.length) { persistOpsSoon(); continue; }
         const envelope = key === "staff"
           ? { actorId: uid, sessionId: sid }
           : { token: (batch[0]!.args as Any).token };
@@ -974,7 +1013,7 @@ export async function syncOutbox(): Promise<number> {
         try {
           results = await runBatch(batch, envelope);
         } catch (e: Any) {
-          if (isAuthError(String(e?.message || ""))) announceSessionExpired("syncOps", e);
+          if (isAuthError(String(e?.message || ""))) { syncNeedsAuth = true; announceSessionExpired("syncOps", e); }
           throw e;
         }
         for (let i = 0; i < batch.length; i++) {
@@ -1004,7 +1043,7 @@ export async function syncOutbox(): Promise<number> {
             }
           } else {
             const msg = String(r?.error || "تعذّرت مزامنة العملية");
-            if (isAuthError(msg)) { announceSessionExpired(op.action, new Error(msg)); throw new Error(msg); }
+            if (isAuthError(msg)) { syncNeedsAuth = true; announceSessionExpired(op.action, new Error(msg)); throw new Error(msg); }
             op.failed = msg;
             op.attempts = (op.attempts || 0) + 1;
             try {
@@ -1022,11 +1061,15 @@ export async function syncOutbox(): Promise<number> {
     if (isNetworkError(e)) announceNet(false);
   }
   syncing = false;
-  if (done > 0) announceNet(true);
+  if (done > 0) { announceNet(true); syncNeedsAuth = false; }
   persistOpsSoon();
+  notifyOutbox();
   if (done > 0) {
     try { window.dispatchEvent(new CustomEvent("khamila-synced", { detail: { count: done } })); } catch { /* ignore */ }
   }
+  // طلب مزامنة وصل أثناء الجولة أو عمليات جديدة أُضيفت خلالها: جولة فورية
+  // تالية في نفس اللحظة، لا انتظار مؤقّت الثلاثين ثانية.
+  if (syncAgain || (done > 0 && ops.some((o) => !o.failed))) { syncAgain = false; scheduleSync(250); }
   return done;
 }
 export function retryFailedOps() {
@@ -1041,7 +1084,15 @@ export function discardOp(opId: string) {
 }
 if (typeof window !== "undefined") {
   window.addEventListener("online", () => { retryFailedOps(); });
-  setInterval(() => { if (ops.some((o) => !o.failed)) scheduleSync(0); }, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && ops.length) scheduleSync(200); });
+  let tick = 0;
+  setInterval(() => {
+    tick++;
+    if (ops.some((o) => !o.failed)) scheduleSync(0);
+    // الفاشلة تُعاد تلقائياً كل دقيقتين (قد يكون سببها عابراً: جلسة جُدّدت،
+    // خادم عاد) بدل بقائها معلقة حتى يضغط المستخدم زر إعادة المحاولة.
+    else if (ops.length && tick % 4 === 0) retryFailedOps();
+  }, 30000);
 }
 
 /* ---------------- واجهة api ---------------- */

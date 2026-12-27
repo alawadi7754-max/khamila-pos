@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { SafeAreaTopScrim } from "@hatch/space-sdk/client";
 import {
-  api, listOutbox, listFailedOps, syncOutbox, scheduleSync, retryFailedOps, discardOp,
+  api, listOutbox, listFailedOps, syncOutbox, scheduleSync, retryFailedOps, discardOp, getSyncStatus, clearSyncAuth,
   getLocalState, loadLocalState, setServerState, getPortalState, loadPortalState, setPortalServerState
 } from "./api";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
@@ -955,12 +955,40 @@ function Login({ bootstrap, onLogin, onTracking, lockMessage }: Any) {
       new Promise<never>((_, rej) => setTimeout(() => rej(new Error("__timeout__")), 15000))]);
     try {
       if (!bootstrap.needsSetup) {
-        // دخول فوري من الجهاز: كلمة معروفة على هذا الجهاز تفتح فوراً دون انتظار خادم،
-        // والمزامنة والتحقق من الجلسة يجريان في الخلفية. كلمة جديدة/متجر جديد: من الخادم.
+        // دخول فوري من الجهاز: كلمة معروفة على هذا الجهاز تفتح فوراً دون انتظار خادم.
+        // لكن الجلسة المختومة على الجهاز قد تكون ماتت خادمياً (إلغاء/استعادة/ضياع
+        // سجل) — إعادتها كما هي كانت حلقة «انتهت الجلسة» وعمليات لا تتزامن أبداً.
+        // الحل: فتح فوري + تجديد جلسة من الخادم في الخلفية بنفس الكلمة المدخلة،
+        // فتصل جلسة حية خلال ثوانٍ وتنطلق المزامنة المعلقة في نفس اللحظة.
         const off = await verifyOffline(password);
-        if (off) { onLogin(off); return; }
-        const portalOff = await verifyPortalOffline(password);
-        if (portalOff) { onLogin(portalOff); return; }
+        const portalOff = off ? null : await verifyPortalOffline(password);
+        if (off || portalOff) {
+          onLogin(off || portalOff);
+          const pw = password;
+          void (async () => {
+            try {
+              const res: Any = await withTimeout(api.login({ password: pw, device }));
+              if (res?.kind === "store") await savePortalCred(pw, res.token, res.storeName || "");
+              else if (res?.kind !== "worker") await saveOfflineCred(pw, res);
+              clearSyncAuth();
+              // لا إحياء لجلسة بعد تسجيل خروج صريح أثناء التجديد الخلفي
+              if (res?.user) {
+                const cur = JSON.parse(localStorage.getItem("khamila-session") || "null");
+                if (cur?.user?.id !== res.user.id) return;
+              }
+              onLogin(res);
+              scheduleSync(200);
+            } catch (err: Any) {
+              const m = String(err?.message || "");
+              // كلمة تغيّرت خادمياً: البصمة المحلية قديمة، يُقفل ويُطلب الدخول
+              // بالجديدة. أخطاء الشبكة/القفل المؤقت: يبقى الدخول المحلي كما هو.
+              if (/كلمة المرور غير صحيحة|هذا الحساب موقوف/.test(m)) {
+                try { window.dispatchEvent(new Event("khamila-session-expired")); } catch { /* ignore */ }
+              }
+            }
+          })();
+          return;
+        }
       }
       const res: Any = bootstrap.needsSetup
         ? await withTimeout(api.setupAdmin({ displayName, password, device }))
@@ -1083,7 +1111,7 @@ const NAV: [string, string, Any, string?][] = [
 ];
 
 const LOCK_AFTER_MS = 15 * 60 * 1000;
-const APP_VERSION = "2026.12.27-7";
+const APP_VERSION = "2026.12.27-8";
 /* المقدمة عند الفتح الجديد فقط: علامة الجلسة تمنع إعادتها عند التحديث داخل
    التطبيق أو زر «تحديث الآن»، ونوع التنقل reload يغطي أول تحديث من نسخة أقدم.
    الإغلاق الكلي يمسح sessionStorage فتظهر المقدمة عند الفتح التالي. */
@@ -1650,8 +1678,11 @@ export function App() {
           </header>}
           {!online && <p role="alert" className="bg-[#fdf3e3] text-[#8a5a12] rounded-2xl px-4 py-3 font-semibold text-sm mb-4">
             أنت دون اتصال الآن — التطبيق كامل يعمل على الجهاز: فواتير ومصممات ومحفظة ومخزون ومصروفات وإقفال وطباعة. كل عملية تُحفظ فوراً على الجهاز وتُزامَن تلقائياً عند عودة الإنترنت دون تكرار.{pendingOps > 0 ? ` بانتظار المزامنة: ${pendingOps} عملية.` : ""}</p>}
-          {online && pendingOps > 0 && listFailedOps().length === 0 && <p role="status" className="bg-[#fdf3e3] text-[#8a5a12] rounded-2xl px-4 py-3 font-semibold text-sm mb-4">
-            محفوظ على الجهاز — جارٍ مزامنة {pendingOps} عملية في الخلفية، واصل العمل دون انتظار…</p>}
+          {online && pendingOps > 0 && listFailedOps().length === 0 && (getSyncStatus().needsAuth
+            ? <p role="alert" className="bg-[#fdf3e3] text-[#8a5a12] rounded-2xl px-4 py-3 font-semibold text-sm mb-4">
+                محفوظ على الجهاز — {pendingOps} عملية بانتظار تسجيل الدخول باتصال لإتمام مزامنتها مع السحابة، ولن تضيع.</p>
+            : <p role="status" className="bg-[#fdf3e3] text-[#8a5a12] rounded-2xl px-4 py-3 font-semibold text-sm mb-4">
+                محفوظ على الجهاز — جارٍ مزامنة {pendingOps} عملية في الخلفية الآن، واصل العمل دون انتظار…</p>)}
           {listFailedOps().length > 0 && (
             <div role="alert" className="bg-[#fbeae6] border border-[#f0cfc7] rounded-2xl px-4 py-3 mb-4">
               <p className="font-bold text-[#B3402E] text-sm">عمليات محفوظة على الجهاز تعذّرت مزامنتها ({listFailedOps().length}) — لم تُحذف:</p>
