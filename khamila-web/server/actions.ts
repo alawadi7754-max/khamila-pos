@@ -1110,9 +1110,14 @@ export const Actions = {
       const user = await requireActor(ctx, args);
       const db = ctx.db<typeof schema>();
       const sessionId = await createSession(ctx, user, args.device || "");
-      // الجلسة القديمة تُنهى بعد إصدار الجديدة حتى لا تتراكم جلسات الجهاز نفسه
-      if (args.sessionId && args.sessionId !== sessionId)
-        await db.update(schema.sessions).set({ active: 0 }).where(eq(schema.sessions.id, args.sessionId));
+      // لا تُلغى الجلسة القديمة أبداً هنا: طلبات جارية بها (جلب دوري/مزامنة)
+      // كانت تفشل بـ«انتهت الجلسة» وتقفل الشاشة على المستخدم كل 15 دقيقة.
+      // التنظيف للجلسات الخاملة القديمة فقط (>90 يوماً بلا نشاط).
+      const all = await db.select().from(schema.sessions).where(eq(schema.sessions.userId, user.id));
+      for (const old of all) {
+        if (old.id !== sessionId && Date.now() - new Date(old.lastSeenAt).getTime() > 90 * 24 * 60 * 60_000)
+          await db.delete(schema.sessions).where(eq(schema.sessions.id, old.id));
+      }
       return { ok: true, sessionId };
     },
   }),

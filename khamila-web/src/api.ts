@@ -888,14 +888,29 @@ export function announceNet(ok: boolean) {
 const isAuthError = (msg: string) => /انتهت الجلسة|جلسة غير صالحة|جلسة غير موثّقة|انتهت جلسة البوابة/.test(msg);
 
 let expiredAnnouncedFor = "";
+let verifyingExpiry = false;
 function announceSessionExpired(action: string, e: unknown) {
   if (["login", "setupAdmin", "logout", "bootstrap"].includes(action)) return;
   const m = String((e as Any)?.message || e || "");
   if (!isAuthError(m)) return;
   const sid = String(sessionId() || "");
-  if (!sid || expiredAnnouncedFor === sid) return;
-  expiredAnnouncedFor = sid;
-  try { window.dispatchEvent(new Event("khamila-session-expired")); } catch { /* ignore */ }
+  const uid = currentUserId();
+  if (!sid || expiredAnnouncedFor === sid || verifyingExpiry) return;
+  // لا قفل من أول خطأ: قد يكون سباق جلسة/قراءة قديمة عابرة. تحقق بجلب
+  // فعلي بالجلسة الحالية؛ إن نجح فالجلسة حية ولا يُقفل على المستخدم.
+  verifyingExpiry = true;
+  setTimeout(async () => {
+    verifyingExpiry = false;
+    if (String(sessionId() || "") !== sid) return; // دخل من جديد أثناء التحقق
+    try {
+      await (raw as Any).getState({ actorId: uid, sessionId: sid });
+      return; // الجلسة سليمة — كان خطأ عابراً
+    } catch (err: Any) {
+      if (!isAuthError(String(err?.message || ""))) return; // شبكة/غيره: لا قفل
+    }
+    expiredAnnouncedFor = sid;
+    try { window.dispatchEvent(new Event("khamila-session-expired")); } catch { /* ignore */ }
+  }, 900);
 }
 
 async function runBatch(batch: OutboxOp[], envelope: Any): Promise<Any[]> {

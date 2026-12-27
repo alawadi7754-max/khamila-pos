@@ -1111,7 +1111,7 @@ function initialLock(session: Any): string | null {
     // داخل التطبيق لا قفل أبداً مهما طال البقاء على الشاشة؛ القفل للخلفية فقط.
     const hiddenAt = Number(localStorage.getItem("khamila-hidden-at") || 0);
     if (alive && hiddenAt && Date.now() - hiddenAt > LOCK_AFTER_MS) return "idle";
-    if (alive && localStorage.getItem("khamila-login-date") === todayKey()) return null;
+    if (alive) return null; // تحديث/بقاء داخل التطبيق لا يقفل أبداً، ولو عبر منتصف الليل
   } catch { /* ignore */ }
   // فتح جديد بعد إغلاق كلي: كلمة المرور الخاصة دائماً.
   return "reopen";
@@ -1184,27 +1184,29 @@ export function App() {
     try { return initialLock(JSON.parse(localStorage.getItem("khamila-session") || "null")); } catch { return null; }
   });
 
-  // سياسة الدخول: تسجيل دخول أول مرة كل يوم + قفل بعد 15 دقيقة في الخلفية
+  // سياسة الدخول: لا انتهاء أثناء الاستخدام أبداً؛ القفل فقط إغلاق كامل
+  // أو بقاء في الخلفية أكثر من 15 دقيقة.
   useEffect(() => {
     if (!session?.user || locked) return;
     try { sessionStorage.setItem("khamila-alive", "1"); } catch { /* ignore */ }
     const stamp = () => { try { localStorage.setItem("khamila-last-active", String(Date.now())); } catch { /* ignore */ } };
     const check = (returning = false) => {
       try {
-        if (localStorage.getItem("khamila-login-date") !== todayKey()) { setLocked("daily"); return; }
         const hiddenAt = Number(localStorage.getItem("khamila-hidden-at") || 0);
         // القفل فقط إذا بقي التطبيق في الخلفية 15 دقيقة دون رجوع؛
         // أثناء وجود المستخدم داخل التطبيق لا قفل مهما طال البقاء.
         if ((document.hidden || returning) && hiddenAt && Date.now() - hiddenAt > LOCK_AFTER_MS) setLocked("idle");
       } catch { /* ignore */ }
     };
+    let wasHidden = document.hidden;
     const onVis = () => {
       try {
-        if (document.hidden) localStorage.setItem("khamila-hidden-at", String(Date.now()));
-        else { check(true); localStorage.removeItem("khamila-hidden-at"); stamp(); }
+        if (document.hidden) { wasHidden = true; localStorage.setItem("khamila-hidden-at", String(Date.now())); }
+        else { check(true); wasHidden = false; localStorage.removeItem("khamila-hidden-at"); stamp(); }
       } catch { /* ignore */ }
     };
-    const onFocus = () => { check(true); stamp(); };
+    // تركيز عابر (لوحة مفاتيح/حوار نظام/كاميرا) ليس رجوعاً من الخلفية
+    const onFocus = () => { if (wasHidden && !document.hidden) { check(true); wasHidden = false; try { localStorage.removeItem("khamila-hidden-at"); } catch { /* ignore */ } } stamp(); };
     let lastStamp = 0;
     const onActivity = () => { const n = Date.now(); if (n - lastStamp > 30000) { lastStamp = n; stamp(); } };
     check(); stamp();
@@ -1236,28 +1238,8 @@ export function App() {
     return () => window.removeEventListener("khamila-session-expired", onExpired);
   }, []);
 
-  // تجديد تلقائي للجلسة أثناء الاستخدام: كل 15 دقيقة والتطبيق ظاهر وغير مقفل
-  // تُستبدل الجلسة بأحدث منها بصمت، فلا تنتهي والمستخدم داخل التطبيق.
-  useEffect(() => {
-    if (!session?.user || locked) return;
-    if (String(session.sessionId || "").startsWith("offline:")) return;
-    let stopped = false;
-    const renew = async () => {
-      if (stopped || document.hidden || !navigator.onLine) return;
-      try {
-        const cur = JSON.parse(localStorage.getItem("khamila-session") || "null");
-        if (!cur?.user || String(cur.sessionId || "").startsWith("offline:")) return;
-        const r: Any = await api.refreshSession({ actorId: cur.user.id, device: navigator.userAgent.slice(0, 90) });
-        if (r?.sessionId && !stopped) {
-          const next = { ...cur, sessionId: r.sessionId };
-          localStorage.setItem("khamila-session", JSON.stringify(next));
-          setSession(next);
-        }
-      } catch { /* الانتهاء الفعلي يعالجه حدث khamila-session-expired */ }
-    };
-    const iv = setInterval(renew, 15 * 60_000);
-    return () => { stopped = true; clearInterval(iv); };
-  }, [session?.user?.id, locked]);
+  // لا تدوير للجلسة أثناء الاستخدام: توكن الجلسة صالح طويلاً ويُشفى خادمياً
+  // إن ضاع سجله، والتدوير كان يسبب «انتهت جلستك» مع الطلبات الجارية.
 
   useEffect(() => {
     const on = () => { setOnline(true); scheduleSync(300); };
