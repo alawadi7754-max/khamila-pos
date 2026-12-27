@@ -19,8 +19,9 @@ import {
 import {
   Home, ReceiptText, Wallet, ClipboardList, Store, Boxes, WalletCards, Users, Truck,
   LockKeyhole, BarChart3, Search, Settings as SettingsIcon, Sparkles, Menu, X, LogOut,
-  Eye, EyeOff, Camera, Wifi, WifiOff, MessageCircle, Printer, Plus, ScanBarcode, Bell, PackageCheck, CheckCircle2, Pencil, Trash2, Lock, Volume2, VolumeX, ChevronRight, ChevronLeft, ClipboardList as OrdersIcon, WalletCards as PayIcon, Shirt,
+  Eye, EyeOff, Camera, Wifi, WifiOff, MessageCircle, Printer, Plus, ScanBarcode, Bell, PackageCheck, CheckCircle2, Pencil, Trash2, Lock, Volume2, VolumeX, ChevronRight, ChevronLeft, ClipboardList as OrdersIcon, WalletCards as PayIcon, Shirt, Download, Share,
 } from "lucide-react";
+import { initInstallCapture, subscribeInstall, getDeferredInstallPrompt, clearDeferredInstallPrompt, isStandaloneApp, installEnv } from "./install";
 import loginAbayaImg from "./assets/login-abaya.jpg";
 import splashVideoUrl from "./assets/splash.mp4";
 import splashPortraitUrl from "./assets/splash-portrait.mp4";
@@ -36,6 +37,23 @@ const errMsg = (e: Any) => {
   if (/انتهت\s+جل/.test(m)) return "تعذّر إتمام الطلب على الخادم الآن — عملك محفوظ على الجهاز، واصل العمل وستُزامَن العمليات تلقائياً.";
   return m || "حدث خطأ غير متوقع";
 };
+
+/* منع نسخ الثيم وعناصر التطبيق بالضغط المطول أو الزر الأيمن:
+   لا قائمة نسخ/مشاركة على الواجهة والصور والبطاقات. الاستثناء
+   الوحيد: حقول الإدخال (لصق كلام منسوخ من تطبيق آخر داخل الطلب،
+   ونسخ ما كُتب فيها) والوصف المسجل المعروض (.kh-copyable) فيقدر
+   المدير أو المتجر نسخه. التحديد نفسه ممنوع في theme.css. */
+function useCopyGuard() {
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t?.closest('input, textarea, select, [contenteditable="true"], .kh-copyable')) return;
+      e.preventDefault();
+    };
+    document.addEventListener("contextmenu", handler);
+    return () => document.removeEventListener("contextmenu", handler);
+  }, []);
+}
 
 /* طباعة تلقائية لفاتورة متجر محفوظة للتو: تدخل الطابور الخلفي فوراً دون
    عرض الفاتورة، وتُحرَّر الواجهة في نفس اللحظة لفاتورة تالية */
@@ -780,7 +798,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                             <span key={k} className="badge b-dim"><MeasureDiagram field={k} size={18} />{MEASURE_FIELDS.find(([mk]) => mk === k)?.[1] || k}: <span className="num">{String(v)}</span></span>
                           ))}
                         </div>
-                        {o.notes && <p className="text-sm bg-[#FFFFFF] rounded-xl p-2.5 mt-2"><b>الوصف المسجل:</b> {o.notes}</p>}
+                        {o.notes && <p className="kh-copyable text-sm bg-[#FFFFFF] rounded-xl p-2.5 mt-2"><b>الوصف المسجل:</b> {o.notes}</p>}
                         {Object.entries(o.customVals || {}).filter(([, v]) => v).length > 0 && (
                           <div className="flex flex-wrap gap-1.5 mt-2">{Object.entries(o.customVals || {}).filter(([, v]) => v).map(([k, v]: Any) => (
                             <span key={k} className="badge b-dim">{(cfg.custom || []).find((f: Any) => f.id === k)?.label || k}: {String(v)}</span>))}</div>)}
@@ -940,6 +958,107 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
   );
 }
 
+/* زر تثبيت التطبيق في شاشة تسجيل الدخول — يعمل على كل الأجهزة:
+   ضغطة واحدة تفتح تثبيت النظام الحقيقي حيث يدعمه المتصفح
+   (أندرويد/تابلت/لابتوب/كمبيوتر)، وعلى آيفون/آيباد يعرض خطوات
+   «إضافة إلى الشاشة الرئيسية» لأن سفاري لا يسمح بزر تثبيت مباشر. */
+function InstallAppButton() {
+  const [, setTick] = useState(0);
+  const [showHelp, setShowHelp] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [installed, setInstalled] = useState(false);
+  useEffect(() => {
+    initInstallCapture();
+    return subscribeInstall(() => setTick((t) => t + 1));
+  }, []);
+  const env = installEnv();
+  if (installed || isStandaloneApp()) {
+    return (
+      <div className="mt-3 flex items-center justify-center gap-2 rounded-2xl border border-[#BFD9CC] bg-[#E1EFE6] px-4 py-3.5 font-bold text-[#084A38]" role="status">
+        <CheckCircle2 size={20} /> التطبيق مثبّت على هذا الجهاز
+      </div>
+    );
+  }
+  const promptReady = !!getDeferredInstallPrompt();
+  async function onInstall() {
+    const p = getDeferredInstallPrompt();
+    if (!p) { setShowHelp((v) => !v); return; }
+    setBusy(true);
+    try {
+      await p.prompt();
+      const choice = await p.userChoice;
+      clearDeferredInstallPrompt();
+      if (choice?.outcome === "accepted") { setInstalled(true); setShowHelp(false); }
+      else setShowHelp(true);
+    } catch {
+      clearDeferredInstallPrompt();
+      setShowHelp(true);
+    }
+    setBusy(false);
+  }
+  const steps: Any[] = env.embedded
+    ? [
+        <>افتح رابط التطبيق في متصفح جهازك: كروم على أندرويد والكمبيوتر، أو سفاري على آيفون وآيباد.</>,
+        <span dir="ltr" className="kh-copyable num font-bold text-[#084A38]">https://khamila.khamila.workers.dev</span>,
+        <>ثم اضغط زر «تثبيت التطبيق على هذا الجهاز» في شاشة تسجيل الدخول هناك.</>,
+      ]
+    : env.platform === "ios"
+      ? [
+          <>اضغط زر المشاركة <Share size={16} className="inline -mt-1 text-[#0B5C46]" /> {env.isTablet ? "أعلى الشاشة" : "أسفل الشاشة"} في سفاري.</>,
+          <>اختر «إضافة إلى الشاشة الرئيسية».</>,
+          <>اضغط «إضافة» — تظهر أيقونة خميلة على الشاشة الرئيسية وتفتح كتطبيق كامل الشاشة.</>,
+          ...(env.isSafari ? [] : [<>إن لم تجد الخيار في متصفحك الحالي، افتح رابط التطبيق في سفاري وكرر الخطوات.</>]),
+        ]
+      : env.platform === "android"
+        ? [
+            <>اضغط قائمة المتصفح (النقاط الثلاث أو الخطوط) {env.isTablet ? "أعلى الشاشة" : "في شريط المتصفح"}.</>,
+            <>اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</>,
+            <>أكّد «تثبيت» — تظهر أيقونة خميلة على الشاشة الرئيسية وتفتح كتطبيق كامل الشاشة.</>,
+          ]
+        : env.isFirefox
+          ? [
+              <>افتح رابط التطبيق في كروم أو إيدج على هذا الكمبيوتر.</>,
+              <>اضغط زر «تثبيت التطبيق على هذا الجهاز» في شاشة تسجيل الدخول، أو أيقونة التثبيت في شريط العنوان.</>,
+            ]
+          : env.isSafari
+            ? [
+                <>من قائمة «ملف» في سفاري اختر «إضافة إلى Dock».</>,
+                <>أكّد «إضافة» — تظهر أيقونة خميلة في Dock وتفتح كتطبيق مستقل.</>,
+              ]
+            : [
+                <>اضغط أيقونة التثبيت في شريط العنوان، أو قائمة المتصفح (النقاط الثلاث) ثم «تثبيت خميلة».</>,
+                <>أكّد «تثبيت» — تظهر أيقونة خميلة على سطح المكتب وتفتح كتطبيق مستقل.</>,
+              ];
+  return (
+    <div className="mt-3">
+      <button type="button" className="btn btn-gold w-full !py-3.5 text-base" disabled={busy}
+        aria-expanded={showHelp} onClick={onInstall}>
+        <Download size={20} /> {busy ? "جارٍ التثبيت…" : "تثبيت التطبيق على هذا الجهاز"}
+      </button>
+      <p className="text-center text-xs text-[#68766D] mt-1.5">آيفون · آيباد · أندرويد · تابلت · لابتوب · كمبيوتر</p>
+      {showHelp && (
+        <div className="card3d !rounded-2xl p-4 mt-2.5 text-sm" role="status">
+          <p className="font-bold text-[#084A38]">
+            {promptReady
+              ? "اضغط الزر مرة أخرى ليظهر تثبيت النظام، أو ثبّته يدوياً:"
+              : env.platform === "ios"
+                ? `تثبيت خميلة على ${env.isTablet ? "الآيباد" : "الآيفون"}:`
+                : "تثبيت خميلة على هذا الجهاز:"}
+          </p>
+          <ol className="mt-2 space-y-1.5 list-none">
+            {steps.map((s, i) => (
+              <li key={i} className="flex gap-2">
+                <span className="badge b-gold shrink-0 num">{i + 1}</span>
+                <span>{s}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Login({ bootstrap, onLogin, onTracking }: Any) {
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
@@ -1083,6 +1202,7 @@ function Login({ bootstrap, onLogin, onTracking }: Any) {
           <button type="button" className="btn btn-ghost w-full mt-3" onClick={onTracking}>
             <PackageCheck size={18} /> متابعة طلب عميلة برمز المتابعة
           </button>
+          <InstallAppButton />
           {!bootstrap.needsSetup && <p className="text-center text-xs text-[#68766D] mt-3">{hasOfflineCred()
             ? "هذا الجهاز مهيّأ: الدخول والتطبيق كامل يعملان دون إنترنت، والإنترنت للمزامنة فقط."
             : "أول دخول على هذا الجهاز يحتاج اتصالاً مرة واحدة، وبعدها يعمل التطبيق كاملاً دون نت."}</p>}
@@ -1112,7 +1232,7 @@ const NAV: [string, string, Any, string?][] = [
   ["settings", "الإعدادات", SettingsIcon],
 ];
 
-const APP_VERSION = "2026.12.27-9";
+const APP_VERSION = "2026.12.27-10";
 /* المقدمة عند الفتح الجديد فقط: علامة الجلسة تمنع إعادتها عند التحديث داخل
    التطبيق أو زر «تحديث الآن»، ونوع التنقل reload يغطي أول تحديث من نسخة أقدم.
    الإغلاق الكلي يمسح sessionStorage فتظهر المقدمة عند الفتح التالي. */
@@ -1131,6 +1251,8 @@ function shouldShowSplash(hasHashToken: boolean): boolean {
   return splashDecision;
 }
 export function App() {
+  useCopyGuard();
+  useEffect(() => { initInstallCapture(); }, []);
   const queryClient = useQueryClient();
   const hashToken = typeof window !== "undefined" && window.location.hash.startsWith("#track=")
     ? decodeURIComponent(window.location.hash.slice(7)) : "";

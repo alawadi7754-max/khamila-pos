@@ -379,9 +379,9 @@ export function InvoicePrint({ state, inv, size, copies }: Any) {
         {!isStore && inv.type !== "alteration" && p.basePrice > 0 && <div className="flex justify-between"><span>السعر الأساسي</span><span className="num">{fmt(p.basePrice, cur)}</span></div>}
         {(p.items || []).map((i: Any, j: number) => <div key={j} className="flex justify-between gap-2"><span>{i.name}{i.details ? ` — ${i.details}` : ""}{(i.qty || 1) > 1 ? ` ×${i.qty}` : ""}</span>{!isStore && <span className="num">{fmt((i.price || 0) * (i.qty || 1), cur)}</span>}</div>)}
         {cfg.showAdditions && (inv.type === "alteration" ? [] : (p.additions || [])).map((i: Any, j: number) => <div key={j} className="flex justify-between gap-2"><span>{i.name}{i.details ? ` — ${i.details}` : ""}</span>{!isStore && <span className="num">{fmt(i.price || 0, cur)}</span>}</div>)}
-        {cfg.showNotes && p.notes && <p className="mt-2 text-xs bg-[#FFFFFF] rounded-lg p-2">ملاحظات: {p.notes}</p>}
+        {cfg.showNotes && p.notes && <p className="kh-copyable mt-2 text-xs bg-[#FFFFFF] rounded-lg p-2">ملاحظات: {p.notes}</p>}
       </div>
-    ) : (cfg.showNotes && p.notes ? <p key="items" className="mt-2 text-xs bg-[#FFFFFF] rounded-lg p-2">ملاحظات: {p.notes}</p> : null),
+    ) : (cfg.showNotes && p.notes ? <p key="items" className="kh-copyable mt-2 text-xs bg-[#FFFFFF] rounded-lg p-2">ملاحظات: {p.notes}</p> : null),
     totals: isStore ? null : (
       <dl key="totals" className="stitch mt-3 pt-2 space-y-1">
         <div className="flex justify-between"><dt>المجموع الفرعي</dt><dd className="num">{fmt(inv.subtotal, cur)}</dd></div>
@@ -427,7 +427,7 @@ export function InvoicePrint({ state, inv, size, copies }: Any) {
       </div>
       {p.modelSnapshot?.imageUrl && <img src={p.modelSnapshot.imageUrl} alt={`صورة موديل ${p.modelSnapshot.name || ""}`} className="w-full max-h-64 object-cover rounded-lg my-3" loading="eager" />}
       {p.modelSnapshot?.name && <p className="text-center font-bold">{p.modelSnapshot.name}{p.modelSnapshot.sku ? <span className="num text-xs text-[#68766D]"> · {p.modelSnapshot.sku}</span> : null}</p>}
-      {(p.modelSnapshot?.description || p.modelSnapshot?.notes) && <p className="text-center text-sm text-[#5c574f] mt-1">{p.modelSnapshot.description || p.modelSnapshot.notes}</p>}
+      {(p.modelSnapshot?.description || p.modelSnapshot?.notes) && <p className="kh-copyable text-center text-sm text-[#5c574f] mt-1">{p.modelSnapshot.description || p.modelSnapshot.notes}</p>}
       {order.map((k) => blocks[k])}
       {s.footerText && <p className="text-center text-[11px] text-[#68766D] mt-3">{s.footerText}</p>}
     </div>
@@ -703,7 +703,7 @@ export function InvoiceDetail({ state, user, inv, can, refresh, toast, onClose, 
         <NeutralChips payload={p} cfg={invoiceCfg(state.settings)} />
         {p.modelPrice ? <p className="text-sm mt-2">{p.veilPrice > 0 ? `سعر الخياطة ${fmt(p.modelPrice, cur)} + طرحة ${fmt(p.veilPrice, cur)}` : `سعر الخياطة شامل الطرحة ${fmt(p.modelPrice, cur)}${p.veilPrice < 0 ? ` − بدون طرحة ${fmt(Math.abs(p.veilPrice), cur)}` : ""}`}</p> : null}
       </div>}
-      {p.notes && <p className="mt-3 text-sm bg-[#FFFFFF] rounded-xl p-3">ملاحظات: {p.notes}</p>}
+      {p.notes && <p className="kh-copyable mt-3 text-sm bg-[#FFFFFF] rounded-xl p-3">ملاحظات: {p.notes}</p>}
       {p.cancelReason && <p className="mt-3 text-sm bg-[#fbeae6] rounded-xl p-3">سبب الإلغاء: {p.cancelReason}</p>}
 
       <div className="grid grid-cols-3 gap-2 mt-4 text-center">
@@ -1049,7 +1049,7 @@ export function DesignerInvoiceForm({ state, user, store, model, editInvoice, on
             {m.fabric && <>القماش: <b>{m.fabric}</b></>}{m.fabric && m.cloosh ? " · " : ""}
             {m.cloosh && <>الكلوش: <b>{m.cloosh}</b></>}
           </p>
-          {m.notes && <p className="text-sm text-[#68766D] mt-1">{m.notes}</p>}
+          {m.notes && <p className="kh-copyable text-sm text-[#68766D] mt-1">{m.notes}</p>}
         </div>
 
       <div className="py-3.5">

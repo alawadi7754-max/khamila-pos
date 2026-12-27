@@ -327,6 +327,23 @@ table { max-width: 100%; }
   .measure-field input { font-size: 19px; }
 }
 
+/* منع نسخ الثيم وعناصر التطبيق بالضغط المطول: لا تحديد نص ولا قائمة
+   نسخ/مشاركة على الواجهة والبطاقات والصور. الاستثناء: حقول الإدخال
+   (اللصق من تطبيق آخر داخل الطلب ونسخ ما كُتب فيها) والوصف المسجل
+   المعروض (.kh-copyable) فيقدر المدير أو المتجر نسخه بالضغط المطول. */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+input, textarea, select, [contenteditable="true"],
+.kh-copyable, .kh-copyable * {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+img { -webkit-user-drag: none; }
+
 /* تعارض طبقات: كلاسات الثيم غير المطبقة تغلب أدوات Tailwind المطبقة،
    فكانت .ink-panel{position:relative} تلغي fixed لقائمة «المزيد» على الجوال
    فلا تظهر أصلاً. هذه القواعد تعيد لأدوات الموضع حكمها. */

@@ -937,7 +937,7 @@ export const Actions = {
       const db = ctx.db<typeof schema>();
       const users = await db.select().from(schema.users);
       const s = await getSettings(ctx);
-      return { needsSetup: users.length === 0, businessName: s.businessName, phone: s.phone, appVersion: "2026.12.27-9" };
+      return { needsSetup: users.length === 0, businessName: s.businessName, phone: s.phone, appVersion: "2026.12.27-10" };
     },
   }),
 

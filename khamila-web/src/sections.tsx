@@ -369,7 +369,7 @@ export function WalletSection({ c }: Any) {
       {detail && (
         <Modal title={`ملف ${detail.name}`} onClose={() => setDetail(null)} wide>
           <p className="num text-[#68766D]">{detail.phone}</p>
-          {detail.notes && <p className="mt-2 bg-[#FFFFFF] rounded-xl p-3 text-sm">{detail.notes}</p>}
+          {detail.notes && <p className="kh-copyable mt-2 bg-[#FFFFFF] rounded-xl p-3 text-sm">{detail.notes}</p>}
           <h4 className="font-bold mt-4 mb-2">السجل التاريخي للمقاسات</h4>
           {state.measurementHistory.filter((h: Any) => h.customerId === detail.id).length === 0
             ? <p className="text-sm text-[#68766D]">لا سجل بعد.</p>
@@ -1470,7 +1470,7 @@ export function Expenses({ c }: Any) {
                   <span className="font-bold num text-lg">{fmt(e.amount, state.settings.currency)}</span>
                 </div>
                 <p className="text-sm text-[#4A5A51] mt-2">{e.method === "cash" ? "نقداً" : "شبكة/بنكي"}{e.beneficiary ? ` · المستفيد: ${e.beneficiary}` : ""} · سجّله {e.employee}</p>
-                {e.description && <p className="text-sm mt-1">{e.description}</p>}
+                {e.description && <p className="kh-copyable text-sm mt-1">{e.description}</p>}
                 {e.receiptUrl && <img src={e.receiptUrl} alt="إيصال المصروف" className="w-full h-36 object-cover rounded-xl mt-3" />}
                 <button type="button" className="btn btn-ghost w-full mt-3 !min-h-[42px]" onClick={() => setForm(e)}><Pencil size={15} /> تعديل</button>
               </article>
@@ -1651,7 +1651,7 @@ export function WorkersSection({ c }: Any) {
             {specRows(open).map(([k, v]) => (
               <div key={k} className="grid grid-cols-[110px_1fr] sm:grid-cols-[160px_1fr] gap-3 py-2.5">
                 <dt className="font-bold text-[#43564B] text-sm">{k}</dt>
-                <dd className="text-base whitespace-pre-wrap">{v}</dd>
+                <dd className={`text-base whitespace-pre-wrap ${(k === "وصف الموديل" || k === "ملاحظات الخياطة") ? "kh-copyable" : ""}`}>{v}</dd>
               </div>
             ))}
           </dl>
@@ -3404,7 +3404,7 @@ export function SettingsSection({ c }: Any) {
 
           <div className="card3d p-4 mb-4">
           <h3 className="font-bold">السحابة والعمل دون اتصال</h3>
-          <p className="text-sm text-[#4A5A51] mt-1">بياناتك محفوظة على الخادم (سحابياً) وهي المرجع الأساسي. عند انقطاع الإنترنت يعرض التطبيق آخر نسخة محفوظة على الجهاز، ويمكنك تسجيل الفواتير والدفعات فتُحفظ محلياً بمعرّف فريد وتُزامَن تلقائياً عند عودة الاتصال دون تكرار أو خصم مزدوج. الحد الصادق: بيئة الاستضافة الحالية لا تسمح بتثبيت التطبيق كاملاً كـPWA يعمل من الصفر دون نت، فيلزم فتحه مرة واحدة باتصال على الأقل لتحميله وحفظ آخر بياناته.</p>
+          <p className="text-sm text-[#4A5A51] mt-1">بياناتك محفوظة على الخادم (سحابياً) وهي المرجع الأساسي. عند انقطاع الإنترنت يعرض التطبيق آخر نسخة محفوظة على الجهاز، ويمكنك تسجيل الفواتير والدفعات فتُحفظ محلياً بمعرّف فريد وتُزامَن تلقائياً عند عودة الاتصال دون تكرار أو خصم مزدوج. التثبيت على الجهاز من زر «تثبيت التطبيق على هذا الجهاز» في شاشة تسجيل الدخول (آيفون وآيباد وأندرويد وتابلت ولابتوب وكمبيوتر)، ويلزم فتحه مرة واحدة باتصال على الأقل لتحميله وحفظ آخر بياناته.</p>
         </div>
         <p className="text-sm text-[#4A5A51]">صدّر نسخة كاملة من بيانات التشغيل (فواتير، عملاء، مخزون، متاجر، موظفون، موردون، إعدادات) كملف JSON واحتفظ بها خارج النظام. الاستعادة تستبدل بيانات التشغيل ولا تمس حسابات المستخدمين.</p>
           <button type="button" className="btn btn-ink w-full" disabled={busy} onClick={() => run(async () => {
@@ -3439,7 +3439,7 @@ export function SettingsSection({ c }: Any) {
             <p>· واتساب: إرسال يدوي wa.me يعمل الآن؛ الإرسال الآلي يحتاج WhatsApp Business Platform.</p>
             <p>· ZATCA: تجهيز بنيوي فقط حتى التأهيل الرسمي وشهادة CSID.</p>
             <p>· الباركود: ماسح USB/Bluetooth (إدخال مباشر) وكاميرا الجوال عند دعم المتصفح.</p>
-            <p>· التثبيت كتطبيق PWA والعمل دون اتصال: يعتمد على بيئة الاستضافة الحالية؛ مؤشر الاتصال ظاهر في الأعلى والبيانات محفوظة على الخادم.</p>
+            <p>· التثبيت كتطبيق على الجهاز: زر التثبيت في شاشة تسجيل الدخول يعمل على آيفون وآيباد وأندرويد والتابلت واللابتوب والكمبيوتر، وبعد أول فتح باتصال يعمل دون نت والمزامنة عند عودة الاتصال.</p>
           </div>
         </section>
       )}
