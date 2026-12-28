@@ -53,36 +53,102 @@ function decryptDb(buf: Buffer): Buffer {
 
 async function listDbVersions() {
   const { list } = await import("@vercel/blob");
-  const { blobs } = await list({ prefix: "khamila-db", limit: 100 });
-  return blobs
+  // كل الصفحات: حدّ 100 وحده قد يخفي الأحدث إذا تراكمت الإصدارات
+  const all: Awaited<ReturnType<typeof list>>["blobs"] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 20; page++) {
+    const res = await list({ prefix: "khamila-db", limit: 1000, cursor });
+    all.push(...res.blobs);
+    if (!res.hasMore || !res.cursor) break;
+    cursor = res.cursor;
+  }
+  return all
     .filter((b) => b.pathname === DB_BLOB_PATH || (b.pathname.startsWith(DB_BLOB_PREFIX) && b.pathname.endsWith(".enc")))
     .sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime()
       || b.pathname.localeCompare(a.pathname));
 }
+
+/* جلب إصدار واحد بكل الطرق الممكنة: الرابط العام، رابط التنزيل، ثم
+   قراءة موثّقة برمز التخزين (تعمل حتى لو صار المتجر خاصاً أو رفضت
+   شبكة التوصيل القراءة العامة). مهلة صارمة لكل محاولة حتى لا يعلّق
+   الطلب كله خلف جلب ميت. */
+async function fetchDbVersion(version: { url: string; downloadUrl?: string }): Promise<Buffer> {
+  const token = blobToken();
+  const bust = `khv=${Date.now()}`;
+  const attempts: Array<{ url: string; headers?: Record<string, string> }> = [
+    { url: version.url },
+    ...(version.downloadUrl && version.downloadUrl !== version.url ? [{ url: version.downloadUrl }] : []),
+    ...(token ? [{ url: version.url, headers: { authorization: `Bearer ${token}` } }] : []),
+    { url: version.url + (version.url.includes("?") ? "&" : "?") + bust },
+  ];
+  const statuses: string[] = [];
+  for (const attempt of attempts) {
+    try {
+      const res = await fetch(attempt.url, {
+        cache: "no-store",
+        headers: attempt.headers,
+        signal: AbortSignal.timeout(15000),
+      });
+      if (res.ok) return Buffer.from(await res.arrayBuffer());
+      statuses.push(String(res.status));
+    } catch (e: any) {
+      statuses.push(e?.name === "TimeoutError" ? "timeout" : "network");
+    }
+  }
+  throw new Error(statuses.join("/"));
+}
+
 async function downloadDbFile(path: string): Promise<boolean> {
   const versions = await listDbVersions();
-  const found = versions[0];
-  if (!found) return false;
-  // رابط فريد لكل إصدار + كسر ذاكرة صريح: لا قراءة قديمة أبداً
-  const bust = `khv=${new Date(found.uploadedAt).getTime()}`;
-  const url = found.url + (found.url.includes("?") ? "&" : "?") + bust;
-  let res = await fetch(url, { cache: "no-store" });
-  if (!res.ok && found.downloadUrl) res = await fetch(found.downloadUrl, { cache: "no-store" });
-  if (!res.ok) throw new Error("تعذّر تحميل قاعدة البيانات من التخزين");
-  writeFileSync(path, decryptDb(Buffer.from(await res.arrayBuffer())));
-  return true;
+  if (!versions.length) return false;
+  /* الأحدث أولاً، وإن تعذّر جلبه أو فكّ تشفيره (حذفه تنظيف متزامن،
+     أو تلف، أو رفض مؤقت) نرجع للإصدار الذي قبله بدل إسقاط التطبيق
+     كله — البيانات محفوظة في أكثر من إصدار لهذا السبب. لا نبدأ بقاعدة
+     فارغة أبداً ما دامت هناك إصدارات موجودة. */
+  const failures: string[] = [];
+  for (const version of versions.slice(0, 25)) {
+    try {
+      const plain = decryptDb(await fetchDbVersion(version));
+      if (!plain.subarray(0, 16).toString("utf8").startsWith("SQLite format 3")) {
+        failures.push("not-sqlite");
+        continue;
+      }
+      writeFileSync(path, plain);
+      return true;
+    } catch (e: any) {
+      failures.push(String(e?.message || e).slice(0, 60));
+    }
+  }
+  throw new Error(
+    `تعذّر تحميل قاعدة البيانات من التخزين (إصدارات: ${versions.length}، آخر الأخطاء: ${failures.slice(0, 3).join("؛ ")})`,
+  );
 }
 async function uploadDbFile(path: string) {
   const { put, del } = await import("@vercel/blob");
   const name = `${DB_BLOB_PREFIX}${Date.now()}-${randomBytes(4).toString("hex")}.enc`;
-  await put(name, encryptDb(readFileSync(path)), {
+  const uploaded = await put(name, encryptDb(readFileSync(path)), {
     access: "public", addRandomSuffix: false, allowOverwrite: false,
     contentType: "application/octet-stream", cacheControlMaxAge: 0,
   });
-  // تنظيف الإصدارات القديمة مع إبقاء أحدث 3 نسخ احتياطاً (أفضل جهد)
+  /* تحقق أن الإصدار الجديد قابل للقراءة فعلاً قبل اعتبار الحفظ تاماً
+     وقبل حذف أي إصدار أقدم — إن تعذّرت قراءته يفشل الحفظ صراحة فيبقى
+     طلب العميل في صندوق المزامنة، ولا تُمسّ الإصدارات السابقة. */
+  let verified = false;
+  for (let i = 0; i < 3 && !verified; i++) {
+    try {
+      decryptDb(await fetchDbVersion({ url: uploaded.url, downloadUrl: uploaded.downloadUrl }));
+      verified = true;
+    } catch {
+      await new Promise((r) => setTimeout(r, 700 * (i + 1)));
+    }
+  }
+  if (!verified) throw new Error("تعذّر التحقق من حفظ قاعدة البيانات في التخزين — لم يُحذف أي إصدار سابق");
+  // تنظيف الإصدارات القديمة: إبقاء أحدث 5، وعدم حذف أي إصدار أحدث من
+  // 15 دقيقة حتى لا يختفي إصدار يقرأه طلب متزامن الآن (أفضل جهد)
   try {
     const versions = await listDbVersions();
-    const stale = versions.slice(3);
+    const cutoff = Date.now() - 15 * 60_000;
+    const stale = versions.slice(5).filter((b) => new Date(b.uploadedAt).getTime() < cutoff);
     if (stale.length) await del(stale.map((b) => b.url));
   } catch { /* التنظيف لا يعطّل الحفظ */ }
 }
