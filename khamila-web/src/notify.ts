@@ -27,13 +27,29 @@ export async function requestNotificationPermission(): Promise<string> {
   try { return await Notification.requestPermission(); } catch { return "denied"; }
 }
 
-/* إشعار متصفح محلي عند وصول تنبيه والتطبيق في الخلفية (بعد منح الإذن).
-   هذا ليس Web Push: لا يصل والتطبيق مغلق تماماً قبل النشر العام وخدمة Push. */
+/* إشعار محلي عند وصول تنبيه والتطبيق في الخلفية (بعد منح الإذن):
+   عبر عامل الخدمة إن وُجد تسجيله (يظهر والتطبيق في الخلفية)، وإلا
+   إشعار متصفح مباشر. هذا ليس Web Push ولا تنبيهاً دقيقاً عند النظام:
+   لا يصل والتطبيق مغلق تماماً — تلك قدرة خدمة Push على الخادم في
+   النسخة المنشورة أو الغلاف الأصلي (انظر background.ts). */
 export function showBrowserNotification(title: string, body: string): boolean {
   if (notificationPermission() !== "granted") return false;
-  try {
-    const n = new Notification(title, { body, tag: "khamila-admin", dir: "rtl", lang: "ar" } as NotificationOptions);
-    n.onclick = () => { try { window.focus(); n.close(); } catch { /* ignore */ } };
+  const opts = { body, tag: "khamila-admin", dir: "rtl", lang: "ar" } as NotificationOptions;
+  const direct = (): boolean => {
+    try {
+      const n = new Notification(title, opts);
+      n.onclick = () => { try { window.focus(); n.close(); } catch { /* ignore */ } };
+      return true;
+    } catch { return false; }
+  };
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.getRegistration()
+      .then(async (reg) => {
+        if (reg) await reg.showNotification(title, opts);
+        else direct();
+      })
+      .catch(() => { direct(); });
     return true;
-  } catch { return false; }
+  }
+  return direct();
 }

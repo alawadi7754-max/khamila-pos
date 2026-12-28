@@ -12,7 +12,7 @@ import {
   Wallet, ClipboardList, X, Store, Boxes, WalletCards, Users, Truck,
   ReceiptText, LockKeyhole, Search, Sparkles, Plus, Pencil, Trash2, Settings as SettingsIcon,
   AlertTriangle, ScanBarcode, Printer, Camera,
-  FileDown, ShieldCheck, History, Ruler, Scissors, ArrowLeftRight, Eye, EyeOff, Bluetooth, MonitorSmartphone, ArrowUp, ArrowDown, Share2, KeyRound, Lock, Volume2, Bell, Music4, Play, Square,
+  FileDown, ShieldCheck, History, Ruler, Scissors, ArrowLeftRight, Eye, EyeOff, Bluetooth, MonitorSmartphone, ArrowUp, ArrowDown, Share2, KeyRound, Lock, Volume2, Bell, BellRing, Music4, Play, Square,
   Link2, Copy, MessageCircle, ChevronRight
 } from "lucide-react";
 import { DesignerInvoiceForm, InvoicePrint, enqueueInvoicePrint } from "./forms";
@@ -24,6 +24,7 @@ import {
 } from "./bluetooth";
 import { playNotificationSound, notificationPermission, requestNotificationPermission, pushSupported, browserNotificationsSupported } from "./notify";
 import { INTRO_STYLES, NOTIFICATION_STYLES, normalizeSoundCfg, storeSoundCfg, playIntroSound, stopIntroSound } from "./sounds";
+import { BackgroundEnginePanel } from "./backgroundPanel";
 import atelierImg from "./assets/atelier.jpg";
 import abayaImg from "./assets/abaya.jpg";
 import abaya2Img from "./assets/abaya2.jpg";
@@ -2465,6 +2466,7 @@ export function SettingsSection({ c }: Any) {
   };
   const tabs: [string, string, string][] = [
     ["sounds", "الأصوات", "صوت ماكينة التطريز في الافتتاحية وأصوات الإشعارات وحجمها"],
+    ["background", "محرك الخلفية", "إذن الإشعارات والتنبيه المجدول واستثناء البطارية وحالة النسخة الأصلية"],
     ["business", "بيانات المنشأة", "الاسم والجوال والعنوان والعملة"],
     ["invoice", "إعدادات الفاتورة", "عناصر الفاتورة وألوانها ومعاينتها"],
     ["forms", "نماذج الفواتير", "خانات التسجيل وإلزاميتها وترتيبها"],
@@ -2517,7 +2519,7 @@ export function SettingsSection({ c }: Any) {
               style={v === "sounds" ? { background: "linear-gradient(160deg,#16302A,#0E1F18 65%)" } : undefined}>
               <span className="flex items-center gap-2.5">
                 <span className={`w-11 h-11 rounded-2xl grid place-items-center shrink-0 ${v === "sounds" ? "bg-white/10 text-[#BFD9CC] border border-[#0B5C46]/50" : "bg-[#0E1F18] text-[#BFD9CC]"}`}>
-                  {v === "sounds" ? <Music4 size={21} /> : <SettingsIcon size={20} />}
+                  {v === "sounds" ? <Music4 size={21} /> : v === "background" ? <BellRing size={21} /> : <SettingsIcon size={20} />}
                 </span>
                 <span className="font-bold text-lg">{l}</span>
               </span>
@@ -2533,6 +2535,8 @@ export function SettingsSection({ c }: Any) {
         </div>
       )}
       <Err error={error} />
+
+      {tab === "background" && <BackgroundEnginePanel toast={c.toast} />}
 
       {tab === "business" && (
         <section className="card3d p-5">
