@@ -68,18 +68,21 @@ async function listDbVersions() {
       || b.pathname.localeCompare(a.pathname));
 }
 
-/* جلب إصدار واحد بكل الطرق الممكنة: الرابط العام، رابط التنزيل، ثم
-   قراءة موثّقة برمز التخزين (تعمل حتى لو صار المتجر خاصاً أو رفضت
-   شبكة التوصيل القراءة العامة). مهلة صارمة لكل محاولة حتى لا يعلّق
-   الطلب كله خلف جلب ميت. */
+/* آخر قائمة إصدارات قرأناها في هذه النسخة الدافئة: التنظيف بعد الرفع
+   يستخدمها بدل list() إضافية — عمليات التخزين المتقدمة محدودة شهرياً
+   على الخطة المجانية (2000) وتجاوزها يحظر المتجر كله. */
+let lastKnownVersions: Array<{ url: string; pathname: string; uploadedAt: Date | string }> = [];
+
+/* جلب إصدار واحد بأقل عمليات ممكنة: الرابط العام أولاً، وعند الفشل
+   فقط رابط التنزيل ثم قراءة موثّقة برمز التخزين. مهلة صارمة لكل
+   محاولة. حظر المتجر (تجاوز حدود الخطة المجانية) يُكشف فوراً من نص
+   الرد فلا نهدر محاولات على بقية الإصدارات. */
 async function fetchDbVersion(version: { url: string; downloadUrl?: string }): Promise<Buffer> {
   const token = blobToken();
-  const bust = `khv=${Date.now()}`;
   const attempts: Array<{ url: string; headers?: Record<string, string> }> = [
     { url: version.url },
     ...(version.downloadUrl && version.downloadUrl !== version.url ? [{ url: version.downloadUrl }] : []),
     ...(token ? [{ url: version.url, headers: { authorization: `Bearer ${token}` } }] : []),
-    { url: version.url + (version.url.includes("?") ? "&" : "?") + bust },
   ];
   const statuses: string[] = [];
   for (const attempt of attempts) {
@@ -90,8 +93,15 @@ async function fetchDbVersion(version: { url: string; downloadUrl?: string }): P
         signal: AbortSignal.timeout(15000),
       });
       if (res.ok) return Buffer.from(await res.arrayBuffer());
+      if (res.status === 403) {
+        const body = await res.text().catch(() => "");
+        if (/store is blocked/i.test(body)) {
+          throw new Error("STORE_BLOCKED");
+        }
+      }
       statuses.push(String(res.status));
     } catch (e: any) {
+      if (e?.message === "STORE_BLOCKED") throw e;
       statuses.push(e?.name === "TimeoutError" ? "timeout" : "network");
     }
   }
@@ -100,6 +110,7 @@ async function fetchDbVersion(version: { url: string; downloadUrl?: string }): P
 
 async function downloadDbFile(path: string): Promise<boolean> {
   const versions = await listDbVersions();
+  lastKnownVersions = versions;
   if (!versions.length) return false;
   /* الأحدث أولاً، وإن تعذّر جلبه أو فكّ تشفيره (حذفه تنظيف متزامن،
      أو تلف، أو رفض مؤقت) نرجع للإصدار الذي قبله بدل إسقاط التطبيق
@@ -116,11 +127,22 @@ async function downloadDbFile(path: string): Promise<boolean> {
       writeFileSync(path, plain);
       return true;
     } catch (e: any) {
+      if (e?.message === "STORE_BLOCKED") {
+        throw new Error(
+          "تخزين قاعدة البيانات محظور مؤقتاً من مزوّد الاستضافة لتجاوز حدود الخطة المجانية — "
+          + "البيانات محفوظة كما هي ولم تُفقد، والدخول يعود عند رفع الحظر أو نقل التخزين",
+        );
+      }
       failures.push(String(e?.message || e).slice(0, 60));
     }
   }
+  const newest = versions[0];
+  let host = "";
+  try { host = new URL(newest?.url || "").host; } catch { /* رابط غير صالح */ }
   throw new Error(
-    `تعذّر تحميل قاعدة البيانات من التخزين (إصدارات: ${versions.length}، آخر الأخطاء: ${failures.slice(0, 3).join("؛ ")})`,
+    `تعذّر تحميل قاعدة البيانات من التخزين (إصدارات: ${versions.length}، المضيف: ${host}، `
+    + `أحدث إصدار: ${newest?.pathname || "-"} بحجم ${newest?.size ?? "-"} بتاريخ ${newest ? new Date(newest.uploadedAt).toISOString() : "-"}، `
+    + `آخر الأخطاء: ${failures.slice(0, 2).join("؛ ")})`,
   );
 }
 async function uploadDbFile(path: string) {
@@ -134,21 +156,22 @@ async function uploadDbFile(path: string) {
      وقبل حذف أي إصدار أقدم — إن تعذّرت قراءته يفشل الحفظ صراحة فيبقى
      طلب العميل في صندوق المزامنة، ولا تُمسّ الإصدارات السابقة. */
   let verified = false;
-  for (let i = 0; i < 3 && !verified; i++) {
+  for (let i = 0; i < 2 && !verified; i++) {
     try {
       decryptDb(await fetchDbVersion({ url: uploaded.url, downloadUrl: uploaded.downloadUrl }));
       verified = true;
-    } catch {
-      await new Promise((r) => setTimeout(r, 700 * (i + 1)));
+    } catch (e: any) {
+      if (e?.message === "STORE_BLOCKED") throw e;
+      await new Promise((r) => setTimeout(r, 700));
     }
   }
   if (!verified) throw new Error("تعذّر التحقق من حفظ قاعدة البيانات في التخزين — لم يُحذف أي إصدار سابق");
-  // تنظيف الإصدارات القديمة: إبقاء أحدث 5، وعدم حذف أي إصدار أحدث من
-  // 15 دقيقة حتى لا يختفي إصدار يقرأه طلب متزامن الآن (أفضل جهد)
+  /* تنظيف الإصدارات القديمة من القائمة المعروفة أصلاً (بلا list جديدة):
+     إبقاء أحدث 5، وعدم حذف إصدار أحدث من 15 دقيقة حتى لا يختفي إصدار
+     يقرأه طلب متزامن الآن (أفضل جهد) */
   try {
-    const versions = await listDbVersions();
     const cutoff = Date.now() - 15 * 60_000;
-    const stale = versions.slice(5).filter((b) => new Date(b.uploadedAt).getTime() < cutoff);
+    const stale = lastKnownVersions.slice(4).filter((b) => new Date(b.uploadedAt).getTime() < cutoff);
     if (stale.length) await del(stale.map((b) => b.url));
   } catch { /* التنظيف لا يعطّل الحفظ */ }
 }
