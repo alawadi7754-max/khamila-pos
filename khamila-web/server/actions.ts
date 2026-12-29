@@ -1,6 +1,6 @@
-import { defineAction, z, type ActionsModule, type Ctx } from "./sdk-shim.js";
+import { defineAction, z, type ActionsModule, type Ctx } from "@hatch/space-sdk";
 import { asc, desc, eq } from "drizzle-orm";
-import * as schema from "./schema.js";
+import * as schema from "./schema";
 
 const anyRes = z.any();
 const loose = <T extends Record<string, z.ZodType>>(shape: T) => z.looseObject(shape);
@@ -937,7 +937,7 @@ export const Actions = {
       const db = ctx.db<typeof schema>();
       const users = await db.select().from(schema.users);
       const s = await getSettings(ctx);
-      return { needsSetup: users.length === 0, businessName: s.businessName, phone: s.phone, appVersion: "2026.12.27-10" };
+      return { needsSetup: users.length === 0, businessName: s.businessName, phone: s.phone, appVersion: "2026.12.29-3" };
     },
   }),
 
@@ -2899,8 +2899,20 @@ ${args.image ? "عند وجود صورة موديل حلّلها بأقسام و
         [schema.supplierPayments, d.supplierPayments || []], [schema.purchases, d.purchases || []],
         [schema.suppliers, d.suppliers || []], [schema.closings, d.closings || []],
       ];
+      /* رموز بوابات المتاجر ورابط الكتالوج لا تخرج في النسخة الاحتياطية
+         (تُحجب من الحالة العامة) — تُحفظ من القاعدة الحالية وتُعاد
+         لمتاجرها بعد الاستعادة حتى لا يموت دخول المتاجر بالاستعادة. */
+      const prevStores = await db.select().from(schema.stores);
+      const storeSecrets = new Map(prevStores.map((s) => [s.id, {
+        portalCodeHash: s.portalCodeHash, portalCodeSalt: s.portalCodeSalt,
+        portalCodeSetAt: s.portalCodeSetAt, shareToken: s.shareToken,
+      }]));
+      const storeSecretsByName = new Map(prevStores.map((s) => [s.name.trim(), {
+        portalCodeHash: s.portalCodeHash, portalCodeSalt: s.portalCodeSalt,
+        portalCodeSetAt: s.portalCodeSetAt, shareToken: s.shareToken,
+      }]));
       for (const [table] of tables) await db.delete(table);
-      const dateFields = ["createdAt", "updatedAt", "lastLoginAt", "lastSeenAt"];
+      const dateFields = ["createdAt", "updatedAt", "lastLoginAt", "lastSeenAt", "portalCodeSetAt"];
       for (const [table, rows] of [...tables].reverse()) {
         for (const row of rows) {
           const clean: Record<string, unknown> = {};
@@ -2912,7 +2924,19 @@ ${args.image ? "عند وجود صورة موديل حلّلها بأقسام و
             if (["measurements", "usualAdditions", "payload", "extraImages", "versions", "summary"].includes(k)) {
               clean[k] = typeof v === "string" ? v : JSON.stringify(v ?? {});
             } else if (dateFields.includes(k) && typeof v === "string") clean[k] = new Date(v);
+            else if (typeof v === "boolean") clean[k] = v ? 1 : 0;
             else clean[k] = v;
+          }
+          if (table === schema.stores) {
+            const sec = storeSecrets.get(Number(clean.id))
+              || storeSecretsByName.get(String(clean.name || "").trim());
+            if (sec) {
+              if (!clean.portalCodeHash) clean.portalCodeHash = sec.portalCodeHash;
+              if (!clean.portalCodeSalt) clean.portalCodeSalt = sec.portalCodeSalt;
+              if (!clean.portalCodeSetAt) clean.portalCodeSetAt = sec.portalCodeSetAt;
+              if (!clean.shareToken) clean.shareToken = sec.shareToken;
+            }
+            delete clean.hasPortalCode;
           }
           try { await db.insert(table).values(clean); } catch { /* skip incompatible row */ }
         }
@@ -3055,6 +3079,417 @@ ${args.image ? "عند وجود صورة موديل حلّلها بأقسام و
         ].filter(Boolean).join("\n");
         return { text, total, ai: false };
       }
+    },
+  }),
+
+  reconcileLocalState: defineAction({
+    description: "مصالحة بيانات الجهاز مع الخادم بعد نقل التخزين: دمج السجلات الموجودة على جهاز المدير وغير الموجودة على الخادم بمفاتيحها الطبيعية (رقم الفاتورة/جوال العميلة/اسم المتجر) دون حذف أي سجل خادمي ودون استبدال الأحدث بالأقدم، ثم إعادة الحالة المدمجة كاملة.",
+    request: loose({ actorId: z.number(), data: z.record(z.string(), z.any()) }),
+    response: anyRes,
+    async handler(ctx, args) {
+      const actor = await requireActor(ctx, args, "export_data");
+      const db = ctx.db<typeof schema>();
+      const d: any = args.data || {};
+      const counts: Record<string, number> = {};
+      const bump = (k: string) => { counts[k] = (counts[k] || 0) + 1; };
+      const dt = (v: any) => { const t = v ? new Date(v) : new Date(); return isNaN(t.getTime()) ? new Date() : t; };
+      const nv = (v: any, f = 0) => { const n = Number(v); return Number.isFinite(n) ? n : f; };
+      const sv = (v: any) => String(v ?? "");
+      const js = (v: any, f: any) => typeof v === "string" ? v : JSON.stringify(v ?? f);
+      async function saveImage(key: any, dataUrl: any) {
+        if (!key || typeof dataUrl !== "string") return;
+        const m = /^data:([^;]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+        if (!m || m[2]!.length > 8_000_000) return;
+        const bin = atob(m[2]!);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        try { await ctx.blobs.put(String(key), bytes, { contentType: m[1] }); } catch { /* الصورة تبقى على الجهاز */ }
+      }
+      const newer = (local: any, server: any) =>
+        dt(local?.updatedAt).getTime() > dt(server?.updatedAt).getTime() + 1000;
+
+      /* الفروع والعملاء والمتاجر أولاً لبناء خرائط المعرّفات */
+      const branchMap = new Map<number, number>();
+      const serverBranches = await db.select().from(schema.branches);
+      for (const b of d.branches || []) {
+        const ex = serverBranches.find((x) => x.name === b.name);
+        if (ex) { branchMap.set(b.id, ex.id); continue; }
+        const [row] = await db.insert(schema.branches).values({
+          name: sv(b.name) || "فرع", active: b.active === false ? 0 : 1, createdAt: dt(b.createdAt),
+        }).returning();
+        if (row) { branchMap.set(b.id, row.id); serverBranches.push(row); bump("branches"); }
+      }
+      const customerMap = new Map<number, number>();
+      const serverCustomers = await db.select().from(schema.customers);
+      for (const c of d.customers || []) {
+        const phone = normPhone(sv(c.phone));
+        if (!phone) continue;
+        const ex = serverCustomers.find((x) => normPhone(x.phone) === phone);
+        if (ex) {
+          customerMap.set(c.id, ex.id);
+          if (newer(c, ex)) {
+            await db.update(schema.customers).set({
+              name: sv(c.name) || ex.name, notes: sv(c.notes),
+              measurements: js(c.measurements, {}), usualAdditions: js(c.usualAdditions, []),
+              updatedAt: dt(c.updatedAt),
+            }).where(eq(schema.customers.id, ex.id));
+            bump("customersUpdated");
+          }
+          continue;
+        }
+        const [row] = await db.insert(schema.customers).values({
+          name: sv(c.name), phone, notes: sv(c.notes),
+          measurements: js(c.measurements, {}), usualAdditions: js(c.usualAdditions, []),
+          createdAt: dt(c.createdAt), updatedAt: dt(c.updatedAt),
+        }).returning();
+        if (row) { customerMap.set(c.id, row.id); serverCustomers.push(row); bump("customers"); }
+      }
+      for (const h of d.measurementHistory || []) {
+        const cid = customerMap.get(h.customerId);
+        if (!cid) continue;
+        const all = await db.select().from(schema.measurementHistory)
+          .where(eq(schema.measurementHistory.customerId, cid));
+        const key = `${dt(h.createdAt).getTime()}|${js(h.measurements, {})}`;
+        if (all.some((x) => `${dt(x.createdAt).getTime()}|${x.measurements}` === key)) continue;
+        await db.insert(schema.measurementHistory).values({
+          customerId: cid, measurements: js(h.measurements, {}), source: sv(h.source),
+          createdAt: dt(h.createdAt),
+        });
+        bump("measurementHistory");
+      }
+      const storeMap = new Map<number, number>();
+      const serverStores = await db.select().from(schema.stores);
+      for (const s of d.stores || []) {
+        const name = sv(s.name).trim();
+        if (!name) continue;
+        const ex = serverStores.find((x) => x.name.trim() === name
+          && (!s.phone || !x.phone || normPhone(x.phone) === normPhone(sv(s.phone))));
+        if (ex) {
+          storeMap.set(s.id, ex.id);
+          const fill: Record<string, unknown> = {};
+          if (!ex.phone && s.phone) fill.phone = sv(s.phone);
+          if (!ex.manager && s.manager) fill.manager = sv(s.manager);
+          if (!ex.notes && s.notes) fill.notes = sv(s.notes);
+          if (!ex.logoBlob && s.logoBlob) fill.logoBlob = sv(s.logoBlob);
+          if (Object.keys(fill).length)
+            await db.update(schema.stores).set(fill).where(eq(schema.stores.id, ex.id));
+          await saveImage(s.logoBlob, s._imageDataUrl);
+          continue;
+        }
+        const [row] = await db.insert(schema.stores).values({
+          name, phone: sv(s.phone), manager: sv(s.manager), notes: sv(s.notes),
+          status: sv(s.status) || "active", logoBlob: s.logoBlob ? sv(s.logoBlob) : null,
+          shareShowPrice: s.shareShowPrice ? 1 : 0, createdAt: dt(s.createdAt),
+        }).returning();
+        if (row) { storeMap.set(s.id, row.id); serverStores.push(row); bump("stores"); }
+        await saveImage(s.logoBlob, s._imageDataUrl);
+      }
+      const modelMap = new Map<number, number>();
+      const serverModels = await db.select().from(schema.models);
+      for (const m of d.models || []) {
+        const sid = storeMap.get(m.storeId);
+        if (!sid) continue;
+        const ex = serverModels.find((x) => x.storeId === sid
+          && ((m.sku && x.sku === m.sku) || x.name === m.name));
+        const values = {
+          storeId: sid, name: sv(m.name), sku: sv(m.sku), description: sv(m.description),
+          fabric: sv(m.fabric), color: sv(m.color), cut: sv(m.cut), sleeve: sv(m.sleeve),
+          cloosh: sv(m.cloosh), additions: sv(m.additions), fabricQty: nv(m.fabricQty),
+          basePrice: nv(m.basePrice), notes: sv(m.notes),
+          imageBlob: m.imageBlob ? sv(m.imageBlob) : null,
+          extraImages: js(m.extraImages, []), versions: js(m.versions, []),
+          updatedAt: dt(m.updatedAt),
+        };
+        if (ex) {
+          modelMap.set(m.id, ex.id);
+          if (newer(m, ex)) {
+            await db.update(schema.models).set(values).where(eq(schema.models.id, ex.id));
+            bump("modelsUpdated");
+          }
+        } else {
+          const [row] = await db.insert(schema.models).values({
+            ...values, createdAt: dt(m.createdAt),
+          }).returning();
+          if (row) { modelMap.set(m.id, row.id); serverModels.push(row); bump("models"); }
+        }
+        await saveImage(m.imageBlob, m._imageDataUrl);
+      }
+
+      /* الفواتير برقمها الطبيعي مع حفظ الباركود ورمز المتابعة كما هي */
+      const invoiceMap = new Map<number, number>();
+      const serverInvoices = await db.select().from(schema.invoices);
+      const usedBarcode = new Set(serverInvoices.map((i) => i.barcode));
+      const usedToken = new Set(serverInvoices.map((i) => i.trackingToken));
+      for (const inv of d.invoices || []) {
+        const number = sv(inv.number).trim();
+        if (!number || !(inv.id > 0)) continue;
+        const ex = serverInvoices.find((x) => x.number === number)
+          || (inv.barcode ? serverInvoices.find((x) => x.barcode === inv.barcode) : undefined);
+        if (ex) {
+          invoiceMap.set(inv.id, ex.id);
+          if (newer(inv, ex)) {
+            await db.update(schema.invoices).set({
+              customerName: sv(inv.customerName), phone: sv(inv.phone), dueDate: sv(inv.dueDate),
+              subtotal: nv(inv.subtotal), discount: nv(inv.discount), taxAmount: nv(inv.taxAmount),
+              total: nv(inv.total), paid: nv(inv.paid), remaining: nv(inv.remaining),
+              productionStatus: sv(inv.productionStatus) || ex.productionStatus,
+              receiptStatus: sv(inv.receiptStatus) || ex.receiptStatus,
+              paymentStatus: sv(inv.paymentStatus) || ex.paymentStatus,
+              payload: js(inv.payload, {}), cancelled: inv.cancelled ? 1 : 0,
+              updatedAt: dt(inv.updatedAt),
+            }).where(eq(schema.invoices.id, ex.id));
+            bump("invoicesUpdated");
+          }
+          continue;
+        }
+        let barcode = sv(inv.barcode) || `KH${Date.now()}${Math.floor(Math.random() * 90 + 10)}`;
+        if (usedBarcode.has(barcode)) barcode = `${barcode}-${Math.floor(Math.random() * 9000 + 1000)}`;
+        let token = sv(inv.trackingToken) || randomUUID().replace(/-/g, "");
+        if (usedToken.has(token)) token = randomUUID().replace(/-/g, "");
+        const payload: any = typeof inv.payload === "object" && inv.payload ? { ...inv.payload } : parse(inv.payload, {});
+        if (payload.modelSnapshot?._imageDataUrl) {
+          await saveImage(payload.modelSnapshot.imageBlob, payload.modelSnapshot._imageDataUrl);
+          delete payload.modelSnapshot._imageDataUrl;
+        }
+        const [row] = await db.insert(schema.invoices).values({
+          number, type: sv(inv.type) || "tailoring",
+          customerId: inv.customerId ? customerMap.get(inv.customerId) ?? null : null,
+          customerName: sv(inv.customerName), phone: sv(inv.phone),
+          storeId: inv.storeId ? storeMap.get(inv.storeId) ?? null : null,
+          modelId: inv.modelId ? modelMap.get(inv.modelId) ?? null : null,
+          branchId: inv.branchId ? branchMap.get(inv.branchId) ?? null : actor.branchId ?? null,
+          employee: sv(inv.employee), subtotal: nv(inv.subtotal), discount: nv(inv.discount),
+          taxAmount: nv(inv.taxAmount), total: nv(inv.total), paid: nv(inv.paid),
+          remaining: nv(inv.remaining),
+          productionStatus: sv(inv.productionStatus) || "in_progress",
+          receiptStatus: sv(inv.receiptStatus) || "not_received",
+          paymentStatus: sv(inv.paymentStatus) || "unpaid",
+          barcode, trackingToken: token, dueDate: sv(inv.dueDate),
+          payload: JSON.stringify(payload), cancelled: inv.cancelled ? 1 : 0,
+          createdAt: dt(inv.createdAt), updatedAt: dt(inv.updatedAt),
+        }).returning();
+        if (row) {
+          invoiceMap.set(inv.id, row.id); serverInvoices.push(row);
+          usedBarcode.add(barcode); usedToken.add(token); bump("invoices");
+        }
+      }
+      /* الدفعات: مطابقة بعدد النسخ حتى لا تضيع دفعة مكررة المبلغ والوقت */
+      const serverPayments = await db.select().from(schema.payments);
+      const payCount = new Map<string, number>();
+      for (const p of serverPayments) {
+        const k = `${p.invoiceId}|${p.cash}|${p.card}|${dt(p.createdAt).getTime()}`;
+        payCount.set(k, (payCount.get(k) || 0) + 1);
+      }
+      for (const p of d.payments || []) {
+        const iid = invoiceMap.get(p.invoiceId);
+        if (!iid) continue;
+        const k = `${iid}|${nv(p.cash)}|${nv(p.card)}|${dt(p.createdAt).getTime()}`;
+        const have = payCount.get(k) || 0;
+        if (have > 0) { payCount.set(k, have - 1); continue; }
+        await db.insert(schema.payments).values({
+          invoiceId: iid, cash: nv(p.cash), card: nv(p.card),
+          employee: sv(p.employee), createdAt: dt(p.createdAt),
+        });
+        bump("payments");
+      }
+
+      const itemMap = new Map<number, number>();
+      const serverItems = await db.select().from(schema.inventoryItems);
+      for (const it of d.inventory || []) {
+        const sid = it.storeId ? storeMap.get(it.storeId) ?? null : null;
+        const ex = serverItems.find((x) => x.name === it.name && x.code === sv(it.code)
+          && x.ownerType === sv(it.ownerType || "workshop") && (x.storeId ?? null) === sid);
+        if (ex) { itemMap.set(it.id, ex.id); continue; }
+        const [row] = await db.insert(schema.inventoryItems).values({
+          ownerType: sv(it.ownerType) || "workshop", storeId: sid, name: sv(it.name),
+          code: sv(it.code), type: sv(it.type), color: sv(it.color), width: sv(it.width),
+          unit: sv(it.unit) || "متر", qty: nv(it.qty), minQty: nv(it.minQty),
+          supplierName: sv(it.supplierName), purchasePrice: nv(it.purchasePrice),
+          lastSupply: sv(it.lastSupply), location: sv(it.location), notes: sv(it.notes),
+          createdAt: dt(it.createdAt),
+        }).returning();
+        if (row) { itemMap.set(it.id, row.id); serverItems.push(row); bump("inventory"); }
+      }
+      const serverMoves = await db.select().from(schema.stockMovements);
+      for (const mv of d.movements || []) {
+        const iid = itemMap.get(mv.itemId);
+        if (!iid) continue;
+        const invId = mv.invoiceId ? invoiceMap.get(mv.invoiceId) ?? null : null;
+        const key = `${iid}|${mv.kind}|${nv(mv.qty)}|${dt(mv.createdAt).getTime()}|${invId ?? ""}`;
+        if (serverMoves.some((x) => `${x.itemId}|${x.kind}|${x.qty}|${dt(x.createdAt).getTime()}|${x.invoiceId ?? ""}` === key)) continue;
+        try {
+          const [row] = await db.insert(schema.stockMovements).values({
+            itemId: iid, kind: sv(mv.kind), qty: nv(mv.qty), reason: sv(mv.reason),
+            invoiceId: invId, actor: sv(mv.actor), createdAt: dt(mv.createdAt),
+          }).returning();
+          if (row) { serverMoves.push(row); bump("movements"); }
+        } catch { /* قيد فريد: الحركة موجودة */ }
+      }
+
+      const serverExpenses = await db.select().from(schema.expenses);
+      for (const e of d.expenses || []) {
+        const key = `${e.name}|${nv(e.amount)}|${sv(e.date)}|${dt(e.createdAt).getTime()}`;
+        if (serverExpenses.some((x) => `${x.name}|${x.amount}|${x.date}|${dt(x.createdAt).getTime()}` === key)) continue;
+        const [row] = await db.insert(schema.expenses).values({
+          name: sv(e.name), category: sv(e.category) || "أخرى", amount: nv(e.amount),
+          date: sv(e.date), method: sv(e.method) || "cash", beneficiary: sv(e.beneficiary),
+          employee: sv(e.employee), description: sv(e.description),
+          receiptBlob: e.receiptBlob ? sv(e.receiptBlob) : null, createdAt: dt(e.createdAt),
+        }).returning();
+        if (row) { serverExpenses.push(row); bump("expenses"); }
+        await saveImage(e.receiptBlob, e._imageDataUrl);
+      }
+      const staffMap = new Map<number, number>();
+      const serverStaff = await db.select().from(schema.staff);
+      for (const s of d.staff || []) {
+        const ex = serverStaff.find((x) => x.name === s.name
+          && (!s.phone || !x.phone || normPhone(x.phone) === normPhone(sv(s.phone))));
+        if (ex) { staffMap.set(s.id, ex.id); continue; }
+        const [row] = await db.insert(schema.staff).values({
+          name: sv(s.name), code: sv(s.code), phone: sv(s.phone), job: sv(s.job),
+          startDate: sv(s.startDate), salary: nv(s.salary), status: sv(s.status) || "active",
+          notes: sv(s.notes), createdAt: dt(s.createdAt),
+        }).returning();
+        if (row) { staffMap.set(s.id, row.id); serverStaff.push(row); bump("staff"); }
+      }
+      const serverStaffTx = await db.select().from(schema.staffTx);
+      for (const t of d.staffTx || []) {
+        const sid = staffMap.get(t.staffId);
+        if (!sid) continue;
+        const key = `${sid}|${t.kind}|${nv(t.amount)}|${sv(t.date)}|${dt(t.createdAt).getTime()}`;
+        if (serverStaffTx.some((x) => `${x.staffId}|${x.kind}|${x.amount}|${x.date}|${dt(x.createdAt).getTime()}` === key)) continue;
+        const [row] = await db.insert(schema.staffTx).values({
+          staffId: sid, kind: sv(t.kind), amount: nv(t.amount), method: sv(t.method) || "cash",
+          date: sv(t.date), notes: sv(t.notes), createdAt: dt(t.createdAt),
+        }).returning();
+        if (row) { serverStaffTx.push(row); bump("staffTx"); }
+      }
+      const supplierMap = new Map<number, number>();
+      const serverSuppliers = await db.select().from(schema.suppliers);
+      for (const s of d.suppliers || []) {
+        const ex = serverSuppliers.find((x) => x.name === s.name
+          && (!s.phone || !x.phone || normPhone(x.phone) === normPhone(sv(s.phone))));
+        if (ex) { supplierMap.set(s.id, ex.id); continue; }
+        const [row] = await db.insert(schema.suppliers).values({
+          name: sv(s.name), phone: sv(s.phone), company: sv(s.company),
+          goods: sv(s.goods), notes: sv(s.notes), createdAt: dt(s.createdAt),
+        }).returning();
+        if (row) { supplierMap.set(s.id, row.id); serverSuppliers.push(row); bump("suppliers"); }
+      }
+      const purchaseMap = new Map<number, number>();
+      const serverPurchases = await db.select().from(schema.purchases);
+      for (const p of d.purchases || []) {
+        const sid = supplierMap.get(p.supplierId);
+        if (!sid) continue;
+        const key = `${sid}|${sv(p.fabric)}|${nv(p.total)}|${sv(p.date)}|${dt(p.createdAt).getTime()}`;
+        const ex = serverPurchases.find((x) =>
+          `${x.supplierId}|${x.fabric}|${x.total}|${x.date}|${dt(x.createdAt).getTime()}` === key);
+        if (ex) { purchaseMap.set(p.id, ex.id); continue; }
+        const [row] = await db.insert(schema.purchases).values({
+          supplierId: sid, fabric: sv(p.fabric), qty: nv(p.qty),
+          pricePerMeter: nv(p.pricePerMeter), total: nv(p.total), paid: nv(p.paid),
+          remaining: nv(p.remaining), method: sv(p.method) || "cash",
+          invoiceNo: sv(p.invoiceNo), date: sv(p.date),
+          imageBlob: p.imageBlob ? sv(p.imageBlob) : null,
+          inventoryItemId: p.inventoryItemId ? itemMap.get(p.inventoryItemId) ?? null : null,
+          createdAt: dt(p.createdAt),
+        }).returning();
+        if (row) { purchaseMap.set(p.id, row.id); serverPurchases.push(row); bump("purchases"); }
+        await saveImage(p.imageBlob, p._imageDataUrl);
+      }
+      const serverSupPay = await db.select().from(schema.supplierPayments);
+      for (const p of d.supplierPayments || []) {
+        const sid = supplierMap.get(p.supplierId);
+        if (!sid) continue;
+        const pid = p.purchaseId ? purchaseMap.get(p.purchaseId) ?? null : null;
+        const key = `${sid}|${pid ?? ""}|${nv(p.amount)}|${dt(p.createdAt).getTime()}`;
+        if (serverSupPay.some((x) => `${x.supplierId}|${x.purchaseId ?? ""}|${x.amount}|${dt(x.createdAt).getTime()}` === key)) continue;
+        const [row] = await db.insert(schema.supplierPayments).values({
+          supplierId: sid, purchaseId: pid, amount: nv(p.amount),
+          method: sv(p.method) || "cash", createdAt: dt(p.createdAt),
+        }).returning();
+        if (row) { serverSupPay.push(row); bump("supplierPayments"); }
+      }
+      const serverClosings = await db.select().from(schema.closings);
+      for (const c of d.closings || []) {
+        if (serverClosings.some((x) => x.periodType === c.periodType && x.periodKey === c.periodKey)) continue;
+        const [row] = await db.insert(schema.closings).values({
+          periodType: sv(c.periodType), periodKey: sv(c.periodKey), summary: js(c.summary, {}),
+          status: sv(c.status) || "closed", actor: sv(c.actor),
+          reopenedReason: sv(c.reopenedReason), createdAt: dt(c.createdAt),
+        }).returning();
+        if (row) { serverClosings.push(row); bump("closings"); }
+      }
+      const serverSettlements = await db.select().from(schema.storeSettlements);
+      for (const s of d.settlements || []) {
+        const sid = storeMap.get(s.storeId);
+        if (!sid) continue;
+        const ex = (s.clientOpId && serverSettlements.find((x) => x.clientOpId === s.clientOpId))
+          || serverSettlements.find((x) => x.storeId === sid && x.amount === nv(s.amount)
+            && x.date === sv(s.date) && dt(x.createdAt).getTime() === dt(s.createdAt).getTime());
+        if (ex) continue;
+        try {
+          const [row] = await db.insert(schema.storeSettlements).values({
+            storeId: sid, amount: nv(s.amount), method: sv(s.method) || "cash",
+            date: sv(s.date), note: sv(s.note), employee: sv(s.employee),
+            clientOpId: sv(s.clientOpId), source: sv(s.source) || "admin",
+            verified: s.verified === false || s.verified === 0 ? 0 : 1,
+            upToInvoiceId: s.upToInvoiceId ? invoiceMap.get(s.upToInvoiceId) ?? null : null,
+            upToNumber: sv(s.upToNumber), ordersCount: Math.round(nv(s.ordersCount)),
+            periodFrom: sv(s.periodFrom), covered: js(s.covered, []),
+            createdAt: dt(s.createdAt),
+          }).returning();
+          if (row) { serverSettlements.push(row); bump("settlements"); }
+        } catch { /* قيد فريد على clientOpId: التسوية موجودة */ }
+      }
+      const serverAdvances = await db.select().from(schema.storeAdvances);
+      for (const a of d.advances || []) {
+        const sid = storeMap.get(a.storeId);
+        if (!sid) continue;
+        const key = `${sid}|${sv(a.name)}|${nv(a.amount)}|${sv(a.date)}|${dt(a.createdAt).getTime()}`;
+        if (serverAdvances.some((x) =>
+          `${x.storeId}|${x.name}|${x.amount}|${x.date}|${dt(x.createdAt).getTime()}` === key)) continue;
+        const [row] = await db.insert(schema.storeAdvances).values({
+          storeId: sid, name: sv(a.name), amount: nv(a.amount), paidAmount: nv(a.paidAmount),
+          date: sv(a.date), note: sv(a.note),
+          receiptBlob: a.receiptBlob ? sv(a.receiptBlob) : null,
+          employee: sv(a.employee), createdAt: dt(a.createdAt), updatedAt: dt(a.updatedAt),
+        }).returning();
+        if (row) { serverAdvances.push(row); bump("advances"); }
+        await saveImage(a.receiptBlob, a._imageDataUrl);
+      }
+      const serverWholesale = await db.select().from(schema.wholesaleDocs);
+      for (const w of d.wholesale || []) {
+        const number = sv(w.number).trim();
+        if (!number || serverWholesale.some((x) => x.number === number)) continue;
+        const [row] = await db.insert(schema.wholesaleDocs).values({
+          kind: sv(w.kind) || "invoice", number, customerName: sv(w.customerName),
+          phone: sv(w.phone), items: js(w.items, []), subtotal: nv(w.subtotal),
+          discount: nv(w.discount), taxAmount: nv(w.taxAmount), total: nv(w.total),
+          paid: nv(w.paid), remaining: nv(w.remaining),
+          prepDays: Math.round(nv(w.prepDays)), deliveryDate: sv(w.deliveryDate),
+          terms: sv(w.terms), body: sv(w.body), status: sv(w.status) || "active",
+          employee: sv(w.employee),
+          branchId: w.branchId ? branchMap.get(w.branchId) ?? null : null,
+          createdAt: dt(w.createdAt), updatedAt: dt(w.updatedAt),
+        }).returning();
+        if (row) { serverWholesale.push(row); bump("wholesale"); }
+      }
+      /* إعدادات جهاز المدير هي المرجع عند المصالحة (عدا الأسرار) */
+      if (d.settings && typeof d.settings === "object") {
+        for (const [k, v] of Object.entries(d.settings)) {
+          if (SECRET_SETTING_KEYS.includes(k) || ["invoiceLogoUrl", "hasWorkerCode", "_logoDataUrl"].includes(k)) continue;
+          const val = JSON.stringify(v);
+          const [ex] = await db.select().from(schema.settings).where(eq(schema.settings.k, k));
+          if (ex) { if (ex.v !== val) await db.update(schema.settings).set({ v: val }).where(eq(schema.settings.k, k)); }
+          else await db.insert(schema.settings).values({ k, v: val });
+        }
+        await saveImage(d.settings.invoiceLogoBlob, d.settings._logoDataUrl);
+      }
+      await audit(ctx, actor.displayName, "مصالحة بيانات الجهاز بعد نقل التخزين", "reconcile", "",
+        null, counts);
+      ctx.invalidateQueries();
+      return { ok: true, merged: counts, state: await fullState(ctx, actor) };
     },
   }),
 

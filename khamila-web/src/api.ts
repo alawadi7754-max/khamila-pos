@@ -220,10 +220,94 @@ export async function loadLocalState(userId: number): Promise<Any> {
   }
   return localStates.get(userId) || null;
 }
+/* حماية بيانات الجهاز عند نقل التخزين: إن كانت على الجهاز سجلات غير
+   موجودة على الخادم (فاتورة برقمها، متجر باسمه، موديل، عميلة بجوالها)
+   فلا تُستبدل الحالة المحلية بحالة الخادم أبداً قبل مصالحة ناجحة ترفع
+   الناقص إلى الخادم وتعيد الحالة المدمجة. فشل المصالحة يُبقي بيانات
+   الجهاز كما هي ويُعاد المحاولة مع كل جلب لاحق. */
+const reconciling = new Set<number>();
+function localOnlyCount(local: Any, server: Any): number {
+  if (!local || !server) return 0;
+  let n = 0;
+  const serverInvoices = new Set((server.invoices || []).map((i: Any) => i.number));
+  for (const i of local.invoices || [])
+    if (i.id > 0 && i.number && !serverInvoices.has(i.number)) n++;
+  const serverStores = new Set((server.stores || []).map((s: Any) => String(s.name || "").trim()));
+  for (const s of local.stores || [])
+    if (s.id > 0 && s.name && !serverStores.has(String(s.name).trim())) n++;
+  const storeName = (list: Any[], id: Any) =>
+    String((list || []).find((s: Any) => s.id === id)?.name || "").trim();
+  const serverModels = new Set((server.models || []).map((m: Any) =>
+    `${storeName(server.stores, m.storeId)}|${m.sku || m.name}`));
+  for (const m of local.models || [])
+    if (m.id > 0 && !serverModels.has(`${storeName(local.stores, m.storeId)}|${m.sku || m.name}`)) n++;
+  const norm = (p: Any) => String(p || "").replace(/[^\d]/g, "").replace(/^966/, "0");
+  const serverPhones = new Set((server.customers || []).map((c: Any) => norm(c.phone)));
+  for (const c of local.customers || [])
+    if (c.id > 0 && c.phone && !serverPhones.has(norm(c.phone))) n++;
+  const serverWholesale = new Set((server.wholesale || []).map((w: Any) => w.number));
+  for (const w of local.wholesale || [])
+    if (w.id > 0 && w.number && !serverWholesale.has(w.number)) n++;
+  return n;
+}
+function reconcilePayload(local: Any): Any {
+  const data = clone(local);
+  const attach = (row: Any, url: Any) => {
+    if (row && typeof url === "string" && url.startsWith("data:image/")) row._imageDataUrl = url;
+  };
+  for (const m of data.models || []) attach(m, m.imageUrl);
+  for (const s of data.stores || []) attach(s, s.logoUrl);
+  for (const e of data.expenses || []) attach(e, e.receiptUrl);
+  for (const p of data.purchases || []) attach(p, p.imageUrl);
+  for (const a of data.advances || []) attach(a, a.receiptUrl);
+  for (const i of data.invoices || []) {
+    const snap = i.payload?.modelSnapshot;
+    if (snap) attach(snap, snap.imageUrl);
+  }
+  if (data.settings && typeof data.settings.invoiceLogoUrl === "string"
+      && data.settings.invoiceLogoUrl.startsWith("data:image/"))
+    data.settings._logoDataUrl = data.settings.invoiceLogoUrl;
+  delete data.users; delete data.sessions; delete data.audit; delete data.notificationReads;
+  return data;
+}
+async function reconcileWithServer(userId: number, local: Any) {
+  if (reconciling.has(userId)) return;
+  reconciling.add(userId);
+  try {
+    const sid = sessionId();
+    if (!sid || String(sid).startsWith("offline:")) return;
+    const res: Any = await (raw as Any).reconcileLocalState({
+      actorId: userId, sessionId: sid, data: reconcilePayload(local),
+    });
+    if (res?.state) {
+      const next = applyCachedImages(clone(res.state));
+      localStates.set(userId, next);
+      persistState(userId);
+      notifyState();
+      void cacheStateImages(next, () => { persistState(userId); notifyState(); });
+      try {
+        window.dispatchEvent(new CustomEvent("khamila-synced", { detail: { count: 1 } }));
+      } catch { /* ignore */ }
+    }
+  } catch (e: Any) {
+    try {
+      window.dispatchEvent(new CustomEvent("khamila-sync-failed", {
+        detail: { label: "نقل بيانات الجهاز إلى التخزين الجديد", error: String(e?.message || "") },
+      }));
+    } catch { /* ignore */ }
+  } finally {
+    reconciling.delete(userId);
+  }
+}
 export function setServerState(userId: number, data: Any) {
   if (!data) return;
   const pendingMine = ops.some((o) => !PORTAL_ACTIONS.has(o.action) && (o.args as Any).actorId === userId);
   if (pendingMine && localStates.has(userId)) return;
+  const local = localStates.get(userId);
+  if (local && localOnlyCount(local, data) > 0) {
+    void reconcileWithServer(userId, local);
+    return;
+  }
   const next = applyCachedImages(clone(data));
   localStates.set(userId, next);
   persistState(userId);
@@ -1107,4 +1191,4 @@ export const api = new Proxy(raw, {
   },
 }) as typeof raw;
 
-export type { ApiRequest, ApiResponse } from "@hatch/space-sdk/client";
+export type { ApiRequest, ApiResponse } from "./shims/transport";

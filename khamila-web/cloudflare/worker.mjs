@@ -4,11 +4,11 @@
      مثبّت) عبر jsDelivr؛ الملفات الثنائية مجزأة base64 في dist/.chunks
      وتُجمَّع هنا. كل نشر: دفع المصدر+dist ثم تحديث DIST_SHA والإصدار
      هنا وتنفيذ واحد — فيصل التحديث للمثبّت تلقائياً عبر عامل الخدمة.
-   - البيانات: /api/* تُمرَّر لمشروع Vercel الحالي (نفس قاعدة البيانات).
-   - bootstrap: يُختم appVersion بإصدار الواجهة المنشورة. */
-const ORIGIN = "https://khamila-alawadi7754-3163.vercel.app";
-const APP_VERSION = "2026.12.27-10";
-const DIST_SHA = "413fa52f9efd8fd91cf9cba030d5a1e728628abc";
+   - البيانات (2026.12.29-3): /api/* تُنفَّذ هنا على Cloudflare D1
+     (مجاني) بنفس أكشنز خميلة — لا Vercel ولا Blob بعد نقل التخزين.
+     معالج الواجهة هذا يُستورد من worker-entry.mjs. */
+const APP_VERSION = "2026.12.29-3";
+const DIST_SHA = "dfc2d706381d7ab0baa61d84e0a6804a1ca4e108";
 const DIST = `https://cdn.jsdelivr.net/gh/alawadi7754-max/khamila-pos@${DIST_SHA}/khamila-web/dist`;
 const BIN = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
   mp4: "video/mp4", m4a: "audio/mp4", ico: "image/x-icon" };
@@ -53,34 +53,9 @@ async function serveBinary(pathname, ext, request) {
   return new Response(bytes, { headers: { ...headers, "content-length": String(bytes.length) } });
 }
 
-export default {
-  async fetch(request) {
+export async function handleFrontend(request) {
     const url = new URL(request.url);
     const path = url.pathname;
-
-    if (path.startsWith("/api/")) {
-      const init = { method: request.method, headers: request.headers,
-        body: ["GET", "HEAD"].includes(request.method) ? undefined : request.body,
-        redirect: "manual" };
-      let res;
-      try { res = await fetch(ORIGIN + path + url.search, init); }
-      catch { res = await fetch(ORIGIN + path + url.search, { ...init, duplex: "half" }); }
-      const headers = new Headers(res.headers);
-      headers.delete("content-encoding");
-      headers.delete("content-length");
-      if (path === "/api/action" && res.ok) {
-        const text = await res.text();
-        try {
-          const json = JSON.parse(text);
-          if (json?.result && typeof json.result === "object" && "appVersion" in json.result) {
-            json.result.appVersion = APP_VERSION;
-            return new Response(JSON.stringify(json), { status: res.status, headers });
-          }
-        } catch { /* ليست JSON */ }
-        return new Response(text, { status: res.status, headers });
-      }
-      return new Response(res.body, { status: res.status, headers });
-    }
 
     const ext = (path.split(".").pop() || "").toLowerCase();
     if (BIN[ext]) {
@@ -106,5 +81,6 @@ export default {
     else if (path.startsWith("/assets/"))
       headers.set("cache-control", "public, max-age=31536000, immutable");
     return new Response(res.body, { status: res.status, headers });
-  },
-};
+}
+
+export default { fetch: (request) => handleFrontend(request) };
