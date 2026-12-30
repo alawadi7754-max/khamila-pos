@@ -306,3 +306,52 @@ export const wholesaleDocs = sqliteTable("wholesale_docs", {
   createdAt: ts("created_at"),
   updatedAt: ts("updated_at"),
 });
+
+/* ربط سلة: كل متجر في خميلة يربط متجره في سلة بنفسه من بوابته (موافقته هو).
+   التوكنات خادمية فقط ولا تصل الواجهة أبداً. */
+export const sallaConnections = sqliteTable("salla_connections", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull().unique(),
+  merchantId: text("merchant_id").notNull().default(""),
+  merchantName: text("merchant_name").notNull().default(""),
+  storeUrl: text("store_url").notNull().default(""),
+  status: text("status").notNull().default("pending"), // pending | connected | disconnected | error
+  accessToken: text("access_token").notNull().default(""),
+  refreshToken: text("refresh_token").notNull().default(""),
+  tokenExpiresAt: integer("token_expires_at", { mode: "timestamp_ms" }),
+  scope: text("scope").notNull().default(""),
+  lastSyncAt: integer("last_sync_at", { mode: "timestamp_ms" }),
+  lastOrderAt: integer("last_order_at", { mode: "timestamp_ms" }),
+  lastError: text("last_error").notNull().default(""),
+  connectedAt: integer("connected_at", { mode: "timestamp_ms" }),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+/* صندوق أحداث سلة: كل إشعار/طلب يُحفظ خاماً قبل معالجته بمفتاح منع تكرار،
+   فلا يضيع طلب ولا يتسجل مرتين، والفاشل يبقى ظاهراً قابلاً لإعادة المعالجة. */
+export const sallaEvents = sqliteTable("salla_events", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id"),
+  merchantId: text("merchant_id").notNull().default(""),
+  event: text("event").notNull().default(""),
+  sallaOrderId: text("salla_order_id").notNull().default(""),
+  referenceId: text("reference_id").notNull().default(""),
+  dedupeKey: text("dedupe_key").notNull().unique(),
+  status: text("status").notNull().default("received"), // received | processed | duplicate | failed | ignored
+  invoiceIds: text("invoice_ids").notNull().default("[]"),
+  error: text("error").notNull().default(""),
+  payload: text("payload").notNull().default("{}"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});
+/* ربط منتج سلة بموديل خميلة لهذا المتجر (تلقائي برقم الموديل SKU أو يدوي) */
+export const sallaProductMap = sqliteTable("salla_product_map", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  storeId: integer("store_id").notNull(),
+  productId: text("product_id").notNull().default(""),
+  sku: text("sku").notNull().default(""),
+  productName: text("product_name").notNull().default(""),
+  modelId: integer("model_id"),
+  createdAt: ts("created_at"),
+  updatedAt: ts("updated_at"),
+});

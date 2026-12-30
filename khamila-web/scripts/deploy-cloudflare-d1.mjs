@@ -55,7 +55,7 @@ const code = `async () => {
     dbId = created.result.uuid;
   }
   const metadata = { main_module: "worker.js", compatibility_date: "2025-01-01",
-    bindings: [{ type: "d1", name: "DB", id: dbId }] };
+    bindings: [{ type: "d1", name: "DB", id: dbId }, { type: "ai", name: "AI" }] };
   const form = new FormData();
   form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
   form.append("worker.js", new Blob([workerCode], { type: "application/javascript+module" }), "worker.js");

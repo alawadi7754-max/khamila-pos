@@ -280,6 +280,13 @@ export function receiptLines(state: Any, inv: Any): { text: string; bold?: boole
     for (const i of p.additions || []) L.push({ text: isStore
       ? `${i.name}${i.details ? " — " + i.details : ""}`
       : `${i.name}${i.details ? " — " + i.details : ""}: ${fmt(i.price || 0, cur)}` });
+  if (p.source === "salla" && p.salla) {
+    L.push({ text: `طلب سلة رقم ${p.salla.referenceId}${p.salla.size ? ` — المقاس: ${p.salla.size}` : ""}`, bold: true, center: true });
+    for (const o of p.salla.options || []) L.push({ text: `${o.name}: ${o.value}` });
+    if (p.salla.orderNote) L.push({ text: `ملاحظات العميلة: ${p.salla.orderNote}` });
+    if (p.salla.itemNote) L.push({ text: `ملاحظة على المنتج: ${p.salla.itemNote}` });
+    if (p.needsReview) L.push({ text: "منتج سلة بانتظار الربط بموديل — السعر لم يُحدد بعد", bold: true });
+  }
   if (cfg.showNotes && p.notes) L.push({ text: `ملاحظات: ${p.notes}` });
   if (!isStore) {
     L.push({ text: "--------------------------------", center: true });

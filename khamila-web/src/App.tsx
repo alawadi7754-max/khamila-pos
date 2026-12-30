@@ -334,6 +334,195 @@ function WorkerView({ token, onExit }: Any) {
   );
 }
 
+/* خانة ربط سلة في بوابة المتجر: المتجر يربط حسابه في سلة بنفسه وبموافقته،
+   وبعدها كل طلب يصله في سلة يتسجل تلقائياً فاتورة في خانته بكل مواصفاته. */
+function SallaPortalView({ token, storeName, portalData }: { token: string; storeName: string; portalData: Any }) {
+  const [status, setStatus] = useState<Any>(null);
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const [mapChoice, setMapChoice] = useState<Any>({});
+  async function load() {
+    try { setStatus(await (api as Any).sallaPortalStatus({ token })); }
+    catch (e) { setError(errMsg(e)); }
+  }
+  useEffect(() => { void load(); }, [token]);
+  const conn = status?.connection || portalData?.salla || { status: "not_connected" };
+  const connected = conn.status === "connected";
+  async function connect() {
+    setBusy("connect"); setError(""); setMsg("");
+    try {
+      const r: Any = await (api as Any).sallaConnectStart({ token });
+      setMsg("سيفتح تصريح سلة الرسمي الآن — وافقي هناك بنفسك، وبعد الموافقة يرجع الربط لخانتك تلقائياً.");
+      window.open(r.authorizeUrl, "_blank");
+    } catch (e) { setError(errMsg(e)); }
+    setBusy("");
+  }
+  async function syncNow() {
+    setBusy("sync"); setError(""); setMsg("");
+    try {
+      const r: Any = await (api as Any).sallaSyncNow({ token });
+      setMsg(r.created > 0
+        ? `تمت المزامنة: سُجّل ${r.created} طلب جديد من سلة فواتير في خانة متجرك (${(r.numbers || []).join("، ")}).`
+        : `تمت المزامنة: فُحص ${r.checked} طلب في سلة، وكلها مسجلة عندك أصلاً — لا طلب ضائع ولا مكرر.`);
+      await load();
+    } catch (e) { setError(errMsg(e)); }
+    setBusy("");
+  }
+  async function disconnect() {
+    setBusy("disconnect"); setError(""); setMsg("");
+    try {
+      await (api as Any).sallaDisconnect({ token });
+      setConfirmDisconnect(false);
+      setMsg("فُصل ربط سلة. طلباتك المسجلة وفواتيرها باقية كما هي، ولن تصل طلبات جديدة حتى تربطي من جديد.");
+      await load();
+    } catch (e) { setError(errMsg(e)); }
+    setBusy("");
+  }
+  async function mapProduct(m: Any) {
+    const modelId = Number(mapChoice[m.id] || 0);
+    if (!modelId) { setError("اختاري الموديل المقابل لهذا المنتج أولاً"); return; }
+    setBusy(`map-${m.id}`); setError(""); setMsg("");
+    try {
+      const r: Any = await (api as Any).sallaMapProduct({ token, mapId: m.id, modelId });
+      setMsg(`رُبط منتج «${m.productName || m.sku}» بموديل «${r.modelName}»${r.repriced ? ` وسُعّرت ${r.repriced} فاتورة بانتظار الربط` : ""}. طلباته القادمة تُسجّل بهذا الموديل وسعره تلقائياً.`);
+      await load();
+    } catch (e) { setError(errMsg(e)); }
+    setBusy("");
+  }
+  const unmapped = (status?.productMap || []).filter((m: Any) => !m.modelId);
+  return (
+    <section className="card3d p-4 sm:p-5 pb-12 mt-2 flex-1 min-h-0 overflow-y-auto fade-up" aria-label="ربط متجرك في سلة">
+      <div className="ink-panel rounded-[22px] p-5">
+        <p className="serif-latin text-[11px] tracking-[.34em] text-[#CBE0D4]">SALLA</p>
+        <h2 className="font-bold text-2xl mt-1">ربط متجرك في سلة</h2>
+        <p className="text-white/70 text-sm mt-1.5 leading-relaxed">
+          اربطي حسابك في سلة بنفسك وبموافقتك أنت — لا يحتاج المشغل كلمة مرورك أبداً.
+          بعد الربط، كل طلب يصلك في سلة يتسجل تلقائياً في خانة متجرك «{storeName}» فاتورة كاملة:
+          المقاس والأزرار والطرحة وملاحظات العميلة وصورة الموديل واسمه ورقمه ورقم الطلب واسم العميلة وجوالها، كما وصلت في سلة تماماً.
+        </p>
+        <div className="flex flex-wrap gap-2 mt-4">
+          {connected
+            ? <span className="badge b-ok !text-sm !py-1.5">مربوط في سلة{conn.merchantName ? ` — ${conn.merchantName}` : ""}</span>
+            : conn.status === "pending"
+              ? <span className="badge b-warn !text-sm !py-1.5">بانتظار موافقتك في سلة</span>
+              : <span className="badge b-dim !text-sm !py-1.5">غير مربوط بعد</span>}
+          {status && <span className="badge b-gold !text-sm !py-1.5">{status.sallaOrdersCount} طلب من سلة مسجل</span>}
+          {status?.needsReviewCount > 0 && <span className="badge b-danger !text-sm !py-1.5">{status.needsReviewCount} بانتظار ربط منتج بموديل</span>}
+        </div>
+        {conn.lastSyncAt && <p className="text-xs text-white/60 mt-2.5">آخر مزامنة: {dateAr(conn.lastSyncAt)}{conn.lastOrderAt ? ` · آخر طلب وصل: ${dateAr(conn.lastOrderAt)}` : ""}</p>}
+        {conn.lastError && <p className="text-xs text-[#F2B8A0] mt-1.5">آخر تنبيه مزامنة: {conn.lastError}</p>}
+      </div>
+
+      {error && <p role="alert" className="mt-4 bg-[#fbeae6] text-[#B3402E] rounded-xl px-3 py-2.5 text-sm font-semibold">{error}</p>}
+      {msg && <p role="status" className="mt-4 bg-[#DFF0E4] text-[#1E7A52] rounded-xl px-3 py-2.5 text-sm font-semibold">{msg}</p>}
+
+      {!connected && (
+        <div className="mt-4 space-y-3">
+          <ol className="space-y-2 text-[15px] leading-relaxed">
+            <li><b>١.</b> اضغطي زر الربط بالأسفل، فيفتح تصريح سلة الرسمي.</li>
+            <li><b>٢.</b> سجّلي دخولك في سلة ووافقي على الربط بنفسك — الموافقة موافقتك أنت.</li>
+            <li><b>٣.</b> يرجع الربط تلقائياً لخانة متجرك هنا، وتبدأ طلبات سلة تتسجل فواتيرها وحدها دون أي إدخال يدوي.</li>
+          </ol>
+          <button type="button" className="btn btn-gold w-full !py-4 !text-lg" disabled={!!busy} onClick={connect}>
+            {busy === "connect" ? "جارٍ تجهيز رابط الربط…" : "ربط متجري في سلة بنفسي"}
+          </button>
+          <button type="button" className="btn btn-ghost w-full" disabled={!!busy} onClick={load}>تحققي من حالة الربط</button>
+          {!conn.appConfigured && (
+            <p className="text-sm text-[#68766D] bg-[#FFFFFF] border border-[#DCE4DE] rounded-xl p-3">
+              الربط يُفعَّل من المشغل مرة واحدة. إن ضغطتِ الزر وظهر أن التفعيل لم يتم بعد، أخبري المشغل وسيربطك فور تفعيله — وبعدها الربط بيدك أنت.
+            </p>
+          )}
+        </div>
+      )}
+
+      {connected && (
+        <div className="mt-4 space-y-3">
+          <div className="grid grid-cols-2 gap-2.5">
+            <button type="button" className="btn btn-gold !py-3.5" disabled={!!busy} onClick={syncNow}>
+              {busy === "sync" ? "جارٍ المزامنة…" : "مزامنة طلبات سلة الآن"}
+            </button>
+            <button type="button" className="btn btn-ghost !py-3.5" disabled={!!busy} onClick={load}>تحديث الحالة</button>
+          </div>
+          <p className="text-sm text-[#68766D] leading-relaxed">
+            الطلبات الجديدة تصل وحدها لحظة وصولها في سلة. زر المزامنة شبكة أمان إضافية:
+            يفحص طلبات سلة ويسجّل أي طلب فات إشعاره، دون تكرار أي طلب مسجل.
+          </p>
+          {confirmDisconnect ? (
+            <div className="flex flex-wrap items-center gap-2 bg-[#fbeae6] rounded-xl p-3">
+              <span className="font-bold text-[#B3402E] flex-1">فصل ربط سلة؟ تتوقف الطلبات الجديدة وتبقى فواتيرك المسجلة.</span>
+              <button type="button" className="btn btn-danger !min-h-[42px]" disabled={!!busy} onClick={disconnect}>نعم، افصلي الربط</button>
+              <button type="button" className="btn btn-ghost !min-h-[42px]" disabled={!!busy} onClick={() => setConfirmDisconnect(false)}>تراجع</button>
+            </div>
+          ) : (
+            <button type="button" className="btn btn-danger w-full" disabled={!!busy} onClick={() => setConfirmDisconnect(true)}>
+              فصل ربط سلة
+            </button>
+          )}
+        </div>
+      )}
+
+      {unmapped.length > 0 && (
+        <div className="mt-6">
+          <h3 className="font-bold text-lg">منتجات سلة بانتظار الربط بموديلاتك</h3>
+          <p className="text-sm text-[#68766D] mt-1">طلبات هذه المنتجات مسجلة بمواصفاتها كاملة، وربطها بموديل يضبط سعر تنفيذها. الربط مرة واحدة فقط.</p>
+          <ul className="space-y-2.5 mt-3">
+            {unmapped.map((m: Any) => (
+              <li key={m.id} className="rounded-2xl border border-[#DCE4DE] bg-[#FFFFFF] p-3.5">
+                <p className="font-bold">{m.productName || "منتج سلة"}{m.sku ? <span className="num text-sm text-[#68766D]"> · {m.sku}</span> : null}</p>
+                <div className="flex gap-2 mt-2.5">
+                  <select aria-label={`اختيار موديل مقابل لمنتج ${m.productName || m.sku}`} className="flex-1 min-w-0"
+                    value={mapChoice[m.id] || ""} onChange={(e) => setMapChoice({ ...mapChoice, [m.id]: e.target.value })}>
+                    <option value="">اختاري الموديل…</option>
+                    {(status.models || []).map((md: Any) => (
+                      <option key={md.id} value={md.id}>{md.name}{md.sku ? ` (${md.sku})` : ""}</option>
+                    ))}
+                  </select>
+                  <button type="button" className="btn btn-ink shrink-0" disabled={busy === `map-${m.id}`} onClick={() => mapProduct(m)}>
+                    اربطي
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {status?.recentOrders?.length > 0 && (
+        <div className="mt-6">
+          <h3 className="font-bold text-lg">أحدث طلبات سلة المسجلة في خانة متجرك</h3>
+          <ul className="space-y-2.5 mt-3">
+            {status.recentOrders.map((o: Any) => (
+              <li key={o.id} className="card3d p-3.5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-bold">{o.customerName} <span className="num text-sm text-[#68766D]">{o.number}</span></p>
+                    <p className="text-sm text-[#4A5A51]">{o.modelName} · طلب سلة <span className="num">{o.sallaReference}</span>{o.size ? ` · مقاس ${o.size}` : ""} · {dateAr(o.createdAt)}</p>
+                  </div>
+                  <span className="flex gap-1.5">
+                    {o.cancelled ? <span className="badge b-danger">ملغي في سلة</span>
+                      : o.printed ? <span className="badge b-ok">طُبعت</span> : <span className="badge b-danger">لم تُطبع</span>}
+                    {o.needsReview && !o.cancelled && <span className="badge b-warn">بانتظار ربط منتج</span>}
+                  </span>
+                </div>
+                {o.options?.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {o.options.map((op: Any, i: number) => (
+                      <span key={i} className="badge b-dim">{op.name}: {op.value}</span>
+                    ))}
+                  </div>
+                )}
+                {o.notes && <p className="kh-copyable text-sm bg-[#FFFFFF] rounded-xl p-2.5 mt-2"><b>ملاحظات العميلة:</b> {o.notes}</p>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function StorePortalView({ token, storeName, onExit }: { token: string; storeName: string; onExit: () => void }) {
   const [, setLocalTick] = useState(0);
   useEffect(() => {
@@ -371,12 +560,12 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
   const [confirmPay, setConfirmPay] = useState(false);
   const [payDone, setPayDone] = useState<Any>(null);
   const payOpRef = useRef("");
-  const [aiMsgs, setAiMsgs] = useState<Any[]>([{ role: "ai", text: "أنا مساعد خميلة AI في بوابتك: أساعدك في المقاسات بالإنش (أي مقاس، أصغر من 50 أو أكبر من 60)، وحالة طلباتك المتأخرة، وحسابك ودفعاتك، واختيار القماش والقصّة لموديلاتك. أجيب من بيانات متجرك فقط، والتقديرات تُؤكَّد بالمقاس الفعلي." }]);
+  const [aiMsgs, setAiMsgs] = useState<Any[]>([{ role: "ai", text: "أنا مساعد خميلة الذكي في بوابتك. اسأليني أي سؤال دون حصر: طلباتك وحسابك وموديلاتك وربط سلة من بيانات متجرك، والمقاسات بالإنش، والقماش والقصّة، والتسويق وإدارة متجرك، أو أي موضوع آخر — وأحلّل صورة موديل ترسلينها. التقديرات أذكر أساسها وتُؤكَّد بالمقاس الفعلي." }]);
   const [aiInput, setAiInput] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const [aiPhoto, setAiPhoto] = useState<Any>(null);
   // كل خانة تفتح شاشة كاملة لحالها، ولا تظهر الخانات الباقية إلا بالرجوع خطوة للخلف
-  const [view, setView] = useState<"home" | "ai" | "history" | "register" | "orders" | "pay">("home");
+  const [view, setView] = useState<"home" | "ai" | "history" | "register" | "orders" | "pay" | "salla">("home");
   const viewRef = useRef(view); viewRef.current = view;
   function openView(v: typeof view) {
     setView(v); window.scrollTo({ top: 0 });
@@ -555,6 +744,18 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                 </span>
                 <ChevronLeft size={22} className="text-[#0B5C46] shrink-0" />
               </button>
+              <button type="button" onClick={() => openView("salla")} aria-label="فتح ربط متجرك في سلة" className="portal-action">
+                <span className="pa-icon gold"><Store size={25} /></span>
+                <span className="flex-1 min-w-0">
+                  <span className="font-bold text-xl flex flex-wrap items-center gap-2">ربط متجرك في سلة
+                    {d.salla?.status === "connected"
+                      ? <span className="badge b-ok">مربوط — طلباتك تتسجل وحدها</span>
+                      : <span className="badge b-warn">اربطيه بنفسك بموافقتك</span>}
+                  </span>
+                  <span className="text-sm text-[#68766D]">كل طلب يصلك في سلة يتسجل فاتورة في خانة متجرك بكل مواصفاته تلقائياً</span>
+                </span>
+                <ChevronLeft size={22} className="text-[#0B5C46] shrink-0" />
+              </button>
               <div className="grid grid-cols-2 gap-3">
                 <button type="button" aria-label="فتح مساعد خميلة AI" onClick={() => openView("ai")}
                   className="btn btn-gold !min-h-[54px] !rounded-[18px] !text-base"><Sparkles size={19} /> مساعد AI</button>
@@ -568,7 +769,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                 <button type="button" onClick={goBack} aria-label="رجوع خطوة للخلف"
                   className="btn btn-ghost !min-h-[44px] !px-3.5 shrink-0"><ChevronRight size={18} /> رجوع</button>
                 <p className="font-bold text-lg truncate">
-                  {view === "ai" ? "مساعد خميلة AI" : view === "history" ? "سجل الدفعات وفترات الحساب"
+                  {view === "ai" ? "مساعد خميلة AI" : view === "salla" ? "ربط متجرك في سلة" : view === "history" ? "سجل الدفعات وفترات الحساب"
                     : view === "register" ? (formOpen ? (editId ? "تعديل طلبي" : "بيانات العميلة والمقاسات") : "تسجيل طلب جديد — موديلاتي")
                     : view === "orders" ? "طلباتي المسجلة" : "حسابي والدفع"}
                 </p>
@@ -578,7 +779,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
             {aiOpen && (
             <section className="card3d p-4 sm:p-5 mt-2 fade-up flex-1 min-h-0 flex flex-col" aria-label="مساعد خميلة AI">
               <h2 className="font-bold text-xl flex items-center gap-2"><Sparkles size={20} className="text-[#0B5C46]" /> مساعد خميلة AI</h2>
-              <p className="text-sm text-[#68766D] mt-1">مقاساتك وطلباتك المتأخرة وحسابك ونصائح القماش والقصّة — من بيانات متجرك فقط، مع أساس كل إجابة ودرجة ثقتها.</p>
+              <p className="text-sm text-[#68766D] mt-1">اسأليني أي سؤال دون حصر — طلباتك وحسابك من بيانات متجرك، وأي موضوع آخر بمعرفتي العامة، مع أساس كل إجابة ودرجة ثقتها.</p>
               <div className="flex flex-wrap gap-2 mt-3">
                 {["كم طلباتي هذا الشهر والشهر الماضي؟", "ما طلباتي المتأخرة؟", "كم المتبقي عليّ وكيف أدفع؟", "ما أكثر موديل طلباً وما الأقل؟", "كيف أسجّل طلباً جديداً؟", "ما أفضل قماش لعباية صيفية خفيفة لا يشفّ؟"].map((q) => (
                   <button key={q} type="button" className="chip" disabled={aiBusy} onClick={() => askStoreAi(q)}>{q}</button>
@@ -620,12 +821,14 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                 {aiBusy && <p className="text-sm text-[#68766D]">المساعد يفكّر…</p>}
               </div>
               <form className="flex gap-2 mt-3 shrink-0" onSubmit={(e) => { e.preventDefault(); askStoreAi(aiInput); }}>
-                <input {...FIELDS.storeAiAsk.question} aria-label="سؤال لمساعد خميلة" placeholder="اسألي عن مقاس، طلب متأخر، حسابك، قماش أو قصّة…" value={aiInput} onChange={(e) => setAiInput(e.target.value)} />
+                <input {...FIELDS.storeAiAsk.question} aria-label="سؤال لمساعد خميلة" placeholder="اسأليني أي سؤال…" value={aiInput} onChange={(e) => setAiInput(e.target.value)} />
                 <button type="submit" className="btn btn-gold shrink-0" disabled={aiBusy || !aiInput.trim()}>اسألي</button>
               </form>
             </section>
             )}
 
+
+            {view === "salla" && <SallaPortalView token={token} storeName={storeName} portalData={d} />}
 
             {historyOpen && (
             <section className="card3d p-4 sm:p-5 pb-12 mt-2 fade-up flex-1 min-h-0 overflow-y-auto" aria-label="سجل الدفعات وفترات الحساب">
@@ -818,7 +1021,9 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                           <div className="flex-1 min-w-0">
                             <div className="flex flex-wrap items-start justify-between gap-2">
                               <div>
-                                <p className="font-bold">{o.customerName} <span className="num text-sm text-[#68766D]">{o.number}</span></p>
+                                <p className="font-bold">{o.customerName} <span className="num text-sm text-[#68766D]">{o.number}</span>
+                                  {o.source === "salla" && <span className="badge b-gold mr-1.5">من سلة{o.salla?.referenceId ? ` · طلب ${o.salla.referenceId}` : ""}</span>}
+                                  {o.needsReview && <span className="badge b-warn mr-1.5">بانتظار ربط منتج بموديل</span>}</p>
                                 <p className="text-sm text-[#4A5A51]">{o.modelName} · {dateAr(o.createdAt)} · {PROD_AR[o.productionStatus] || o.productionStatus}</p>
                               </div>
                               <PrintDot payload={o} withTime />
@@ -852,7 +1057,7 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                           )
                         ) : (
                           <p className="flex items-center gap-1.5 text-sm font-bold text-[#1E7A52] mt-3">
-                            <Lock size={15} /> طُبع في المشغل — مقفل، لا تعديل ولا حذف. لأي تغيير تواصلي مع المشغل.
+                            <Lock size={15} /> {o.source === "salla" ? "طلب سلة مسجل تلقائياً بمواصفاته كما وصلت — لا تعديل ولا حذف من البوابة. لأي تغيير تواصلي مع المشغل." : "طُبع في المشغل — مقفل، لا تعديل ولا حذف. لأي تغيير تواصلي مع المشغل."}
                           </p>
                         )}
                       </li>
@@ -1265,7 +1470,7 @@ const NAV: [string, string, Any, string?][] = [
   ["settings", "الإعدادات", SettingsIcon],
 ];
 
-const APP_VERSION = "2026.12.30-2";
+const APP_VERSION = "2026.12.30-3";
 /* المقدمة عند الفتح الجديد فقط: علامة الجلسة تمنع إعادتها عند التحديث داخل
    التطبيق أو زر «تحديث الآن»، ونوع التنقل reload يغطي أول تحديث من نسخة أقدم.
    الإغلاق الكلي يمسح sessionStorage فتظهر المقدمة عند الفتح التالي. */

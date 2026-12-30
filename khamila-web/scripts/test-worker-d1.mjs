@@ -71,7 +71,7 @@ async function err(action, args, name) {
 
 /* البداية والدخول */
 let r = await ok("bootstrap", {});
-check("bootstrap needsSetup", r.needsSetup === true && r.appVersion === "2026.12.30-2", JSON.stringify(r));
+check("bootstrap needsSetup", r.needsSetup === true && r.appVersion === "2026.12.30-3", JSON.stringify(r));
 r = await ok("setupAdmin", { displayName: "مدير الاختبار", password: "admin-pass-1", device: "test" });
 const adminId = r.user.id; let sid = r.sessionId;
 check("setupAdmin session", !!sid && r.user.role === "super_admin");
@@ -145,8 +145,12 @@ r = await ok("updateStoreOrder", { token: portalToken, invoiceId: portalInvoiceI
 r = await ok("submitStoreOrder", { token: portalToken, modelId, customerName: "طلب حذف",
   measurements: {}, clientNumber: "KH-S-9002", clientBarcode: "KH90020002" });
 await ok("deleteStoreOrder", { token: portalToken, invoiceId: r.id });
-r = await ok("storeAiAsk", { token: portalToken, question: "كم طلب عندي وكم المتبقي؟" });
-check("storeAiAsk answers", typeof r.answer === "string" && r.answer.length > 5, JSON.stringify(r).slice(0, 200));
+r = await call("storeAiAsk", { token: portalToken, question: "كم طلب عندي وكم المتبقي؟" });
+/* محلياً لا ربط Workers AI في env الوهمية: إما إجابة أو رفض صادق AI_NOT_CONFIGURED؛
+   حياً الربط موجود في metadata النشر. */
+check("storeAiAsk answers or honest AI_NOT_CONFIGURED locally",
+  (typeof r.result?.answer === "string" && r.result.answer.length > 5) || /AI_NOT_CONFIGURED/.test(r.error || ""),
+  JSON.stringify(r).slice(0, 200));
 
 /* كاشير تفصيل وتعديلات ودفع وباركود ومتابعة */
 r = await ok("saveInvoice", { ...A(), type: "tailoring", customerId, customerName: "عميلة اختبار",
@@ -222,10 +226,14 @@ r = await ok("saveClosing", { ...A(), periodType: "daily", periodKey: "2026-12-2
 const closingId = r.id;
 await ok("reopenClosing", { ...A(), id: closingId, reason: "اختبار إعادة فتح" });
 await ok("markNotificationsRead", { ...A(), keys: ["late:1", "stock:1"] });
-r = await ok("aiAsk", { ...A(), question: "كم فاتورة عندي؟" });
-check("aiAsk answers from data", typeof (r.answer || r.text) === "string");
-r = await ok("aiExpert", { ...A(), question: "ما المقاس المناسب لطول 165 سم؟" });
-check("aiExpert answers", typeof (r.answer || r.text) === "string", JSON.stringify(r).slice(0, 200));
+r = await call("aiAsk", { ...A(), question: "كم فاتورة عندي؟" });
+check("aiAsk answers or honest AI_NOT_CONFIGURED locally",
+  typeof (r.result?.answer || r.result?.text) === "string" || /AI_NOT_CONFIGURED/.test(r.error || ""),
+  JSON.stringify(r).slice(0, 200));
+r = await call("aiExpert", { ...A(), question: "ما المقاس المناسب لطول 165 سم؟" });
+check("aiExpert answers or honest AI_NOT_CONFIGURED locally",
+  typeof (r.result?.answer || r.result?.text) === "string" || /AI_NOT_CONFIGURED/.test(r.error || ""),
+  JSON.stringify(r).slice(0, 200));
 await ok("aiFeedback", { ...A(), note: "إجابة مفيدة" });
 r = await ok("saveWholesaleDoc", { ...A(), kind: "invoice", customerName: "عميل جملة",
   items: [{ name: "عباية كلوش", qty: 10, price: 180 }], paid: 500 });
@@ -326,6 +334,20 @@ await ok("deleteStore", { actorId: adminId,
   sessionId: (await ok("login", { password: "admin-pass-9" })).sessionId, id: r.id });
 r = await ok("login", { password: "store-code-1" });
 check("store still logs in at end", r.kind === "store");
+
+/* مسارات سلة العامة: توقيع خاطئ يُرفض ولا يُسجَّل، وصفحة الرجوع ترد */
+{
+  const wh = await worker.fetch(new Request("https://khamila.test/salla/webhook", {
+    method: "POST", headers: { "content-type": "application/json", "x-salla-signature": "deadbeef" },
+    body: JSON.stringify({ event: "order.created", merchant: 999, data: { id: 1, reference_id: "T1" } }),
+  }), env);
+  check("salla webhook wrong signature rejected 401", wh.status === 401, String(wh.status));
+  const cb = await worker.fetch(new Request("https://khamila.test/salla/callback"), env);
+  const cbText = await cb.text();
+  check("salla callback page responds", cb.status === 400 && cbText.includes("خميلة"), String(cb.status));
+  const st = await call("sallaAdminStatus", { actorId: adminId, sessionId: (await ok("login", { password: "admin-pass-9" })).sessionId });
+  check("sallaAdminStatus responds", st.status === 200 && !!st.result?.config, JSON.stringify(st).slice(0, 200));
+}
 
 console.log(`\nالنتيجة: ${pass} ناجح، ${fail} فاشل`);
 if (failures.length) { console.log(failures.join("\n")); process.exit(1); }

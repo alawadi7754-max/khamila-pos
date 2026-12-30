@@ -479,6 +479,17 @@ export function InvoicePrint({ state, inv, size, copies }: Any) {
       {p.modelSnapshot?.imageUrl && <img src={p.modelSnapshot.imageUrl} alt={`صورة موديل ${p.modelSnapshot.name || ""}`} className="w-full max-h-64 object-cover rounded-lg my-3" loading="eager" />}
       {p.modelSnapshot?.name && <p className="text-center font-bold">{p.modelSnapshot.name}{p.modelSnapshot.sku ? <span className="num text-xs text-[#68766D]"> · {p.modelSnapshot.sku}</span> : null}</p>}
       {(p.modelSnapshot?.description || p.modelSnapshot?.notes) && <p className="kh-copyable text-center text-sm text-[#5c574f] mt-1">{p.modelSnapshot.description || p.modelSnapshot.notes}</p>}
+      {p.source === "salla" && p.salla && (
+        <div className="mt-2 border border-[#B9CFC2] rounded-lg p-2 text-xs space-y-1">
+          <p className="font-bold text-center">طلب سلة رقم <span className="num">{p.salla.referenceId}</span>{p.salla.size ? <> · المقاس: {p.salla.size}</> : null}</p>
+          {(p.salla.options || []).map((o: Any, i: number) => (
+            <div key={i} className="flex justify-between gap-2"><span className="text-[#68766D]">{o.name}</span><span className="font-semibold">{o.value}</span></div>
+          ))}
+          {p.salla.orderNote && <p className="kh-copyable bg-[#FFFFFF] rounded-lg p-1.5">ملاحظات العميلة: {p.salla.orderNote}</p>}
+          {p.salla.itemNote && <p className="kh-copyable bg-[#FFFFFF] rounded-lg p-1.5">ملاحظة على المنتج: {p.salla.itemNote}</p>}
+          {p.needsReview && <p className="font-bold text-[#B3402E]">منتج سلة بانتظار الربط بموديل — السعر لم يُحدد بعد</p>}
+        </div>
+      )}
       {order.map((k) => blocks[k])}
       {s.footerText && <p className="text-center text-[11px] text-[#68766D] mt-3">{s.footerText}</p>}
     </div>

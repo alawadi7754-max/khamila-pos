@@ -1194,6 +1194,15 @@ const ONLINE_ONLY: Record<string, string> = {
   linkGmail: "ربط Gmail يحتاج اتصالاً بالإنترنت",
   scanBarcode: "هذا الباركود غير موجود في بيانات الجهاز — تحقق من الاتصال أو من الكود",
   getTracking: "متابعة الطلب من جهاز آخر تحتاج اتصالاً بالإنترنت",
+  sallaPortalStatus: "حالة ربط سلة تحتاج اتصالاً بالإنترنت",
+  sallaConnectStart: "ربط سلة يحتاج اتصالاً بالإنترنت",
+  sallaSyncNow: "مزامنة طلبات سلة تحتاج اتصالاً بالإنترنت",
+  sallaDisconnect: "فصل ربط سلة يحتاج اتصالاً بالإنترنت",
+  sallaMapProduct: "ربط منتج سلة بموديل يحتاج اتصالاً بالإنترنت",
+  sallaAdminStatus: "حالة ربط سلة تحتاج اتصالاً بالإنترنت",
+  sallaAdminConfig: "حفظ بيانات تطبيق سلة يحتاج اتصالاً بالإنترنت",
+  sallaRetryEvent: "إعادة معالجة حدث سلة تحتاج اتصالاً بالإنترنت",
+  sallaSyncAll: "مزامنة متاجر سلة تحتاج اتصالاً بالإنترنت",
 };
 
 export const api = new Proxy(raw, {

@@ -226,14 +226,14 @@ export function computeNotifications(state: Any, can: (p: string) => boolean) {
         invoiceId: i.id, at: i.payload?.receivedAt || i.payload?.deliveredAt || i.updatedAt });
     // طلب متجر جديد (عابر): يظهر من يوم وصوله حتى يُرى في التنبيهات فيختفي،
     // فإن مرّت ٣ أيام ولم تُطبع فاتورته صار تنبيهاً باقياً أعلاه لا عابراً.
-    if (i.payload?.source === "store_portal" && !lc && daysSince(i.createdAt) < STORE_UNPRINTED_ALERT_DAYS) {
+    if (["store_portal", "salla"].includes(i.payload?.source) && !lc && daysSince(i.createdAt) < STORE_UNPRINTED_ALERT_DAYS) {
       const store = state.stores.find((x: Any) => x.id === i.storeId);
       out.push({ key: `portal-${i.id}`, kind: "portalOrder", tone: "danger", persistent: false, alertSound: true,
-        title: "طلب جديد من بوابة متجر",
+        title: i.payload?.source === "salla" ? "طلب جديد من سلة — سُجّل فاتورته تلقائياً" : "طلب جديد من بوابة متجر",
         sub: `${store?.name || ""} · ${i.number} · ${i.customerName} · ${i.payload?.modelSnapshot?.name || ""}${i.payload?.printed ? " · طُبعت فاتورته" : " · لم تُطبع فاتورته بعد"}`,
         invoiceId: i.id, at: i.createdAt });
     }
-    if (fin && i.type === "store" && !lc && daysSince(i.createdAt) <= 7 && i.payload?.source !== "store_portal") {
+    if (fin && i.type === "store" && !lc && daysSince(i.createdAt) <= 7 && !["store_portal", "salla"].includes(i.payload?.source)) {
       const store = state.stores.find((x: Any) => x.id === i.storeId);
       out.push({ key: `store-inv-${i.id}`, kind: "storeInvoice", tone: "gold", persistent: false,
         title: `فاتورة مصممة جديدة ${fmt(i.total, cur)}`, sub: `${store?.name || ""} · ${i.number} · ${i.customerName}`,
@@ -2374,7 +2374,7 @@ export function GlobalSearch({ c }: Any) {
 
 export function AiAssistant({ c }: Any) {
   const { state } = c;
-  const [messages, setMessages] = useState<Any[]>([{ role: "ai", text: "أنا مساعد KH AI: أجيب من بيانات نظامك الحقيقية، وأحلّل صورة موديل (قماش/قصّة/كلوش/كمية/خطوات)، وأقترح مقاسات بحسابات موضحة، وأجيب عن أسئلة الخياطة. لا أخترع أرقاماً، والتقديرات تُؤكَّد بالمقاس الفعلي." }]);
+  const [messages, setMessages] = useState<Any[]>([{ role: "ai", text: "أنا مساعد خميلة الذكي. اسألني أي سؤال دون حصر: بيانات نظامك وطلباتك ومتاجرك وربط سلة، الخياطة والأقمشة والمقاسات بالإنش، التسويق وإدارة المشغل، أو أي موضوع آخر — وأحلّل صورة موديل ترفقها. أرقام النظام من بياناتك الحقيقية فقط، والتقديرات أذكر أساسها." }]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<Any>(null);
@@ -2400,7 +2400,8 @@ export function AiAssistant({ c }: Any) {
     if (!question) { push({ role: "ai", text: "اكتب سؤالك أو أرفق صورة موديل أولاً." }); return; }
     push({ role: "user", text: photo ? `صورة موديل — ${question}` : question }); setInput(""); setBusy(true);
     try {
-      const r = await api.aiExpert({ actorId: c.user.id, question, ...(photo ? { image: photo } : {}) });
+      const history = messages.slice(-8).map((m: Any) => ({ role: m.role, text: String(m.text || "").slice(0, 300) }));
+      const r = await api.aiExpert({ actorId: c.user.id, question, history, ...(photo ? { image: photo } : {}) });
       push({ role: "ai", text: r.answer, basis: r.basis, confidence: r.confidence, saveable: true });
       if (r.needsClearer) push({ role: "ai", text: "الصورة/المعلومات غير كافية لحكم دقيق — أرسل صورة أوضح من الأمام بإضاءة جيدة، أو أضف قياسات معروفة، وسأعيد التحليل دون تخمين." });
     } catch (e) { push({ role: "ai", text: `تعذّر التحليل: ${errMsg(e)}` }); }
@@ -2450,7 +2451,7 @@ export function AiAssistant({ c }: Any) {
         <span className="w-10 h-10 rounded-2xl grid place-items-center bg-[#0E1F18] text-[#BFD9CC] shrink-0"><Sparkles size={19} /></span>
         <div className="min-w-0">
           <h2 className="font-bold text-xl leading-tight">مساعد خميلة الذكي</h2>
-          <p className="text-xs text-[#68766D] truncate">بياناتك الحقيقية + خبرة خياطة + تحليل صور — بلا أرقام مخترعة</p>
+          <p className="text-xs text-[#68766D] truncate">اسأل أي سؤال دون حصر — بياناتك الحقيقية وخبرة خياطة ومعرفة عامة</p>
         </div>
       </div>
       <div className="flex flex-wrap gap-2 mt-3 shrink-0 pb-1">
@@ -2513,11 +2514,201 @@ export function AiAssistant({ c }: Any) {
       )}
       <form className="flex gap-2 mt-3 shrink-0 pb-safe" onSubmit={(e) => { e.preventDefault();
         /مبيعات|متأخر|مخزون|موردين|مصروفات|جاهز|مستحقات/.test(input) && !photo ? askData(input) : askExpert(input); }}>
-        <input {...FIELDS.aiExpert.question} aria-label="سؤال للمساعد الذكي" placeholder="اسأل عن بياناتك أو الخياطة، أو أرفق صورة موديل…" value={input} onChange={(e) => setInput(e.target.value)} className="!rounded-2xl !py-3.5 shadow-lg" />
+        <input {...FIELDS.aiExpert.question} aria-label="سؤال للمساعد الذكي" placeholder="اسأل أي سؤال، أو أرفق صورة موديل…" value={input} onChange={(e) => setInput(e.target.value)} className="!rounded-2xl !py-3.5 shadow-lg" />
         <button type="submit" className="btn btn-gold !px-6" disabled={busy}>إرسال</button>
         {aiError && <p role="alert" className="text-sm text-[#B3402E] self-center">{aiError}</p>}
       </form>
     </div>
+  );
+}
+
+/* إعدادات ربط سلة للمشغل: بيانات التطبيق مرة واحدة، وحالة ربط كل متجر،
+   وأحداث سلة الواصلة والمنتجات بانتظار الربط بموديل. الربط نفسه يقوم به
+   كل متجر بنفسه من بوابته بموافقته. */
+function SallaSettingsPanel({ c }: Any) {
+  const [data, setData] = useState<Any>(null);
+  const [form, setForm] = useState<Any>({});
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
+  const [mapChoice, setMapChoice] = useState<Any>({});
+  async function load() {
+    try {
+      const r: Any = await (api as Any).sallaAdminStatus({ actorId: c.user.id });
+      setData(r);
+      setForm((f: Any) => ({ clientId: r.config.clientId || "", appId: r.config.appId || "",
+        redirectUri: r.config.redirectUri || "", webhookUrl: r.config.webhookUrl || "",
+        clientSecret: f.clientSecret || "", webhookSecret: f.webhookSecret || "" }));
+    } catch (e) { setError(errMsg(e)); }
+  }
+  useEffect(() => { void load(); }, []);
+  async function save() {
+    setBusy("save"); setError(""); setMsg("");
+    try {
+      const r: Any = await (api as Any).sallaAdminConfig({ actorId: c.user.id, op: "set", ...form });
+      setMsg(r.config.configured
+        ? "حُفظت بيانات تطبيق سلة — الربط مفعّل الآن، وكل متجر يربط حسابه بنفسه من بوابته."
+        : "حُفظ ما أُدخل. يكتمل التفعيل بإدخال Client ID وClient Secret ورابط الرجوع.");
+      setForm((f: Any) => ({ ...f, clientSecret: "", webhookSecret: "" }));
+      await load();
+    } catch (e) { setError(errMsg(e)); }
+    setBusy("");
+  }
+  async function syncAll() {
+    setBusy("sync"); setError(""); setMsg("");
+    try {
+      const r: Any = await (api as Any).sallaSyncAll({ actorId: c.user.id });
+      setMsg(`مزامنة كل المتاجر المربوطة (${r.stores}): فُحص ${r.checked} طلب وسُجّل ${r.created} طلب جديد.${r.errors?.length ? ` تنبيهات: ${r.errors.join("؛ ")}` : ""}`);
+      await load(); await c.refresh();
+    } catch (e) { setError(errMsg(e)); }
+    setBusy("");
+  }
+  async function retry(ev: Any) {
+    setBusy(`retry-${ev.id}`); setError(""); setMsg("");
+    try {
+      await (api as Any).sallaRetryEvent({ actorId: c.user.id, eventId: ev.id });
+      setMsg("أُعيدت معالجة الحدث بنجاح.");
+      await load(); await c.refresh();
+    } catch (e) { setError(errMsg(e)); await load(); }
+    setBusy("");
+  }
+  async function mapProduct(m: Any) {
+    const modelId = Number(mapChoice[m.id] || 0);
+    if (!modelId) { setError("اختر الموديل المقابل أولاً"); return; }
+    setBusy(`map-${m.id}`); setError(""); setMsg("");
+    try {
+      const r: Any = await (api as Any).sallaMapProduct({ actorId: c.user.id, storeId: m.storeId, mapId: m.id, modelId });
+      setMsg(`رُبط منتج «${m.productName || m.sku}» (${m.storeName}) بموديل «${r.modelName}»${r.repriced ? ` وسُعّرت ${r.repriced} فاتورة` : ""}.`);
+      await load(); await c.refresh();
+    } catch (e) { setError(errMsg(e)); }
+    setBusy("");
+  }
+  const cfg = data?.config || {};
+  const field = (label: string, key: string, hint: string, secret = false) => (
+    <Field label={label}>
+      <input aria-label={label} dir="ltr" className="text-left" type={secret ? "password" : "text"}
+        autoComplete="off" value={form[key] || ""} placeholder={hint}
+        onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+    </Field>
+  );
+  return (
+    <section className="card3d p-5 space-y-5" aria-label="ربط متاجر سلة">
+      <div>
+        <h3 className="font-bold text-xl flex items-center gap-2"><Store size={21} className="text-[#0B5C46]" /> ربط متاجر سلة</h3>
+        <p className="text-sm text-[#68766D] mt-1 leading-relaxed">
+          كل متجر عندك يربط حسابه في سلة بنفسه من بوابته برمز دخوله وبموافقته هو — لا تربط أنت عنه ولا تحتاج كلمة مروره.
+          بعد ربطه، كل طلب يصله في سلة يتسجل تلقائياً فاتورة في خانة متجره هو بكل مواصفاته، وطلبات كل متجر مفروزة في خانته وحده.
+          دورك هنا مرة واحدة: إدخال بيانات تطبيق خميلة في سلة Partners بالأسفل.
+        </p>
+        <div className="flex flex-wrap gap-2 mt-3">
+          {cfg.configured
+            ? <span className="badge b-ok !text-sm !py-1.5">تطبيق سلة مفعّل — المتاجر تربط بنفسها من بواباتها</span>
+            : <span className="badge b-warn !text-sm !py-1.5">بانتظار بيانات تطبيق سلة بالأسفل</span>}
+          {cfg.hasWebhookSecret && <span className="badge b-dim !text-sm !py-1.5">سر توقيع الإشعارات محفوظ</span>}
+        </div>
+      </div>
+      {error && <p role="alert" className="bg-[#fbeae6] text-[#B3402E] rounded-xl px-3 py-2.5 text-sm font-semibold">{error}</p>}
+      {msg && <p role="status" className="bg-[#DFF0E4] text-[#1E7A52] rounded-xl px-3 py-2.5 text-sm font-semibold">{msg}</p>}
+      <div className="grid sm:grid-cols-2 gap-3">
+        {field("Client ID (من سلة Partners)", "clientId", "مثال: 1234567890")}
+        {field("App ID (اختياري)", "appId", "رقم التطبيق في Partners")}
+        {field(cfg.hasClientSecret ? "Client Secret (محفوظ — اتركه فارغاً للإبقاء)" : "Client Secret", "clientSecret", "سر التطبيق", true)}
+        {field(cfg.hasWebhookSecret ? "Webhook Secret (محفوظ — اتركه فارغاً للإبقاء)" : "Webhook Secret (سر توقيع الإشعارات)", "webhookSecret", "سر التوقيع من Partners", true)}
+        {field("رابط الرجوع Redirect URI (المسجل في التطبيق)", "redirectUri", "https://…/salla/callback")}
+        {field("رابط إشعارات سلة Webhook URL", "webhookUrl", "https://…/salla/webhook")}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-ink flex-1" disabled={!!busy} onClick={save}>
+          {busy === "save" ? "جارٍ الحفظ…" : "حفظ بيانات تطبيق سلة"}
+        </button>
+        <button type="button" className="btn btn-gold flex-1" disabled={!!busy} onClick={syncAll}>
+          {busy === "sync" ? "جارٍ المزامنة…" : "مزامنة كل متاجر سلة الآن"}
+        </button>
+        <button type="button" className="btn btn-ghost" disabled={!!busy} onClick={load}>تحديث</button>
+      </div>
+      <p className="text-xs text-[#68766D] leading-relaxed">
+        الصلاحيات المطلوبة في التطبيق: orders.read وproducts.read وwebhooks.read_write وoffline_access.
+        أحداث الإشعار: order.created وorder.updated وorder.status.updated وorder.payment.updated.
+        حتى لو فات إشعار، المزامنة الدورية واليدوية تسجّل الطلب دون تكرار.
+      </p>
+
+      {data?.stores?.length > 0 && (
+        <div>
+          <h4 className="font-bold text-lg">حالة ربط كل متجر</h4>
+          <ul className="space-y-2 mt-2.5">
+            {data.stores.map((s: Any) => (
+              <li key={s.id} className="rounded-2xl border border-[#DCE4DE] bg-[#FFFFFF] p-3.5 flex flex-wrap items-center gap-2 justify-between">
+                <div className="min-w-0">
+                  <p className="font-bold">{s.name}</p>
+                  <p className="text-xs text-[#68766D]">
+                    {s.sallaOrders} طلب سلة مسجل{s.needsReview ? ` · ${s.needsReview} بانتظار ربط منتج` : ""}
+                    {s.connection.lastSyncAt ? ` · آخر مزامنة ${dateAr(s.connection.lastSyncAt)}` : ""}
+                    {!s.hasPortalCode ? " · لا رمز بوابة له بعد" : ""}
+                  </p>
+                  {s.connection.lastError && <p className="text-xs text-[#B3402E] mt-0.5">{s.connection.lastError}</p>}
+                </div>
+                {s.connection.status === "connected"
+                  ? <span className="badge b-ok">مربوط في سلة{s.connection.merchantName ? ` — ${s.connection.merchantName}` : ""}</span>
+                  : s.connection.status === "pending"
+                    ? <span className="badge b-warn">بدأ الربط وبانتظار موافقته</span>
+                    : <span className="badge b-dim">غير مربوط — يربط بنفسه من بوابته</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {data?.unmapped?.length > 0 && (
+        <div>
+          <h4 className="font-bold text-lg">منتجات سلة بانتظار الربط بموديل</h4>
+          <p className="text-sm text-[#68766D] mt-1">طلباتها مسجلة بمواصفاتها، والربط يضبط سعر تنفيذها. يقدر المتجر يربطها بنفسه من بوابته أيضاً.</p>
+          <ul className="space-y-2.5 mt-2.5">
+            {data.unmapped.map((m: Any) => (
+              <li key={m.id} className="rounded-2xl border border-[#DCE4DE] bg-[#FFFFFF] p-3.5">
+                <p className="font-bold">{m.productName || "منتج سلة"} <span className="text-sm text-[#68766D]">— {m.storeName}{m.sku ? ` · ${m.sku}` : ""}</span></p>
+                <div className="flex gap-2 mt-2.5">
+                  <select aria-label={`اختيار موديل مقابل لمنتج ${m.productName || m.sku}`} className="flex-1 min-w-0"
+                    value={mapChoice[m.id] || ""} onChange={(e) => setMapChoice({ ...mapChoice, [m.id]: e.target.value })}>
+                    <option value="">اختر الموديل…</option>
+                    {(m.models || []).map((md: Any) => (
+                      <option key={md.id} value={md.id}>{md.name}{md.sku ? ` (${md.sku})` : ""}</option>
+                    ))}
+                  </select>
+                  <button type="button" className="btn btn-ink shrink-0" disabled={busy === `map-${m.id}`} onClick={() => mapProduct(m)}>اربط</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {data?.events?.length > 0 && (
+        <div>
+          <h4 className="font-bold text-lg">آخر أحداث سلة الواصلة</h4>
+          <ul className="space-y-2 mt-2.5">
+            {data.events.slice(0, 20).map((ev: Any) => (
+              <li key={ev.id} className="rounded-2xl border border-[#DCE4DE] bg-[#FFFFFF] p-3.5 flex flex-wrap items-center gap-2 justify-between">
+                <div className="min-w-0">
+                  <p className="font-bold text-sm"><span className="num">{ev.event}</span>{ev.referenceId ? <> · طلب <span className="num">{ev.referenceId}</span></> : null}{ev.storeName ? ` · ${ev.storeName}` : ""}</p>
+                  <p className="text-xs text-[#68766D]">{dateAr(ev.createdAt)}{ev.error ? ` · ${ev.error}` : ""}</p>
+                </div>
+                <span className="flex items-center gap-2">
+                  {ev.status === "processed" ? <span className="badge b-ok">سُجّل</span>
+                    : ev.status === "failed" ? <span className="badge b-danger">فشل — يحتاج إعادة</span>
+                    : ev.status === "ignored" ? <span className="badge b-dim">لا يخص متجراً مربوطاً</span>
+                    : <span className="badge b-warn">{ev.status}</span>}
+                  {ev.status === "failed" && (
+                    <button type="button" className="btn btn-gold !min-h-[38px] !px-3 text-sm" disabled={busy === `retry-${ev.id}`} onClick={() => retry(ev)}>
+                      إعادة المعالجة
+                    </button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -2611,6 +2802,7 @@ export function SettingsSection({ c }: Any) {
     ["ops", "التشغيل", "إشعار التأخير وواتساب والأنواع الجاهزة"],
     ["users", "المستخدمون والصلاحيات", "الموظفون وكلمات مرورهم"],
     ["branches", "الفروع", "الفروع والجلسات والأجهزة"],
+    ["salla", "ربط متاجر سلة", "كل متجر يربط سلة بنفسه وطلباته تتسجل فواتيرها وحدها"],
     ["backup", "Gmail والنسخ الاحتياطي", "الربط والتصدير والاستعادة"],
     ["audit", "سجل النشاط", "كل عملية ومن قام بها"],
   ];
@@ -3528,6 +3720,8 @@ export function SettingsSection({ c }: Any) {
           </div>
         </section>
       )}
+
+      {tab === "salla" && <SallaSettingsPanel c={c} />}
 
       {tab === "backup" && (
         <section className="card3d p-5 space-y-3">

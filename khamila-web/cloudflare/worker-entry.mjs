@@ -61,6 +61,33 @@ function base64ToBytes(b64) {
 
 async function inferenceComplete(env, prompt, opts) {
   const apiKey = env.AI_API_KEY || env.OPENAI_API_KEY || "";
+  /* مساعد خميلة الجديد على النسخة المنشورة: Workers AI المجاني المربوط
+     بالـWorker (binding AI) عند غياب مفتاح خارجي — لا محرك حتمي قديم. */
+  if (!apiKey && env.AI?.run) {
+    const isText = !!opts.schema?.safeParse?.("x")?.success;
+    const jsonNote = isText ? "" :
+      "\n\nأعد الإجابة JSON فقط دون أي نص خارجها، بالحقول: answer (نص)، confidence (عالية/متوسطة/منخفضة)، basis (نص)، needsClearer (true/false).";
+    const messages = [
+      ...(opts.system ? [{ role: "system", content: opts.system }] : []),
+      { role: "user", content: prompt + jsonNote },
+    ];
+    let out;
+    const img = (opts.images || [])[0];
+    if (img) {
+      out = await env.AI.run("@cf/meta/llama-3.2-11b-vision-instruct", {
+        messages, image: [...base64ToBytes(img.dataBase64)], max_tokens: 2048,
+      });
+    } else {
+      out = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+        { messages, max_tokens: 2048 });
+    }
+    const text = String(out?.response ?? out?.result?.response ?? "").trim();
+    if (!text) throw new Error("AI_EMPTY");
+    if (isText) return text;
+    const m = text.match(/\{[\s\S]*\}/);
+    if (!m) throw new Error("AI_BAD_JSON");
+    return opts.schema.parse(JSON.parse(m[0]));
+  }
   if (!apiKey) throw new Error("AI_NOT_CONFIGURED");
   const base = (env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
   const model = env.AI_MODEL || "gpt-4o-mini";
@@ -171,6 +198,77 @@ async function handleSeed(request, env) {
   return json({ ok: true, rows, final: !!body.final });
 }
 
+/* مسارات سلة العامة (2026.12.30-3): كل متجر يربط سلة بنفسه من بوابته
+   برمز دخوله وبموافقته هو — الرجوع بعد تصريح سلة يصل هنا، وإشعارات
+   الطلبات الموقّعة تصل هنا فتُسجَّل فواتيرها في خانة متجرها تلقائياً.
+   التوقيع الخاطئ يُرفض داخل الأكشن نفسه قبل أي تسجيل. */
+function sallaPage(title, body, ok) {
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  return new Response(
+    `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">`
+    + `<meta name="viewport" content="width=device-width,initial-scale=1">`
+    + `<title>${esc(title)} — خميلة KHAMILA</title></head>`
+    + `<body style="font-family:system-ui,sans-serif;background:#06231B;color:#F7F3EA;`
+    + `display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:20px;box-sizing:border-box">`
+    + `<main style="max-width:480px;width:100%;background:#0B3327;border:1px solid #C9A45C55;border-radius:20px;padding:28px;text-align:center">`
+    + `<div style="font-size:34px">${ok ? "✓" : "!"}</div>`
+    + `<h1 style="font-size:22px;margin:10px 0">${esc(title)}</h1>`
+    + `<p style="line-height:1.9;color:#D8E6DC">${esc(body)}</p>`
+    + `<a href="/" style="display:inline-block;margin-top:14px;background:#C9A45C;color:#06231B;`
+    + `font-weight:700;text-decoration:none;padding:12px 26px;border-radius:999px">العودة إلى خميلة</a>`
+    + `</main></body></html>`,
+    { status: ok ? 200 : 400, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+}
+
+async function handleSalla(request, env) {
+  const url = new URL(request.url);
+  if (!env.DB) return json({ error: "قاعدة البيانات غير مربوطة بعد" }, 503);
+  await ensureSchema(env.DB);
+  const ctx = makeCtx(env);
+  if (url.pathname === "/salla/callback") {
+    const code = url.searchParams.get("code") || "";
+    const state = url.searchParams.get("state") || "";
+    const denied = url.searchParams.get("error") || "";
+    if (denied || !code || !state)
+      return sallaPage("لم يكتمل ربط سلة",
+        "لم تصل موافقة سلة أو أُلغي التصريح. ارجعي إلى بوابة متجرك في خميلة واضغطي «ربط متجرك في سلة» من جديد.", false);
+    try {
+      const def = Actions.sallaOAuthCallback;
+      const result = await def.handler(ctx, def.request.parse({ code, state }));
+      const syncNote = result?.syncError
+        ? " الربط تم، وأول مزامنة للطلبات ستكتمل من زر «مزامنة الآن» في بوابتك."
+        : " طلباتك الجديدة في سلة ستُسجَّل فواتيرها في خميلة تلقائياً في خانة متجرك.";
+      return sallaPage("تم ربط متجرك في سلة ✓",
+        `ربطنا متجر «${result?.merchantName || result?.storeName || ""}» بخانة متجرك في خميلة بموافقتك.${syncNote}`, true);
+    } catch (e) {
+      return sallaPage("لم يكتمل ربط سلة",
+        `${String(e?.message || "حدث خطأ غير متوقع")} — ارجعي إلى بوابة متجرك وحاولي الربط من جديد.`, false);
+    }
+  }
+  if (url.pathname === "/salla/webhook") {
+    if (request.method !== "POST") return json({ error: "طريقة غير مدعومة" }, 405);
+    const rawBody = await request.text().catch(() => "");
+    let payload = null;
+    try { payload = JSON.parse(rawBody); } catch { /* يُرفض أسفل */ }
+    if (!payload || typeof payload !== "object")
+      return json({ error: "حمولة إشعار غير صالحة — رُفض الإشعار" }, 400);
+    const signature = request.headers.get("x-salla-signature")
+      || request.headers.get("x-salla-webhook-signature") || "";
+    const authorization = request.headers.get("authorization") || "";
+    try {
+      const def = Actions.sallaWebhook;
+      const result = await def.handler(ctx,
+        def.request.parse({ payload, signature, rawBody, authorization }));
+      return json({ ok: true, result: result ?? null });
+    } catch (e) {
+      /* توقيع خاطئ أو سر غير مضبوط: رفض صريح 401 ولا يُسجَّل شيء */
+      return json({ error: String(e?.message || "رُفض الإشعار") }, 401);
+    }
+  }
+  return json({ error: "مسار سلة غير معروف" }, 404);
+}
+
 async function handleApi(request, env) {
   const url = new URL(request.url);
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
@@ -215,6 +313,7 @@ async function handleApi(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/salla/")) return handleSalla(request, env);
     if (url.pathname.startsWith("/api/")) return handleApi(request, env);
     return handleFrontend(request);
   },
