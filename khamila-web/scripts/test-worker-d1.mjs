@@ -71,7 +71,7 @@ async function err(action, args, name) {
 
 /* البداية والدخول */
 let r = await ok("bootstrap", {});
-check("bootstrap needsSetup", r.needsSetup === true && r.appVersion === "2026.12.29-3", JSON.stringify(r));
+check("bootstrap needsSetup", r.needsSetup === true && r.appVersion === "2026.12.30-2", JSON.stringify(r));
 r = await ok("setupAdmin", { displayName: "مدير الاختبار", password: "admin-pass-1", device: "test" });
 const adminId = r.user.id; let sid = r.sessionId;
 check("setupAdmin session", !!sid && r.user.role === "super_admin");

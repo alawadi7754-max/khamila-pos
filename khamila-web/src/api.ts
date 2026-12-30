@@ -553,14 +553,31 @@ function applyLocal(state: Any, action: string, args: Any, result: Any) {
     case "updateOrderStatus": {
       const inv = state.invoices.find((i: Any) => i.id === args.invoiceId);
       if (inv) { if (args.productionStatus) inv.productionStatus = args.productionStatus;
-        if (args.receiptStatus) inv.receiptStatus = args.receiptStatus; if (args.dueDate) inv.dueDate = args.dueDate; }
+        if (args.receiptStatus) {
+          // ختم تاريخ الاستلام: منه يُحسب تنبيه المبلغ المتبقي بعد ٥ و١٠ أيام
+          if (args.receiptStatus === "received" && inv.receiptStatus !== "received")
+            inv.payload = { ...(inv.payload || {}), receivedAt: now, deliveredAt: now };
+          inv.receiptStatus = args.receiptStatus;
+        }
+        if (args.dueDate) inv.dueDate = args.dueDate; }
       break;
     }
     case "confirmScan": {
       const inv = state.invoices.find((i: Any) => i.id === args.invoiceId);
       if (inv) { if (args.step === "ready") inv.productionStatus = "ready";
-        if (args.step === "receive") inv.receiptStatus = "received";
-        if (args.step === "deliver") { inv.productionStatus = "ready"; inv.receiptStatus = "received"; } }
+        if (args.step === "receive" || args.step === "deliver") {
+          if (args.step === "deliver") inv.productionStatus = "ready";
+          inv.receiptStatus = "received";
+          inv.payload = { ...(inv.payload || {}), receivedAt: now, deliveredAt: now };
+        } }
+      break;
+    }
+    case "markNotificationsRead": {
+      // قراءة «الجديد» العابر تُحفظ محلياً فوراً (حتى دون اتصال) فلا يرجع
+      // بعد إغلاق التنبيهات، وتُزامَن للخادم مع بقية العمليات.
+      const have = new Set<string>(state.notificationReads || []);
+      for (const k of (args.keys || [])) have.add(String(k));
+      state.notificationReads = [...have];
       break;
     }
     case "markPrinted": {

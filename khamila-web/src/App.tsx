@@ -1265,7 +1265,7 @@ const NAV: [string, string, Any, string?][] = [
   ["settings", "الإعدادات", SettingsIcon],
 ];
 
-const APP_VERSION = "2026.12.30-1";
+const APP_VERSION = "2026.12.30-2";
 /* المقدمة عند الفتح الجديد فقط: علامة الجلسة تمنع إعادتها عند التحديث داخل
    التطبيق أو زر «تحديث الآن»، ونوع التنقل reload يغطي أول تحديث من نسخة أقدم.
    الإغلاق الكلي يمسح sessionStorage فتظهر المقدمة عند الفتح التالي. */
@@ -1313,6 +1313,11 @@ export function App() {
   const [afterSave, setAfterSave] = useState<Any>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  // مفاتيح «الجديد» العابر المعروضة في فتح التنبيهات الحالي: تُعلَّم مقروءة
+  // عند الإغلاق فتختفي ولا ترجع؛ والمُخفاة محلياً حتى تصل قراءتها للخادم.
+  const [notifSeenKeys, setNotifSeenKeys] = useState<string[]>([]);
+  const [notifDismissed, setNotifDismissed] = useState<string[]>([]);
+  const closeNotifRef = useRef<() => void>(() => setNotifOpen(false));
   const [toastMsg, setToastMsg] = useState("");
   const [online, setOnline] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
   const [pendingOps, setPendingOps] = useState(() => listOutbox().length);
@@ -1450,7 +1455,7 @@ export function App() {
     const onPop = () => {
       const m = modalRef.current;
       if (m.scanOpen) { setScanOpen(false); return; }
-      if (m.notifOpen) { setNotifOpen(false); return; }
+      if (m.notifOpen) { closeNotifRef.current(); return; }
       if (m.afterSave) { setAfterSave(null); return; }
       if (m.invoiceId) { setInvoiceId(null); return; }
       if (m.menuOpen) { setMenuOpen(false); return; }
@@ -1517,13 +1522,13 @@ export function App() {
     }, 700);
     return () => clearTimeout(t);
   }, [autoPrintInvoice?.id]);
-  // صوت تنبيه الأدمن: طلب/دفعة جديدة من بوابة متجر أثناء فتح التطبيق
+  // صوت تنبيه الأدمن: طلب/دفعة جديدة من بوابة متجر، أو تنبيه باقٍ ظهر الآن
+  // (طلب متجر بلا طباعة بعد ٣ أيام، قرب/فوات التسليم، دين بعد ٥/١٠ أيام)
   const seenNotifRef = useRef<{ userId: number; keys: Set<string> } | null>(null);
   useEffect(() => unlockNotificationAudio(), []);
   useEffect(() => {
     if (!state || !freshUser?.id || portal !== null) return;
-    const fresh = computeNotifications(state, can)
-      .filter((n: Any) => ["portalOrder", "portalPayment"].includes(n.kind));
+    const fresh = computeNotifications(state, can).filter((n: Any) => n.alertSound);
     if (!seenNotifRef.current || seenNotifRef.current.userId !== freshUser.id) {
       seenNotifRef.current = { userId: freshUser.id, keys: new Set(fresh.map((n: Any) => n.key)) };
       return; // أول تحميل: خط أساس بلا صوت
@@ -1659,11 +1664,51 @@ export function App() {
   const alerts = computeAlerts(state).filter((a: Any) => ["late", "due", "ready", "stock"].includes(a.kind)); // تشغيلية فقط — لا أرقام مالية خارج الإقفال/التقارير
   const notifications = computeNotifications(state, can);
   const readKeys = new Set<string>(state.notificationReads || []);
-  const unreadCount = notifications.filter((n: Any) => !readKeys.has(n.key)).length;
+  const dismissedKeys = new Set<string>(notifDismissed);
+  const seenThisOpen = new Set<string>(notifSeenKeys);
+  // الباقي يظهر دائماً حتى يُحل؛ العابر يظهر حتى يُرى مرة في التنبيهات ثم يختفي
+  const visibleNotifications = notifications.filter((n: Any) =>
+    n.persistent || seenThisOpen.has(n.key) || (!readKeys.has(n.key) && !dismissedKeys.has(n.key)));
+  const persistentNotifications = visibleNotifications.filter((n: Any) => n.persistent);
+  const transientNotifications = visibleNotifications.filter((n: Any) => !n.persistent);
+  const notifCount = persistentNotifications.length
+    + transientNotifications.filter((n: Any) => !readKeys.has(n.key) && !dismissedKeys.has(n.key)).length;
   async function markRead(keys: string[]) {
     if (!keys.length) return;
-    try { await api.markNotificationsRead({ actorId: freshUser.id, keys }); await refresh(); } catch { /* تبقى غير مقروءة */ }
+    try { await api.markNotificationsRead({ actorId: freshUser.id, keys }); await refresh(); } catch { /* تبقى مخفية محلياً وتُزامَن قراءتها لاحقاً */ }
   }
+  function openNotifications() {
+    setNotifSeenKeys(notifications
+      .filter((n: Any) => !n.persistent && !readKeys.has(n.key) && !dismissedKeys.has(n.key))
+      .map((n: Any) => n.key));
+    setNotifOpen(true);
+  }
+  function closeNotifications() {
+    const keys = notifSeenKeys;
+    setNotifOpen(false);
+    setNotifSeenKeys([]);
+    if (keys.length) {
+      setNotifDismissed((prev) => [...new Set([...prev, ...keys])]);
+      void markRead(keys);
+    }
+  }
+  closeNotifRef.current = closeNotifications;
+  const notifItem = (n: Any) => (
+    <li key={n.key}>
+      <button type="button" className={`w-full text-right border rounded-2xl px-4 py-3 ${n.persistent ? "bg-[#FFFFFF] border-[#D8CBB2]" : "bg-white border-[#DCE4DE]"}`}
+        onClick={() => {
+          closeNotifications();
+          if (n.invoiceId) setInvoiceId(n.invoiceId);
+          else if (n.go) go(n.go);
+        }}>
+        <span className="flex items-center gap-2 flex-wrap">
+          {!n.persistent && <span className="w-2.5 h-2.5 rounded-full bg-[#B3402E] shrink-0" aria-label="جديد" />}
+          <span className={`badge ${n.tone === "danger" ? "b-danger" : n.tone === "warn" ? "b-warn" : "b-gold"}`}>{n.title}</span>
+        </span>
+        <span className="block text-sm text-[#4A5A51] mt-1.5">{n.sub}</span>
+      </button>
+    </li>
+  );
   const currentInvoice = invoiceId ? state.invoices.find((i: Any) => i.id === invoiceId) : null;
   const savedInvoice = afterSave ? state.invoices.find((i: Any) => i.id === afterSave.res.id) : null;
   const visibleNav = NAV.filter(([, , , perm]) => !perm || can(perm) || perm === "view_reports" && can("view_profits"));
@@ -1754,10 +1799,10 @@ export function App() {
         <aside className="hidden xl:flex flex-col w-72 shrink-0 sticky top-0 h-dvh p-4 ink-panel !rounded-none">
           <div className="relative py-3"><Logo size={62} dark /></div>
           <p className="relative text-center text-xs text-white/55 -mt-1 mb-3">{state.settings.businessName} · نظام إدارة المشاغل</p>
-          <button type="button" aria-label="التنبيهات" onClick={() => setNotifOpen(true)}
+          <button type="button" aria-label="التنبيهات" onClick={openNotifications}
             className="side-nav-btn relative mb-1">
             <Bell size={19} /><span>التنبيهات</span>
-            {unreadCount > 0 && <span className="mr-auto min-w-5 h-5 px-1 rounded-full bg-[#B3402E] text-white text-[11px] font-bold grid place-items-center num">{unreadCount}</span>}
+            {notifCount > 0 && <span className="mr-auto min-w-5 h-5 px-1 rounded-full bg-[#B3402E] text-white text-[11px] font-bold grid place-items-center num">{notifCount}</span>}
           </button>
           <nav className="space-y-1 overflow-y-auto no-scrollbar flex-1" aria-label="أقسام خميلة">
             {visibleNav.map((n) => navButton(n))}
@@ -1782,9 +1827,9 @@ export function App() {
             <Logo size={46} />
             <div className="flex items-center gap-2">
               <span className={`badge ${online ? "b-ok" : "b-danger"}`}>{online ? <Wifi size={13} /> : <WifiOff size={13} />}{online ? "متصل" : "غير متصل"}</span>
-              <button type="button" aria-label="التنبيهات" className="relative w-11 h-11 grid place-items-center rounded-full bg-white border border-[#DCE4DE]" onClick={() => setNotifOpen(true)}>
+              <button type="button" aria-label="التنبيهات" className="relative w-11 h-11 grid place-items-center rounded-full bg-white border border-[#DCE4DE]" onClick={openNotifications}>
                 <Bell size={19} />
-                {unreadCount > 0 && <span className="absolute -top-1 -left-1 min-w-5 h-5 px-1 rounded-full bg-[#B3402E] text-white text-[11px] font-bold grid place-items-center num">{unreadCount}</span>}
+                {notifCount > 0 && <span className="absolute -top-1 -left-1 min-w-5 h-5 px-1 rounded-full bg-[#B3402E] text-white text-[11px] font-bold grid place-items-center num">{notifCount}</span>}
               </button>
               <button type="button" aria-label="تسجيل الخروج" className="w-11 h-11 grid place-items-center rounded-full bg-white border border-[#DCE4DE] text-[#B3402E]" onClick={logout}>
                 <LogOut size={18} /></button>
@@ -1927,48 +1972,35 @@ export function App() {
         </Modal>
       )}
       {notifOpen && (
-        <Modal title={`التنبيهات${unreadCount ? ` (${unreadCount} غير مقروء)` : ""}`} onClose={() => setNotifOpen(false)} wide>
-          {notifications.length === 0
+        <Modal title={`التنبيهات${notifCount ? ` (${notifCount})` : ""}`} onClose={closeNotifications} wide>
+          {visibleNotifications.length === 0
             ? <div className="text-center py-8">
                 <span className="mx-auto w-16 h-16 rounded-2xl grid place-items-center bg-[#EFF3F0] text-[#0B5C46]"><Bell size={28} /></span>
                 <p className="font-bold text-lg mt-4">لا تنبيهات</p>
-                <p className="text-[#68766D] text-sm mt-1">الطلبات والمخزون والمستحقات تحت السيطرة.</p>
+                <p className="text-[#68766D] text-sm mt-1">لا شيء متأخر، ولا جديد لم يُرَ بعد.</p>
               </div>
-            : <>
-                {(() => { const un = notifications.filter((n: Any) => n.category === "unprinted").length;
-                  const un2 = notifications.filter((n: Any) => n.category === "undelivered").length;
-                  return (un + un2) > 0 ? (
-                    <div className="flex flex-wrap gap-2 mb-3">
-                      {un > 0 && <span className="badge b-danger">تأخير طباعة (لم تُطبع): {un}</span>}
-                      {un2 > 0 && <span className="badge b-warn">تأخير تسليم (طُبعت ولم تُسلَّم): {un2}</span>}
-                    </div>) : null; })()}
-                <div className="flex justify-end mb-3">
-                  <button type="button" className="btn btn-ghost !min-h-[40px]" disabled={unreadCount === 0}
-                    onClick={() => markRead(notifications.map((n: Any) => n.key))}>تعليم الكل كمقروء</button>
-                </div>
-                <ul className="space-y-2 max-h-[65dvh] overflow-y-auto">
-                  {notifications.map((n: Any) => {
-                    const read = readKeys.has(n.key);
-                    return (
-                      <li key={n.key}>
-                        <button type="button" className={`w-full text-right border rounded-2xl px-4 py-3 ${read ? "bg-white border-[#DCE4DE] opacity-70" : "bg-[#FFFFFF] border-[#D8CBB2]"}`}
-                          onClick={async () => {
-                            await markRead([n.key]);
-                            setNotifOpen(false);
-                            if (n.invoiceId) setInvoiceId(n.invoiceId);
-                            else if (n.go) go(n.go);
-                          }}>
-                          <span className="flex items-center gap-2 flex-wrap">
-                            {!read && <span className="w-2.5 h-2.5 rounded-full bg-[#B3402E] shrink-0" aria-label="غير مقروء" />}
-                            <span className={`badge ${n.tone === "danger" ? "b-danger" : n.tone === "warn" ? "b-warn" : "b-gold"}`}>{n.title}</span>
-                          </span>
-                          <span className="block text-sm text-[#4A5A51] mt-1.5">{n.sub}</span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </>}
+            : <div className="space-y-5 max-h-[70dvh] overflow-y-auto">
+                {persistentNotifications.length > 0 && (
+                  <section aria-label="تنبيهات تحتاج متابعة">
+                    <h4 className="font-bold flex items-center gap-2 flex-wrap">
+                      تحتاج متابعة
+                      <span className="badge b-danger">{persistentNotifications.length}</span>
+                      <span className="text-xs font-semibold text-[#68766D]">تبقى هنا حتى تُحل في النظام</span>
+                    </h4>
+                    <ul className="space-y-2 mt-2.5">{persistentNotifications.map(notifItem)}</ul>
+                  </section>
+                )}
+                {transientNotifications.length > 0 && (
+                  <section aria-label="إشعارات جديدة">
+                    <h4 className="font-bold flex items-center gap-2 flex-wrap">
+                      جديد
+                      <span className="badge b-gold">{transientNotifications.length}</span>
+                      <span className="text-xs font-semibold text-[#68766D]">يختفي بعد إغلاق التنبيهات ولا يرجع</span>
+                    </h4>
+                    <ul className="space-y-2 mt-2.5">{transientNotifications.map(notifItem)}</ul>
+                  </section>
+                )}
+              </div>}
         </Modal>
       )}
       {updateAvailable && (

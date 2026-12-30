@@ -939,7 +939,7 @@ export const Actions = {
       const db = ctx.db<typeof schema>();
       const users = await db.select().from(schema.users);
       const s = await getSettings(ctx);
-      return { needsSetup: users.length === 0, businessName: s.businessName, phone: s.phone, appVersion: "2026.12.30-1" };
+      return { needsSetup: users.length === 0, businessName: s.businessName, phone: s.phone, appVersion: "2026.12.30-2" };
     },
   }),
 
@@ -2104,7 +2104,21 @@ ${(args.history || []).length ? `سياق المحادثة (الأحدث أخي�
       assertBranch(actor, inv.branchId);
       const patch: Record<string, unknown> = { updatedAt: new Date() };
       if (args.productionStatus) patch.productionStatus = args.productionStatus;
-      if (args.receiptStatus) patch.receiptStatus = args.receiptStatus;
+      if (args.receiptStatus) {
+        patch.receiptStatus = args.receiptStatus;
+        // ختم تاريخ الاستلام: منه يُحسب تنبيه المبلغ المتبقي بعد ٥ و١٠ أيام
+        const payload = parse<any>(inv.payload, {});
+        if (args.receiptStatus === "received" && inv.receiptStatus !== "received") {
+          payload.receivedBy = actor.displayName;
+          payload.receivedAt = new Date().toISOString();
+          payload.deliveredBy = actor.displayName;
+          payload.deliveredAt = payload.receivedAt;
+        } else if (args.receiptStatus !== "received") {
+          delete payload.receivedAt; delete payload.deliveredAt;
+          delete payload.receivedBy; delete payload.deliveredBy;
+        }
+        patch.payload = JSON.stringify(payload);
+      }
       if (args.dueDate !== undefined) patch.dueDate = args.dueDate;
       await db.update(schema.invoices).set(patch).where(eq(schema.invoices.id, inv.id));
       await audit(ctx, actor.displayName, "تغيير حالة طلب", "invoice", inv.number,

@@ -7,8 +7,8 @@
    - البيانات (2026.12.29-3): /api/* تُنفَّذ هنا على Cloudflare D1
      (مجاني) بنفس أكشنز خميلة — لا Vercel ولا Blob بعد نقل التخزين.
      معالج الواجهة هذا يُستورد من worker-entry.mjs. */
-const APP_VERSION = "2026.12.30-1";
-const DIST_SHA = "824b92c894ee3146d814da8875ae217ce67d71de";
+const APP_VERSION = "2026.12.30-2";
+const DIST_SHA = "80abd34d924bbacf92b17ca3aa945d33f9d6b749";
 const DIST = `https://cdn.jsdelivr.net/gh/alawadi7754-max/khamila-pos@${DIST_SHA}/khamila-web/dist`;
 const BIN = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
   mp4: "video/mp4", m4a: "audio/mp4", ico: "image/x-icon" };

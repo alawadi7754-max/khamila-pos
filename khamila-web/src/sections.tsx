@@ -104,19 +104,65 @@ export function quickPrint(c: Any, inv: Any) {
   enqueueInvoicePrint({ state: c.state, inv, userId: c.user.id, toast: c.toast, onNeedPrinter: c.openPrinterSettings });
 }
 
+/* الإشعارات نوعان لا ثالث لهما:
+   (١) «جديد» عابر: طلب متجر وصل اليوم، دفعة متجر، فاتورة مصممة جديدة —
+       يظهر مرة، ومجرد فتح التنبيهات ورؤيته ثم إغلاقها يختفي ولا يرجع.
+   (٢) «تنبيه» باقٍ: شيء متأخر أو لم يُحل بعد — قرب/فات موعد التسليم والعباية
+       غير جاهزة، طلب متجر مرّ عليه ٣ أيام ولم تُطبع فاتورته، عميلة استلمت
+       وباقي عليها مبلغ (يبدأ بعد ٥ أيام ويشتد بعد ١٠) — يبقى في التنبيهات
+       حتى يُحل فعلياً في النظام، وفتح التنبيهات وإغلاقها لا يمسحه. */
 // إشعار التأخير بفئتين فقط: (١) فاتورة لم تُطبع بعد، (٢) طُبعت ولم تُسلَّم للعميلة/المتجر.
 // يبدأ بعد أيام التأخير المضبوطة في الإعدادات، ويتوقف فور الطباعة (للفئة الأولى) أو التسليم (للثانية).
+// طلبات المتاجر غير المطبوعة استثناء ثابت: تتنبّه بعد ٣ أيام ولو كان إعداد التأخير أطول.
+export const STORE_UNPRINTED_ALERT_DAYS = 3;
 export function lateCategory(i: Any, lateDays: number): { cat: "unprinted" | "undelivered"; days: number } | null {
   if (!i || i.cancelled || i.receiptStatus === "received") return null;
   if (!i.payload?.printed) {
     const days = daysSince(i.createdAt);
-    return days >= lateDays ? { cat: "unprinted", days } : null;
+    const threshold = i.type === "store" ? Math.min(lateDays, STORE_UNPRINTED_ALERT_DAYS) : lateDays;
+    return days >= threshold ? { cat: "unprinted", days } : null;
   }
   const days = daysSince(i.payload?.lastPrintedAt || i.createdAt);
   return days >= lateDays ? { cat: "undelivered", days } : null;
 }
-const lateTitle = (lc: { cat: string; days: number }) =>
-  lc.cat === "unprinted" ? `تأخير طباعة — فاتورة لم تُطبع منذ ${lc.days} يوم` : `تأخير تسليم — طُبعت ولم تُسلَّم منذ ${lc.days} يوم`;
+const lateTitle = (lc: { cat: string; days: number }, i?: Any) =>
+  lc.cat === "unprinted"
+    ? (i?.type === "store"
+        ? `طلب متجر مرّ عليه ${lc.days} يوم ولم تُطبع فاتورته`
+        : `تأخير طباعة — فاتورة لم تُطبع منذ ${lc.days} يوم`)
+    : `تأخير تسليم — طُبعت ولم تُسلَّم منذ ${lc.days} يوم`;
+// أيام تقويمية كاملة منذ تاريخ (اليوم = ٠) — لمواعيد الاستلام والدين
+const calendarDaysSince = (iso?: string) => {
+  if (!iso) return 0;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 0;
+  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((today.getTime() - start.getTime()) / 86400000);
+};
+// قرب موعد التسليم (اليوم/غداً) أو فاته والعباية لم تُحدَّث «جاهزة» بعد
+const dueInfo = (i: Any): { d: number; title: string } | null => {
+  if (!i.dueDate || i.productionStatus === "ready" || i.receiptStatus === "received") return null;
+  const due = new Date(`${String(i.dueDate).slice(0, 10)}T12:00:00`).getTime();
+  if (Number.isNaN(due)) return null;
+  const d = Math.round((due - new Date(`${todayStr()}T12:00:00`).getTime()) / 86400000);
+  if (d > 1) return null;
+  return { d, title: d < 0
+    ? `فات موعد التسليم منذ ${-d} يوم والعباية لم تُجهَّز بعد`
+    : d === 0 ? "موعد التسليم اليوم والعباية لم تُجهَّز بعد"
+    : "موعد التسليم غداً والعباية لم تُجهَّز بعد" };
+};
+// عميلة استلمت وباقي عليها مبلغ: لا تنبيه قبل ٥ أيام من الاستلام،
+// تنبيه عند ٥ أيام، ويشتد (أحمر) عند ١٠ أيام — ويبقى حتى تُكمل الدفع.
+// فواتير المتاجر ليست هنا: رصيد المصممة يُتابع من حسابها وتسوياتها.
+const debtInfo = (i: Any, cur: string): { days: number; stage: number; tone: string; title: string } | null => {
+  if (i.type === "store" || !(i.remaining > 0) || i.receiptStatus !== "received") return null;
+  const days = calendarDaysSince(i.payload?.receivedAt || i.payload?.deliveredAt || i.updatedAt);
+  if (days < 5) return null;
+  return { days, stage: days >= 10 ? 10 : 5, tone: days >= 10 ? "danger" : "warn",
+    title: `استلمت منذ ${days} يوم وباقي عليها ${fmt(i.remaining, cur)}` };
+};
 const lateSub = (state: Any, i: Any) => {
   const store = i.type === "store" ? state.stores.find((x: Any) => x.id === i.storeId)?.name : "";
   return [i.number, store, i.customerName, i.phone].filter(Boolean).join(" · ");
@@ -129,15 +175,16 @@ export function computeAlerts(state: Any) {
   for (const i of invs) {
     const lc = lateCategory(i, lateDays);
     if (lc)
-      alerts.push({ kind: "late", category: lc.cat, title: lateTitle(lc), sub: lateSub(state, i), invoiceId: i.id, tone: "danger" });
-    else if (i.dueDate && i.productionStatus !== "ready" && i.receiptStatus !== "received") {
-      const d = Math.ceil((new Date(`${i.dueDate}T12:00:00`).getTime() - Date.now()) / 86400000);
-      if (d >= 0 && d <= 1) alerts.push({ kind: "due", title: d === 0 ? "تسليم اليوم" : "تسليم غداً", sub: `${i.number} · ${i.customerName}`, invoiceId: i.id, tone: "warn" });
+      alerts.push({ kind: "late", category: lc.cat, title: lateTitle(lc, i), sub: lateSub(state, i), invoiceId: i.id, tone: "danger" });
+    else {
+      const due = dueInfo(i);
+      if (due) alerts.push({ kind: "due", title: due.title, sub: `${i.number} · ${i.customerName}`, invoiceId: i.id, tone: due.d < 0 ? "danger" : "warn" });
     }
     if (!lc && i.productionStatus === "ready" && i.receiptStatus !== "received" && daysSince(i.updatedAt) >= 2)
       alerts.push({ kind: "ready", title: "جاهز ولم يُسلَّم بعد", sub: lateSub(state, i), invoiceId: i.id, tone: "warn" });
-    if (i.remaining > 0 && i.receiptStatus === "received")
-      alerts.push({ kind: "debt", title: `مبلغ متبقٍ ${fmt(i.remaining, state.settings.currency)} بعد الاستلام`, sub: `${i.number} · ${i.customerName}`, invoiceId: i.id, tone: "warn" });
+    const debt = debtInfo(i, state.settings.currency);
+    if (debt)
+      alerts.push({ kind: "debt", title: debt.title, sub: `${i.number} · ${i.customerName}`, invoiceId: i.id, tone: debt.tone });
   }
   for (const item of state.inventory) {
     if (item.qty <= 0) alerts.push({ kind: "stock", title: `نفد المخزون: ${item.name}`, sub: item.ownerType === "store" ? "مخزون مصممة" : "مخزون المشغل", go: "inventory", tone: "danger" });
@@ -160,42 +207,48 @@ export function computeNotifications(state: Any, can: (p: string) => boolean) {
   for (const i of invs) {
     const lc = lateCategory(i, lateDays);
     if (lc)
-      out.push({ key: `late-${lc.cat}-${i.id}-${today}`, kind: "late", category: lc.cat, tone: "danger", title: lateTitle(lc),
+      out.push({ key: `late-${lc.cat}-${i.id}`, kind: "late", category: lc.cat, tone: "danger", persistent: true,
+        alertSound: i.type === "store" && lc.cat === "unprinted", title: lateTitle(lc, i),
         sub: lateSub(state, i), invoiceId: i.id, at: i.createdAt });
-    else if (i.dueDate && i.productionStatus !== "ready" && i.receiptStatus !== "received") {
-      const d = Math.ceil((new Date(`${i.dueDate}T12:00:00`).getTime() - Date.now()) / 86400000);
-      if (d >= 0 && d <= 1) out.push({ key: `due-${i.id}-${today}`, kind: "due", tone: "warn",
-        title: d === 0 ? "تسليم اليوم" : "تسليم غداً", sub: `${i.number} · ${i.customerName}`, invoiceId: i.id, at: i.createdAt });
-    }
-    if (!lc && i.productionStatus === "ready" && i.receiptStatus !== "received")
-      out.push({ key: `ready-${i.id}`, kind: "ready", tone: "warn", title: "طلب جاهز ولم يُسلَّم بعد",
-        sub: lateSub(state, i), invoiceId: i.id, at: i.updatedAt });
-    if ((fin || can("record_payment")) && i.remaining > 0 && i.receiptStatus === "received")
-      out.push({ key: `debt-${i.id}-${i.remaining}`, kind: "debt", tone: "warn",
-        title: `مبلغ متبقٍ ${fmt(i.remaining, cur)} بعد الاستلام`, sub: `${i.number} · ${i.customerName}`, invoiceId: i.id, at: i.updatedAt });
-    if (i.payload?.source === "store_portal" && !i.payload?.printed) {
-      const store = state.stores.find((x: Any) => x.id === i.storeId);
-      out.push({ key: `portal-${i.id}`, kind: "portalOrder", tone: "danger",
-        title: "طلب جديد من بوابة متجر — لم يُطبع",
-        sub: `${store?.name || ""} · ${i.number} · ${i.customerName} · ${i.payload?.modelSnapshot?.name || ""}`,
+    else {
+      const due = dueInfo(i);
+      if (due) out.push({ key: `due-${i.id}`, kind: "due", tone: due.d < 0 ? "danger" : "warn", persistent: true,
+        alertSound: true, title: due.title, sub: `${i.number} · ${i.customerName} · التسليم ${dateAr(i.dueDate)}`,
         invoiceId: i.id, at: i.createdAt });
     }
-    if (fin && i.type === "store" && daysSince(i.createdAt) <= 7 && i.payload?.source !== "store_portal") {
+    if (!lc && i.productionStatus === "ready" && i.receiptStatus !== "received")
+      out.push({ key: `ready-${i.id}`, kind: "ready", tone: "warn", persistent: true, title: "طلب جاهز ولم يُسلَّم بعد",
+        sub: lateSub(state, i), invoiceId: i.id, at: i.updatedAt });
+    const debt = (fin || can("record_payment")) ? debtInfo(i, cur) : null;
+    if (debt)
+      out.push({ key: `debt-${i.id}-${debt.stage}`, kind: "debt", tone: debt.tone, persistent: true, alertSound: true,
+        title: debt.title, sub: `${i.number} · ${i.customerName}${i.phone ? ` · ${i.phone}` : ""}`,
+        invoiceId: i.id, at: i.payload?.receivedAt || i.payload?.deliveredAt || i.updatedAt });
+    // طلب متجر جديد (عابر): يظهر من يوم وصوله حتى يُرى في التنبيهات فيختفي،
+    // فإن مرّت ٣ أيام ولم تُطبع فاتورته صار تنبيهاً باقياً أعلاه لا عابراً.
+    if (i.payload?.source === "store_portal" && !lc && daysSince(i.createdAt) < STORE_UNPRINTED_ALERT_DAYS) {
       const store = state.stores.find((x: Any) => x.id === i.storeId);
-      out.push({ key: `store-inv-${i.id}`, kind: "storeInvoice", tone: "gold",
+      out.push({ key: `portal-${i.id}`, kind: "portalOrder", tone: "danger", persistent: false, alertSound: true,
+        title: "طلب جديد من بوابة متجر",
+        sub: `${store?.name || ""} · ${i.number} · ${i.customerName} · ${i.payload?.modelSnapshot?.name || ""}${i.payload?.printed ? " · طُبعت فاتورته" : " · لم تُطبع فاتورته بعد"}`,
+        invoiceId: i.id, at: i.createdAt });
+    }
+    if (fin && i.type === "store" && !lc && daysSince(i.createdAt) <= 7 && i.payload?.source !== "store_portal") {
+      const store = state.stores.find((x: Any) => x.id === i.storeId);
+      out.push({ key: `store-inv-${i.id}`, kind: "storeInvoice", tone: "gold", persistent: false,
         title: `فاتورة مصممة جديدة ${fmt(i.total, cur)}`, sub: `${store?.name || ""} · ${i.number} · ${i.customerName}`,
         invoiceId: i.id, at: i.createdAt });
     }
   }
   for (const item of state.inventory) {
-    if (item.qty <= 0) out.push({ key: `stock-out-${item.id}`, kind: "stock", tone: "danger",
+    if (item.qty <= 0) out.push({ key: `stock-out-${item.id}`, kind: "stock", tone: "danger", persistent: true,
       title: `نفد المخزون: ${item.name}`, sub: item.ownerType === "store" ? "مخزون مصممة" : "مخزون المشغل", go: "inventory", at: item.createdAt });
-    else if (item.qty <= item.minQty) out.push({ key: `stock-low-${item.id}-${item.qty}`, kind: "stock", tone: "warn",
+    else if (item.qty <= item.minQty) out.push({ key: `stock-low-${item.id}-${item.qty}`, kind: "stock", tone: "warn", persistent: true,
       title: `مخزون منخفض: ${item.name}`, sub: `المتبقي ${fmtN(item.qty)} ${item.unit}`, go: "inventory", at: item.createdAt });
   }
   if (fin || can("manage_suppliers")) {
     const due = state.purchases.reduce((a: number, p: Any) => a + p.remaining, 0);
-    if (due > 0) out.push({ key: `supplier-due-${Math.round(due)}-${today}`, kind: "supplier", tone: "warn",
+    if (due > 0) out.push({ key: `supplier-due-${Math.round(due)}-${today}`, kind: "supplier", tone: "warn", persistent: true,
       title: `مستحقات موردين ${fmt(due, cur)}`, sub: "راجع حسابات الموردين", go: "suppliers", at: today });
   }
   if (can("view_salaries")) {
@@ -205,30 +258,33 @@ export function computeNotifications(state: Any, can: (p: string) => boolean) {
         && ["salary", "withdrawal", "tip", "bonus"].includes(t.kind)).reduce((a: number, t: Any) => a + t.amount, 0);
       const remaining = st.salary - paid;
       if (remaining > 0 && new Date().getDate() >= 25)
-        out.push({ key: `salary-${st.id}-${month}`, kind: "salary", tone: "warn",
+        out.push({ key: `salary-${st.id}-${month}`, kind: "salary", tone: "warn", persistent: true,
           title: `راتب مستحق: ${st.name}`, sub: `المتبقي من راتب الشهر ${fmt(remaining, cur)}`, go: "staff", at: today });
     }
   }
   if (fin || can("close_day")) {
     const closed = state.closings.some((x: Any) => x.periodType === "day" && x.periodKey === today && x.status === "closed");
     if (!closed && new Date().getHours() >= 20)
-      out.push({ key: `closing-${today}`, kind: "closing", tone: "warn", title: "إقفال اليوم لم يتم بعد",
+      out.push({ key: `closing-${today}`, kind: "closing", tone: "warn", persistent: true, title: "إقفال اليوم لم يتم بعد",
         sub: "أقفل اليوم من قسم الإقفال", go: "closing", at: today });
   }
+  // دفعات المتاجر (عابرة): مجرد رؤيتها في التنبيهات وإغلاقها تختفي ولا ترجع،
+  // وتأكيد استلام دفعة البوابة يبقى من حساب المتجر نفسه.
   for (const stl of (state.settlements || []).filter((x: Any) => daysSince(x.createdAt) <= 30)) {
     const store = state.stores.find((x: Any) => x.id === stl.storeId);
     if (stl.source === "store_portal" && !stl.verified) {
-      out.push({ key: `portal-pay-${stl.id}`, kind: "portalPayment", tone: "danger",
+      out.push({ key: `portal-pay-${stl.id}`, kind: "portalPayment", tone: "danger", persistent: false, alertSound: true,
         title: `${store?.name || "متجر"} دفعت ${fmt(stl.amount, cur)} من بوابتها`,
         sub: `${stl.ordersCount || 0} طلب · ${dateAr(stl.date)} · بانتظار تأكيد الاستلام من حسابها`,
         go: "stores", at: stl.createdAt });
     } else if (fin && daysSince(stl.createdAt) <= 7) {
-      out.push({ key: `settlement-${stl.id}`, kind: "settlement", tone: "gold",
+      out.push({ key: `settlement-${stl.id}`, kind: "settlement", tone: "gold", persistent: false,
         title: `دفعة مصممة ${fmt(stl.amount, cur)}`, sub: `${store?.name || ""} · ${dateAr(stl.date)}`, go: "stores", at: stl.createdAt });
     }
   }
   const toneRank: Any = { danger: 0, warn: 1, gold: 2 };
-  return out.sort((a, b) => (toneRank[a.tone] - toneRank[b.tone]) || String(b.at).localeCompare(String(a.at)));
+  return out.sort((a, b) => (Number(b.persistent) - Number(a.persistent))
+    || (toneRank[a.tone] - toneRank[b.tone]) || String(b.at).localeCompare(String(a.at)));
 }
 
 export function Dashboard({ c }: Any) {
@@ -3389,7 +3445,7 @@ export function SettingsSection({ c }: Any) {
       {tab === "ops" && (
         <section className="card3d p-5 space-y-4">
           <div className="grid sm:grid-cols-2 gap-3">
-            <Field label="إشعار التأخير بعد (أيام) — لغير المطبوع، وللمطبوع غير المسلَّم"><input aria-label="أيام تنبيه التأخر" type="text" inputMode="numeric" dir="ltr" min="1" value={s.lateDays ?? 7} onChange={(e) => set("lateDays", Number(e.target.value))} /></Field>
+            <Field label="إشعار التأخير بعد (أيام) — لغير المطبوع وللمطبوع غير المسلَّم؛ طلبات المتاجر غير المطبوعة تتنبّه بعد ٣ أيام دائماً"><input aria-label="أيام تنبيه التأخر" type="text" inputMode="numeric" dir="ltr" min="1" value={s.lateDays ?? 7} onChange={(e) => set("lateDays", Number(e.target.value))} /></Field>
           </div>
           <Field label="قالب رسالة واتساب — المتغيرات: {name} {number} {status} {link}">
             <textarea aria-label="قالب واتساب" rows={3} value={s.whatsappTemplate || ""} onChange={(e) => set("whatsappTemplate", e.target.value)} /></Field>
