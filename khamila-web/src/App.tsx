@@ -694,6 +694,9 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                             ? <img src={m.imageUrl} alt={m.name} className="model-img w-full aspect-[3/4] object-cover" />
                             : <span className="w-full aspect-[3/4] grid place-items-center ink-panel text-[#CBE0D4]"><Shirt size={40} /></span>}
                           {on && <span className="absolute top-3 right-3 badge b-gold shadow-lg">المختار</span>}
+                          {(m.extraImageUrls?.length || 0) > 0 && (
+                            <span className="absolute bottom-2 right-2 badge b-ink shadow-lg"><span className="num">{m.extraImageUrls.length + 1}</span> صور</span>
+                          )}
                         </button>
                         <div className="p-3.5">
                           <h3 className="font-bold truncate">{m.name}</h3>
@@ -722,6 +725,15 @@ function StorePortalView({ token, storeName, onExit }: { token: string; storeNam
                       <p className="text-sm text-white/65">{[model.fabric, model.cloosh].filter(Boolean).join(" · ")}</p></div>
                   </div>
                 : <p className="text-sm text-[#084A38] font-semibold mt-2">اختاري موديلاً من الأعلى أولاً، ثم أكملي بيانات العميلة هنا.</p>}
+              {model && (model.extraImageUrls?.length || 0) > 0 && (
+                <div className="flex gap-2 mt-3 overflow-x-auto no-scrollbar pb-1" aria-label="كل صور الموديل المختار">
+                  {model.extraImageUrls.map((u: string, i: number) => (
+                    <a key={i} href={u} target="_blank" rel="noreferrer" aria-label={`فتح صورة ${i + 2} لموديل ${model.name}`} className="shrink-0">
+                      <img src={u} alt={`صورة إضافية لموديل ${model.name}`} className="w-20 h-24 object-cover rounded-2xl border border-[#DCE4DE]" loading="lazy" />
+                    </a>
+                  ))}
+                </div>
+              )}
               <div className="mt-4">
                 <Field label="اسم العميلة *">
                   <input {...FIELDS.submitStoreOrder.customerName} aria-label="اسم العميلة" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="اسم العميلة صاحبة الطلب" />
@@ -1253,7 +1265,7 @@ const NAV: [string, string, Any, string?][] = [
   ["settings", "الإعدادات", SettingsIcon],
 ];
 
-const APP_VERSION = "2026.12.29-3";
+const APP_VERSION = "2026.12.30-1";
 /* المقدمة عند الفتح الجديد فقط: علامة الجلسة تمنع إعادتها عند التحديث داخل
    التطبيق أو زر «تحديث الآن»، ونوع التنقل reload يغطي أول تحديث من نسخة أقدم.
    الإغلاق الكلي يمسح sessionStorage فتظهر المقدمة عند الفتح التالي. */

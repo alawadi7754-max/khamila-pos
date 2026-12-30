@@ -308,7 +308,9 @@ async function fullState(ctx: Ctx, actor: UserRow) {
       return { ...rest, hasPortalCode: !!s.portalCodeHash, portalCodeSetAt: s.portalCodeSetAt ? iso(s.portalCodeSetAt) : null,
         shareShowPrice: !!s.shareShowPrice, logoUrl: await blobUrl(ctx, s.logoBlob), createdAt: iso(s.createdAt) }; })),
     models: await Promise.all((canStores ? models : []).map(async (m) => ({ ...m, basePrice: canPrices ? m.basePrice : 0, imageUrl: await blobUrl(ctx, m.imageBlob),
-      extraImages: parse<string[]>(m.extraImages, []), versions: parse(m.versions, []),
+      extraImages: parse<string[]>(m.extraImages, []),
+      extraImageUrls: await Promise.all(parse<string[]>(m.extraImages, []).map((k) => blobUrl(ctx, k))),
+      versions: parse(m.versions, []),
       createdAt: iso(m.createdAt), updatedAt: iso(m.updatedAt) }))),
     inventory: (canInventory ? items : []).map((i) => ({ ...i, createdAt: iso(i.createdAt) })),
     movements: (canInventory ? movements : []).map((m) => ({ ...m, createdAt: iso(m.createdAt) })),
@@ -985,6 +987,7 @@ export const Actions = {
           fabric: m.fabric, color: m.color, cut: m.cut, sleeve: m.sleeve, cloosh: m.cloosh,
           additions: m.additions, fabricQty: m.fabricQty, notes: m.notes,
           imageUrl: await blobUrl(ctx, m.imageBlob),
+          extraImageUrls: await Promise.all(parse<string[]>(m.extraImages, []).map((k) => blobUrl(ctx, k))),
         }))),
       };
     },
@@ -2271,7 +2274,7 @@ ${(args.history || []).length ? `سياق المحادثة (الأحدث أخي�
     description: "إضافة أو تعديل موديل في مكتبة متجر مع حفظ إصدار سابق عند كل تعديل.",
     request: loose({ actorId: z.number(), id: num, storeId: z.number(), name: z.string().trim().min(1), sku: str,
       description: str, fabric: str, color: str, cut: str, sleeve: str, cloosh: str, additions: str,
-      fabricQty: num, basePrice: num, notes: str, imageBlob: str, extraImages: z.array(z.string()).optional() }),
+      fabricQty: num, basePrice: num, notes: str, imageBlob: str, extraImages: z.array(z.string()).max(29).optional() }),
     response: anyRes,
     async handler(ctx, args) {
       const actor = await requireActor(ctx, args, "manage_stores");
@@ -2289,7 +2292,8 @@ ${(args.history || []).length ? `سياق المحادثة (الأحدث أخي�
         versions.push({ at: new Date().toISOString(), by: actor.displayName, snapshot: {
           name: before.name, sku: before.sku, description: before.description, fabric: before.fabric, color: before.color,
           cut: before.cut, sleeve: before.sleeve, cloosh: before.cloosh, additions: before.additions,
-          fabricQty: before.fabricQty, basePrice: before.basePrice, notes: before.notes, imageBlob: before.imageBlob } });
+          fabricQty: before.fabricQty, basePrice: before.basePrice, notes: before.notes, imageBlob: before.imageBlob,
+          extraImages: parse<string[]>(before.extraImages, []) } });
         await db.update(schema.models).set({ ...values, versions: JSON.stringify(versions), updatedAt: new Date() })
           .where(eq(schema.models.id, args.id));
         await audit(ctx, actor.displayName, "تعديل موديل (حُفظ إصدار سابق)", "model", args.id, { name: before.name }, { name: args.name });
@@ -2319,8 +2323,11 @@ ${(args.history || []).length ? `سياق المحادثة (الأحدث أخي�
       versions.push({ at: new Date().toISOString(), by: actor.displayName, snapshot: {
         name: m.name, sku: m.sku, description: m.description, fabric: m.fabric, color: m.color, cut: m.cut,
         sleeve: m.sleeve, cloosh: m.cloosh, additions: m.additions, fabricQty: m.fabricQty,
-        basePrice: m.basePrice, notes: m.notes, imageBlob: m.imageBlob } });
-      await db.update(schema.models).set({ ...v.snapshot, versions: JSON.stringify(versions), updatedAt: new Date() })
+        basePrice: m.basePrice, notes: m.notes, imageBlob: m.imageBlob,
+        extraImages: parse<string[]>(m.extraImages, []) } });
+      await db.update(schema.models).set({ ...v.snapshot,
+        extraImages: JSON.stringify(Array.isArray(v.snapshot.extraImages) ? v.snapshot.extraImages : []),
+        versions: JSON.stringify(versions), updatedAt: new Date() })
         .where(eq(schema.models.id, args.id));
       await audit(ctx, actor.displayName, "استعادة إصدار موديل", "model", args.id, null, { versionIndex: args.versionIndex });
       ctx.invalidateQueries();
@@ -3213,6 +3220,9 @@ ${args.image ? "عند وجود صورة موديل حلّلها بأقسام و
           if (row) { modelMap.set(m.id, row.id); serverModels.push(row); bump("models"); }
         }
         await saveImage(m.imageBlob, m._imageDataUrl);
+        const extraKeys: string[] = Array.isArray(m.extraImages) ? m.extraImages : [];
+        const extraData: string[] = Array.isArray(m._extraImageDataUrls) ? m._extraImageDataUrls : [];
+        for (let i = 0; i < extraKeys.length; i++) await saveImage(extraKeys[i], extraData[i]);
       }
 
       /* الفواتير برقمها الطبيعي مع حفظ الباركود ورمز المتابعة كما هي */

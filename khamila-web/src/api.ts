@@ -255,7 +255,13 @@ function reconcilePayload(local: Any): Any {
   const attach = (row: Any, url: Any) => {
     if (row && typeof url === "string" && url.startsWith("data:image/")) row._imageDataUrl = url;
   };
-  for (const m of data.models || []) attach(m, m.imageUrl);
+  for (const m of data.models || []) {
+    attach(m, m.imageUrl);
+    // صور الموديل الإضافية (أكثر من عشر) تُرفع بايتاتها مع المصالحة أيضاً
+    if (Array.isArray(m.extraImageUrls))
+      m._extraImageDataUrls = m.extraImageUrls.map((u: Any) =>
+        typeof u === "string" && u.startsWith("data:image/") ? u : "");
+  }
   for (const s of data.stores || []) attach(s, s.logoUrl);
   for (const e of data.expenses || []) attach(e, e.receiptUrl);
   for (const p of data.purchases || []) attach(p, p.imageUrl);
@@ -338,7 +344,10 @@ function swapUrl(u: Any): Any {
 }
 function applyCachedImages(state: Any): Any {
   if (!state || !imageUrlCache.size) return state;
-  for (const m of state.models || []) m.imageUrl = swapUrl(m.imageUrl);
+  for (const m of state.models || []) {
+    m.imageUrl = swapUrl(m.imageUrl);
+    if (Array.isArray(m.extraImageUrls)) m.extraImageUrls = m.extraImageUrls.map(swapUrl);
+  }
   for (const s of state.stores || []) s.logoUrl = swapUrl(s.logoUrl);
   if (state.settings) state.settings.invoiceLogoUrl = swapUrl(state.settings.invoiceLogoUrl);
   for (const i of state.invoices || []) {
@@ -356,11 +365,11 @@ async function cacheStateImages(state: Any, onDone: () => void) {
      فتتعطل المزامنة والدخول خطأً. المحاولة الفعلية هي الحكم. */
   const urls = new Set<string>();
   const add = (u: Any) => { if (typeof u === "string" && /^https?:|^\/api\//.test(u) && !imageUrlCache.has(u)) urls.add(u); };
-  for (const m of state.models || []) add(m.imageUrl);
+  for (const m of state.models || []) { add(m.imageUrl); for (const u of m.extraImageUrls || []) add(u); }
   for (const s of state.stores || []) add(s.logoUrl);
   add(state.settings?.invoiceLogoUrl);
   for (const i of state.invoices || []) add(i.payload?.modelSnapshot?.imageUrl);
-  const list = [...urls].filter((u) => !cachingUrls.has(u)).slice(0, 80);
+  const list = [...urls].filter((u) => !cachingUrls.has(u)).slice(0, 300); // صور موديلات كثيرة (أكثر من عشر للموديل) تُخزَّن كلها للعمل دون نت
   if (!list.length) return;
   let changed = false;
   let cursor = 0;
@@ -604,6 +613,7 @@ function applyLocal(state: Any, action: string, args: Any, result: Any) {
         imageBlob: args.imageBlob || null,
         imageUrl: args.imageUrl || state.models.find((m: Any) => m.id === base.id)?.imageUrl || null,
         extraImages: args.extraImages || [],
+        extraImageUrls: args.extraImageUrls || state.models.find((m: Any) => m.id === base.id)?.extraImageUrls || [],
         versions: state.models.find((m: Any) => m.id === base.id)?.versions || [] });
       break;
     case "deleteModel":

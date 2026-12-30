@@ -1,10 +1,10 @@
-import { type Any, fmt, dateAr, timeAr, TYPE_AR, MEASURE_FIELDS, invoiceCfg, kloshLabel } from "./ui";
+import { type Any, fmt, dateAr, timeAr, TYPE_AR, MEASURE_FIELDS, invoiceCfg, kloshLabel, drawerCfg } from "./ui";
 
 /* ربط بلوتوث حقيقي عبر Web Bluetooth — لا حالات وهمية:
    الحالة تعكس اتصال GATT الفعلي وأحداث الانقطاع من المتصفح. */
 
 export interface BtDeviceState {
-  kind: "printer" | "scanner" | null;
+  kind: "printer" | "scanner" | "drawer" | null;
   id: string;
   name: string;
   connected: boolean;
@@ -20,7 +20,8 @@ const empty = (): BtDeviceState => ({
   serviceUuid: "", lastConnected: "", error: "",
 });
 
-export const btState: { printer: BtDeviceState; scanner: BtDeviceState } = { printer: empty(), scanner: empty() };
+export type BtKind = "printer" | "scanner" | "drawer";
+export const btState: Record<BtKind, BtDeviceState> = { printer: empty(), scanner: empty(), drawer: empty() };
 const listeners = new Set<() => void>();
 const scanListeners = new Set<(code: string) => void>();
 const devices: Record<string, Any> = {};
@@ -50,6 +51,8 @@ export function bluetoothCapabilityNote(): string {
    التطبيق وعند كل طباعة — الربط اليدوي مرة واحدة فقط من الإعدادات. */
 const PRINTER_ID_KEY = "kh-bt-printer-id";
 const PRINTER_NAME_KEY = "kh-bt-printer-name";
+const DRAWER_ID_KEY = "kh-bt-drawer-id";
+const DRAWER_NAME_KEY = "kh-bt-drawer-name";
 export const PRINTER_SETUP_DIRECTED_KEY = "kh-printer-setup-directed";
 function lsGet(k: string): string {
   try { return localStorage.getItem(k) || ""; } catch { return ""; }
@@ -67,6 +70,14 @@ export function savedPrinterBtId(settings: Any): string {
   return printers.find((d) => d.isDefault)?.btId || printers[0]?.btId || "";
 }
 export const hasSavedPrinter = (settings?: Any) => !!savedPrinterId() || !!savedPrinterBtId(settings);
+export const savedDrawerId = () => lsGet(DRAWER_ID_KEY);
+export const savedDrawerName = () => lsGet(DRAWER_NAME_KEY);
+export function savedDrawerBtId(settings: Any): string {
+  const list: Any[] = settings?.registeredDevices || [];
+  const drawers = list.filter((d) => d?.type === "cash_drawer" && d?.connection === "webbluetooth" && d?.btId);
+  return drawers.find((d) => d.isDefault)?.btId || drawers[0]?.btId || "";
+}
+export const hasSavedDrawer = (settings?: Any) => !!savedDrawerId() || !!savedDrawerBtId(settings);
 
 /* خدمات طابعات BLE الحرارية الشائعة + UART + HID */
 const OPTIONAL_SERVICES: Any[] = [
@@ -78,7 +89,7 @@ const OPTIONAL_SERVICES: Any[] = [
   0x1812, 0x180a, 0x1800, 0x1801,
 ];
 
-async function discover(kind: "printer" | "scanner", device: Any): Promise<void> {
+async function discover(kind: BtKind, device: Any): Promise<void> {
   const server = await device.gatt.connect();
   const services = await server.getPrimaryServices();
   let writable: Any = null;
@@ -105,6 +116,10 @@ async function discover(kind: "printer" | "scanner", device: Any): Promise<void>
     lsSet(PRINTER_NAME_KEY, btState.printer.name);
     lsSet(PRINTER_SETUP_DIRECTED_KEY, "");
   }
+  if (kind === "drawer" && writable && device.id) {
+    lsSet(DRAWER_ID_KEY, device.id);
+    lsSet(DRAWER_NAME_KEY, btState.drawer.name);
+  }
   if (kind === "scanner" && notify) {
     await notify.startNotifications();
     notify.addEventListener("characteristicvaluechanged", (e: Any) => {
@@ -118,8 +133,8 @@ async function discover(kind: "printer" | "scanner", device: Any): Promise<void>
   emit();
 }
 
-const watchedDevices: Record<string, WeakSet<object>> = { printer: new WeakSet(), scanner: new WeakSet() };
-function watchDisconnect(kind: "printer" | "scanner", device: Any) {
+const watchedDevices: Record<string, WeakSet<object>> = { printer: new WeakSet(), scanner: new WeakSet(), drawer: new WeakSet() };
+function watchDisconnect(kind: BtKind, device: Any) {
   if (watchedDevices[kind]?.has(device)) return; // إعادة الاتصال التلقائية لا تكرر المستمع
   watchedDevices[kind]?.add(device);
   device.addEventListener("gattserverdisconnected", () => {
@@ -129,7 +144,7 @@ function watchDisconnect(kind: "printer" | "scanner", device: Any) {
   });
 }
 
-export async function connectBluetooth(kind: "printer" | "scanner"): Promise<BtDeviceState> {
+export async function connectBluetooth(kind: BtKind): Promise<BtDeviceState> {
   if (!bluetoothSupported()) throw new Error(bluetoothCapabilityNote());
   const bt = (navigator as Any).bluetooth;
   let device: Any;
@@ -155,6 +170,8 @@ export async function connectBluetooth(kind: "printer" | "scanner"): Promise<BtD
   }
   if (kind === "printer" && !btState.printer.writable)
     btState.printer.error = "الجهاز متصل لكن لم نجد خاصية كتابة للطباعة — قد لا تكون طابعة BLE حرارية مدعومة (بعض الطابعات تعمل Bluetooth Classic فقط ولا تصلح للطباعة الصامتة من التطبيق).";
+  if (kind === "drawer" && !btState.drawer.writable)
+    btState.drawer.error = "الجهاز متصل لكن لم نجد خاصية كتابة لفتح الدرج — قد لا يكون درج كاشير بلوتوث مدعوماً. أغلب الأدراج تُوصَل بسلك الدرج في الطابعة الحرارية وتُفتح عبرها من نفس الإعدادات.";
   if (kind === "scanner" && !btState.scanner.notify)
     btState.scanner.error = "الجهاز متصل لكن لا توجد خاصية إشعارات BLE — غالباً يعمل كلوحة مفاتيح HID: اقترنه من إعدادات النظام وسيصل المسح لحقل الباركود مباشرة.";
   emit();
@@ -171,7 +188,7 @@ export async function rememberedDevices(): Promise<{ id: string; name: string }[
   } catch { return []; }
 }
 
-export async function reconnectRemembered(kind: "printer" | "scanner", id: string): Promise<BtDeviceState> {
+export async function reconnectRemembered(kind: BtKind, id: string): Promise<BtDeviceState> {
   const bt = (navigator as Any).bluetooth;
   if (!bt?.getDevices) throw new Error("المتصفح لا يدعم تذكّر الأجهزة المقترنة — استخدم زر الربط من جديد.");
   const list = await bt.getDevices();
@@ -183,11 +200,12 @@ export async function reconnectRemembered(kind: "printer" | "scanner", id: strin
   return btState[kind];
 }
 
-export function disconnectBluetooth(kind: "printer" | "scanner") {
+export function disconnectBluetooth(kind: BtKind) {
   try { devices[kind]?.gatt?.disconnect(); } catch { /* already down */ }
   btState[kind] = { ...btState[kind], connected: false, writable: false, notify: false };
   characteristics[kind] = {};
   if (kind === "printer") { lsSet(PRINTER_ID_KEY, ""); lsSet(PRINTER_NAME_KEY, ""); } // قطع صريح = لا إعادة اتصال تلقائية
+  if (kind === "drawer") { lsSet(DRAWER_ID_KEY, ""); lsSet(DRAWER_NAME_KEY, ""); }
   emit();
 }
 
@@ -481,4 +499,56 @@ export async function printViaBluetooth(bytes: Uint8Array): Promise<void> {
   if (!printerConnected() || !ch)
     throw new Error("طابعة البلوتوث غير متصلة — شغّلها واربطها مرة واحدة من الإعدادات ← الأجهزة المتصلة، وبعدها تُستخدم تلقائياً.");
   await writeChunks(ch, bytes);
+}
+
+/* ---------- درج الكاشير ----------
+   الدرج الموصول بسلك RJ في الطابعة الحرارية يُفتح بأمر ESC/POS القياسي
+   ESC p m t1 t2 (نبضة على منفذ 2 أو 5). والدرج البلوتوث المستقل يستقبل
+   نفس الأمر عبر قناة كتابته. الإعداد (طريقة التوصيل + الفتح عند الطباعة
+   أو لا) من الإعدادات ← الأجهزة المتصلة ← درج الكاشير. */
+export const drawerConnected = () => btState.drawer.connected && btState.drawer.writable;
+export function drawerKickBytes(pin: Any): Uint8Array {
+  return new Uint8Array([0x1b, 0x70, Number(pin) === 5 ? 1 : 0, 0x19, 0xfa]);
+}
+let ensuringDrawer: Promise<boolean> | null = null;
+export function ensureDrawerConnected(settings?: Any): Promise<boolean> {
+  if (drawerConnected()) return Promise.resolve(true);
+  if (!bluetoothSupported()) return Promise.resolve(false);
+  if (ensuringDrawer) return ensuringDrawer;
+  const ids = [...new Set([savedDrawerId(), savedDrawerBtId(settings)].filter(Boolean))];
+  if (!ids.length) return Promise.resolve(false);
+  ensuringDrawer = (async () => {
+    for (const id of ids) {
+      try {
+        await Promise.race([
+          reconnectRemembered("drawer", id),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 6000)),
+        ]);
+        if (drawerConnected()) return true;
+      } catch { /* الدرج مطفأ/بعيد أو الإذن غير محفوظ على هذا الجهاز */ }
+    }
+    return drawerConnected();
+  })().finally(() => { ensuringDrawer = null; });
+  return ensuringDrawer;
+}
+/* فتح الدرج الآن حسب إعدادات التوصيل — يرمي خطأ عربياً واضحاً عند التعذر */
+export async function openCashDrawer(settings: Any): Promise<void> {
+  const cfg = drawerCfg(settings);
+  const kick = drawerKickBytes(cfg.pin);
+  if (cfg.mode === "bluetooth") {
+    if (!(await ensureDrawerConnected(settings)) || !characteristics.drawer?.writable)
+      throw new Error("درج الكاشير البلوتوث غير متصل — شغّله واربطه مرة واحدة من الإعدادات ← الأجهزة المتصلة ← درج الكاشير، وبعدها يُعاد وصله تلقائياً.");
+    await writeChunks(characteristics.drawer.writable, kick);
+    return;
+  }
+  if (!(await ensurePrinterConnected(settings)) || !characteristics.printer?.writable)
+    throw new Error("الدرج موصول بالطابعة لكن طابعة البلوتوث غير متصلة — شغّلها واجعلها قريبة، أو اربطها من الإعدادات ← الأجهزة المتصلة.");
+  await writeChunks(characteristics.printer.writable, kick);
+}
+/* بعد طباعة الفاتورة: يفتح الدرج فقط إن فعّل المالك «فتح الدرج عند طباعة
+   الفاتورة» في الإعدادات. فشل الدرج لا يُفشل الطباعة أبداً — تنبيه فقط. */
+export async function maybeOpenDrawerOnPrint(settings: Any, toast?: Any): Promise<void> {
+  if (!drawerCfg(settings).openOnPrint) return;
+  try { await openCashDrawer(settings); }
+  catch (e: Any) { toast?.(`طُبعت الفاتورة لكن تعذّر فتح درج الكاشير: ${e?.message || e}`); }
 }

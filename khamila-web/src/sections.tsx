@@ -5,7 +5,7 @@ import type { Actions } from "../../server/src/actions";
 import {
   type Any, fmt, fmtN, dateAr, timeAr, todayStr, daysSince, TYPE_AR, PROD_AR, MEASURE_FIELDS, MeasureDiagram, MeasureField,
   PERMISSION_AR, Modal, Field, Empty, StatusBadges, SearchBox, SectionHead, exportCsv, exportExcel,
-  download, fileToUpload, ImagePicker, Logo, invoiceCfg, PrintDot, NeutralChips, printCfg, scannerCfg, PAPER_SIZES, sizeForType, deviceLabel, scanFeedback,
+  download, fileToUpload, ImagePicker, MultiImagePicker, MODEL_IMAGES_MAX, Logo, invoiceCfg, PrintDot, NeutralChips, printCfg, scannerCfg, drawerCfg, PAPER_SIZES, sizeForType, deviceLabel, scanFeedback,
   orderedFields, KLOSH_OPTIONS, kloshLabel, photoForAi,
 } from "./ui";
 import {
@@ -13,14 +13,14 @@ import {
   ReceiptText, LockKeyhole, Search, Sparkles, Plus, Pencil, Trash2, Settings as SettingsIcon,
   AlertTriangle, ScanBarcode, Printer, Camera,
   FileDown, ShieldCheck, History, Ruler, Scissors, ArrowLeftRight, Eye, EyeOff, Bluetooth, MonitorSmartphone, ArrowUp, ArrowDown, Share2, KeyRound, Lock, Volume2, Bell, BellRing, Music4, Play, Square,
-  Link2, Copy, MessageCircle, ChevronRight
+  Link2, Copy, MessageCircle, ChevronRight, Images, Banknote
 } from "lucide-react";
 import { DesignerInvoiceForm, InvoicePrint, enqueueInvoicePrint } from "./forms";
 import { shareCatalog } from "./catalog";
 import {
   btState, subscribeBt, bluetoothSupported, bluetoothCapabilityNote, connectBluetooth, disconnectBluetooth,
   rememberedDevices, reconnectRemembered, escposTestReceipt, escposForInvoice, printViaBluetooth, onBleScan,
-  ensurePrinterConnected, savedPrinterName
+  ensurePrinterConnected, savedPrinterName, openCashDrawer, savedDrawerName
 } from "./bluetooth";
 import { playNotificationSound, notificationPermission, requestNotificationPermission, pushSupported, browserNotificationsSupported } from "./notify";
 import { INTRO_STYLES, NOTIFICATION_STYLES, normalizeSoundCfg, storeSoundCfg, playIntroSound, stopIntroSound } from "./sounds";
@@ -839,10 +839,26 @@ export function Stores({ c }: Any) {
             : <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
                 {models.map((m: Any) => (
                   <article key={m.id} className="card3d overflow-hidden">
-                    <button type="button" aria-label={`فتح تسجيل فاتورة موديل ${m.name}`} className="block w-full !min-h-0 cursor-pointer" onClick={() => setInvoiceFor({ store, model: m })}>
+                    <button type="button" aria-label={`فتح تسجيل فاتورة موديل ${m.name}`} className="relative block w-full !min-h-0 cursor-pointer" onClick={() => setInvoiceFor({ store, model: m })}>
                       {m.imageUrl ? <img src={m.imageUrl} alt={m.name} className="w-full h-44 sm:h-56 object-cover" />
                         : <span className="w-full h-44 sm:h-56 grid place-items-center bg-[#EFF3F0] text-[#0B5C46]"><Scissors size={34} /></span>}
+                      {(m.extraImageUrls?.length || 0) > 0 && (
+                        <span className="absolute bottom-2 right-2 badge b-ink shadow-lg"><Images size={13} /> <span className="num">{(m.extraImageUrls.length + 1)}</span> صور</span>
+                      )}
                     </button>
+                    {(m.extraImageUrls?.length || 0) > 0 && (
+                      <div className="flex gap-1.5 px-3 pt-2.5">
+                        {m.extraImageUrls.slice(0, 5).map((u: string, i: number) => (
+                          <a key={i} href={u} target="_blank" rel="noreferrer" aria-label={`فتح صورة ${i + 2} لموديل ${m.name}`}
+                            className="flex-1 min-w-0">
+                            <img src={u} alt={`صورة إضافية لموديل ${m.name}`} className="w-full h-12 object-cover rounded-lg border border-[#DCE4DE]" />
+                          </a>
+                        ))}
+                        {m.extraImageUrls.length > 5 && (
+                          <span className="flex-1 min-w-0 grid place-items-center h-12 rounded-lg bg-[#EFF3F0] text-sm font-bold text-[#084A38] num">+{m.extraImageUrls.length - 5}</span>
+                        )}
+                      </div>
+                    )}
                     <div className="p-3.5">
                       <h4 className="font-bold truncate">{m.name}</h4>
                       <p className="text-xs text-[#68766D]"><span className="num">{m.sku || "بدون SKU"}</span>{m.fabric ? ` · ${m.fabric}` : ""}{m.cloosh ? ` · ${m.cloosh}` : ""}</p>
@@ -1239,20 +1255,47 @@ function StoreForm({ c, initial, onClose }: Any) {
 function ModelForm({ c, initial, onClose }: Any) {
   const [f, setF] = useState<Any>({ name: "", sku: "", description: "", fabric: "", color: "", cut: "", sleeve: "", cloosh: "",
     additions: "", fabricQty: 0, basePrice: 0, notes: "", imageBlob: "", imageUrl: null, extraImages: [], ...initial });
+  /* صور الموديل كلها في قائمة واحدة: الأولى رئيسية وبقيتها إضافية —
+     يقدر يختار أكثر من عشر صور دفعة واحدة وتُحفظ كلها مع الموديل */
+  const [images, setImages] = useState<{ key: string; url: string | null }[]>(() => {
+    const list: { key: string; url: string | null }[] = [];
+    if (initial.imageBlob || initial.imageUrl) list.push({ key: initial.imageBlob || "", url: initial.imageUrl || null });
+    const keys: string[] = initial.extraImages || [];
+    const urls: (string | null)[] = initial.extraImageUrls || [];
+    keys.forEach((k: string, i: number) => list.push({ key: k, url: urls[i] || null }));
+    return list;
+  });
   const [uploading, setUploading] = useState(false);
+  const [uploadText, setUploadText] = useState("");
   const { busy, error, run } = useBusy(c.toast);
   const set = (k: string, v: Any) => setF({ ...f, [k]: v });
   const versions: Any[] = initial.versions || [];
+  async function pickImages(files: File[]) {
+    const room = MODEL_IMAGES_MAX - images.length;
+    if (room <= 0) { c.toast(`الحد الأقصى ${MODEL_IMAGES_MAX} صورة للموديل الواحد`); return; }
+    const batch = files.slice(0, room);
+    if (files.length > room) c.toast(`أُخذت أول ${room} صورة فقط — الحد الأقصى ${MODEL_IMAGES_MAX} صورة للموديل`);
+    setUploading(true);
+    const added: { key: string; url: string | null }[] = [];
+    for (let i = 0; i < batch.length; i++) {
+      setUploadText(`جارٍ رفع الصور… ${i + 1} من ${batch.length}`);
+      try { const up = await fileToUpload(api, c.user.id, batch[i]!); added.push({ key: up.key, url: up.url }); }
+      catch (e) { c.toast(errMsg(e)); }
+    }
+    if (added.length) setImages((x) => [...x, ...added].slice(0, MODEL_IMAGES_MAX));
+    setUploading(false); setUploadText("");
+  }
   return (
     <Modal title={initial.id ? `تعديل موديل ${initial.name}` : "إضافة موديل لهذه المصممة"} onClose={onClose} wide>
       <div className="grid sm:grid-cols-2 gap-3">
         <Field label="اسم الموديل *"><input {...FIELDS.saveModel.name} aria-label="اسم الموديل" value={f.name} onChange={(e) => set("name", e.target.value)} /></Field>
         <Field label="رقم الموديل"><input aria-label="رقم الموديل" dir="ltr" className="text-left" value={f.sku} onChange={(e) => set("sku", e.target.value)} /></Field>
-        <ImagePicker label="صورة الموديل" url={f.imageUrl} busy={uploading} onPick={async (file) => {
-          setUploading(true);
-          try { const up = await fileToUpload(api, c.user.id, file); setF((x: Any) => ({ ...x, imageBlob: up.key, imageUrl: up.url })); }
-          catch (e) { c.toast(errMsg(e)); } setUploading(false);
-        }} />
+        <div className="sm:col-span-2">
+          <MultiImagePicker label="صور الموديل" images={images} busy={uploading} busyText={uploadText}
+            onPick={pickImages}
+            onRemove={(i) => setImages((x) => x.filter((_, j) => j !== i))}
+            onMakeMain={(i) => setImages((x) => [x[i]!, ...x.filter((_, j) => j !== i)])} />
+        </div>
         <Field label="نوع الكلوش"><input aria-label="نوع الكلوش" value={f.cloosh} onChange={(e) => set("cloosh", e.target.value)} /></Field>
         <Field label="نوع القماش"><input aria-label="نوع القماش" value={f.fabric} onChange={(e) => set("fabric", e.target.value)} /></Field>
         <Field label="سعر الخياطة المتفق عليه شامل الطرحة *"><input aria-label="سعر الخياطة المتفق عليه" type="text" inputMode="decimal" min="0" step="any" value={f.basePrice || ""} onChange={(e) => set("basePrice", Number(e.target.value))} /></Field>
@@ -1260,8 +1303,14 @@ function ModelForm({ c, initial, onClose }: Any) {
       <div className="mt-3"><Field label="ملاحظات — بقية أوصاف الموديل"><textarea aria-label="ملاحظات الموديل" rows={3} value={f.notes} onChange={(e) => set("notes", e.target.value)} /></Field></div>
       {initial.id && <p className="text-xs text-[#68766D] mt-2">عند الحفظ يُحفظ الإصدار الحالي تلقائياً ويمكن استعادته لاحقاً.</p>}
       <Err error={error} />
-      <button type="button" className="btn btn-ink w-full mt-3" disabled={busy} onClick={async () => {
-        const r = await run(async () => { await api.saveModel({ actorId: c.user.id, id: initial.id, ...f }); await c.refresh(); }, "تم حفظ الموديل في مكتبة المصممة");
+      <button type="button" className="btn btn-ink w-full mt-3" disabled={busy || uploading} onClick={async () => {
+        const r = await run(async () => {
+          await api.saveModel({ actorId: c.user.id, id: initial.id, ...f,
+            imageBlob: images[0]?.key || "", imageUrl: images[0]?.url || null,
+            extraImages: images.slice(1).map((x) => x.key),
+            extraImageUrls: images.slice(1).map((x) => x.url) });
+          await c.refresh();
+        }, images.length > 1 ? `تم حفظ الموديل بصوره (${images.length} صورة) في مكتبة المصممة` : "تم حفظ الموديل في مكتبة المصممة");
         if (r !== null) onClose();
       }}>حفظ الموديل</button>
       {versions.length > 0 && (
@@ -1619,9 +1668,14 @@ export function WorkersSection({ c }: Any) {
               <article key={m.id} className="model-card">
                 <button type="button" aria-label={`فتح موديل ${m.name} ببياناته الكاملة`}
                   className="block w-full !min-h-0 cursor-pointer text-right" onClick={() => setOpen(m)}>
-                  {m.imageUrl
-                    ? <img src={m.imageUrl} alt={`صورة موديل ${m.name}`} className="model-img w-full aspect-[3/4] object-cover" loading="lazy" />
-                    : <span className="w-full aspect-[3/4] grid place-items-center bg-[#EFF3F0] text-[#0B5C46]"><Scissors size={40} /></span>}
+                  <span className="relative block">
+                    {m.imageUrl
+                      ? <img src={m.imageUrl} alt={`صورة موديل ${m.name}`} className="model-img w-full aspect-[3/4] object-cover" loading="lazy" />
+                      : <span className="w-full aspect-[3/4] grid place-items-center bg-[#EFF3F0] text-[#0B5C46]"><Scissors size={40} /></span>}
+                    {(m.extraImageUrls?.length || 0) > 0 && (
+                      <span className="absolute bottom-2 right-2 badge b-ink shadow-lg"><Images size={13} /> <span className="num">{m.extraImageUrls.length + 1}</span> صور</span>
+                    )}
+                  </span>
                   <span className="block p-3.5">
                     <span className="flex items-start justify-between gap-2">
                       <b className="text-base leading-snug">{m.name}</b>
@@ -1648,6 +1702,18 @@ export function WorkersSection({ c }: Any) {
               </a>
             : <div className="w-full h-44 grid place-items-center rounded-2xl bg-[#EFF3F0] text-[#0B5C46]"><Scissors size={44} /></div>}
           <p className="text-xs text-[#68766D] mt-2 text-center">اضغط الصورة لفتحها بحجمها الكامل</p>
+          {(open.extraImageUrls?.length || 0) > 0 && (
+            <div className="mt-3">
+              <h4 className="font-bold flex items-center gap-2 mb-2"><Images size={17} className="text-[#0B5C46]" /> كل صور الموديل ({open.extraImageUrls.length + 1})</h4>
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                {open.extraImageUrls.map((u: string, i: number) => (
+                  <a key={i} href={u} target="_blank" rel="noreferrer" aria-label={`فتح صورة ${i + 2} لموديل ${open.name} بحجمها الكامل`} className="block">
+                    <img src={u} alt={`صورة إضافية ${i + 2} لموديل ${open.name}`} className="w-full h-28 sm:h-36 object-cover rounded-xl border border-[#DCE4DE]" loading="lazy" />
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
           <dl className="mt-4 divide-y divide-[#E4ECE6]">
             {specRows(open).map(([k, v]) => (
               <div key={k} className="grid grid-cols-[110px_1fr] sm:grid-cols-[160px_1fr] gap-3 py-2.5">
@@ -2429,27 +2495,39 @@ export function SettingsSection({ c }: Any) {
   const [resetCodeUser, setResetCodeUser] = useState("");
   const [resetCodeOut, setResetCodeOut] = useState("");
   const [pairMsg, setPairMsg] = useState("");
+  const [drawer, setDrawerState] = useState<Any>(() => drawerCfg(state.settings));
+  const [drawerMsg, setDrawerMsg] = useState("");
+  /* إعداد درج الكاشير يُحفظ فور تغييره (طريقة التوصيل + الفتح عند الطباعة) */
+  async function updateDrawer(patch: Any) {
+    const next = { ...drawer, ...patch };
+    setDrawerState(next);
+    setS((x: Any) => ({ ...x, cashDrawer: next }));
+    await run(async () => { await api.saveSettings({ actorId: user.id, settings: { cashDrawer: next } }); await c.refresh(); },
+      "تم حفظ إعداد درج الكاشير");
+  }
   const [renameMap, setRenameMap] = useState<Any>({});
   const [, setBtTick] = useState(0);
   const [remembered, setRemembered] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => subscribeBt(() => setBtTick((t) => t + 1)), []);
   useEffect(() => { rememberedDevices().then(setRemembered).catch(() => {}); }, [tab]);
   useEffect(() => onBleScan((code) => { setTestCode(code); setTestMsg(`وصل مسح عبر بلوتوث: ${code} — اضغط «اختبار» للتحقق دون تغيير حالة الطلب`); }), []);
-  async function pairBt(kind: "printer" | "scanner") {
+  async function pairBt(kind: "printer" | "scanner" | "drawer") {
     setPairMsg("");
     try {
       const st = await connectBluetooth(kind);
-      const type = kind === "printer" ? "thermal_printer" : "bluetooth_scanner";
+      const type = kind === "printer" ? "thermal_printer" : kind === "drawer" ? "cash_drawer" : "bluetooth_scanner";
       const rest = (s.registeredDevices || []).filter((d: Any) => !(d.connection === "webbluetooth" && d.btId === st.id));
       const list = [...rest, { id: `bt-${st.id}`, btId: st.id, name: st.name, type, connection: "webbluetooth",
         isDefault: true, lastConnected: st.lastConnected }];
-      const merged = list.map((d: Any) => (d.type === "thermal_printer") === (kind === "printer") && d.id !== `bt-${st.id}` ? { ...d, isDefault: false } : d);
+      const merged = list.map((d: Any) => d.type === type && d.id !== `bt-${st.id}` ? { ...d, isDefault: false } : d);
       setS({ ...s, registeredDevices: merged });
       await run(async () => { await api.saveSettings({ actorId: user.id, settings: { registeredDevices: merged } }); await c.refresh(); },
-        kind === "printer" ? "تم ربط طابعة البلوتوث وحفظها" : "تم ربط ماسح البلوتوث وحفظه");
+        kind === "printer" ? "تم ربط طابعة البلوتوث وحفظها" : kind === "drawer" ? "تم ربط درج الكاشير وحفظه" : "تم ربط ماسح البلوتوث وحفظه");
       setPairMsg(st.error || (kind === "printer"
         ? `متصل فعلياً: «${st.name}» — جرّب «طباعة اختبار» الآن للتأكد من الطباعة.`
-        : `متصل فعلياً: «${st.name}» — امسح باركوداً وسيصل لحقل الاختبار بالأسفل.`));
+        : kind === "drawer"
+          ? `متصل فعلياً: «${st.name}» — جرّب «فتح الدرج الآن» بالأسفل للتأكد.`
+          : `متصل فعلياً: «${st.name}» — امسح باركوداً وسيصل لحقل الاختبار بالأسفل.`));
       rememberedDevices().then(setRemembered).catch(() => {});
     } catch (e) { setPairMsg(errMsg(e)); }
   }
@@ -2472,7 +2550,7 @@ export function SettingsSection({ c }: Any) {
     ["forms", "نماذج الفواتير", "خانات التسجيل وإلزاميتها وترتيبها"],
     ["print", "حجم الفاتورة والطباعة", "مقاسات الورق والهوامش"],
     ["scanner", "الماسح الضوئي", "الكاميرا والماسح الخارجي وصوت المسح"],
-    ["devices", "الأجهزة المتصلة", "الطابعات والماسحات والبلوتوث"],
+    ["devices", "الأجهزة المتصلة", "الطابعات والماسحات ودرج الكاشير والبلوتوث"],
     ["tax", "الضريبة وZATCA", "الضريبة والرقم الضريبي والتجهيز"],
     ["ops", "التشغيل", "إشعار التأخير وواتساب والأنواع الجاهزة"],
     ["users", "المستخدمون والصلاحيات", "الموظفون وكلمات مرورهم"],
@@ -2989,6 +3067,85 @@ export function SettingsSection({ c }: Any) {
                 );
               })}
             </div>
+            <div className="bg-white border border-[#DCE4DE] rounded-2xl p-4 mt-4">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="font-bold flex items-center gap-2"><Banknote size={19} className="text-[#0B5C46]" /> درج الكاشير</h4>
+                <span className={`badge ${drawer.openOnPrint ? "b-ok" : "b-dim"}`}>
+                  {drawer.openOnPrint ? "يفتح عند طباعة الفاتورة" : "لا يفتح عند الطباعة"}
+                </span>
+              </div>
+              <p className="text-sm text-[#68766D] mt-1.5 leading-relaxed">
+                وصّل الدرج بالجهاز بإحدى طريقتين: بسلك الدرج في الطابعة الحرارية (الأغلب — يُفتح بأمر عبر الطابعة)،
+                أو درج بلوتوث مستقل تربطه هنا مرة واحدة ويُعاد وصله تلقائياً. ثم حدّد هل يفتح الدرج عند طباعة الفاتورة أو لا.
+              </p>
+              <div className="flex flex-wrap gap-2 mt-3" role="group" aria-label="طريقة توصيل درج الكاشير">
+                <button type="button" aria-pressed={drawer.mode !== "bluetooth"}
+                  className={`chip ${drawer.mode !== "bluetooth" ? "on" : ""}`}
+                  onClick={() => updateDrawer({ mode: "printer" })}>موصول بالطابعة (سلك الدرج)</button>
+                <button type="button" aria-pressed={drawer.mode === "bluetooth"}
+                  className={`chip ${drawer.mode === "bluetooth" ? "on" : ""}`}
+                  onClick={() => updateDrawer({ mode: "bluetooth" })}>بلوتوث مستقل</button>
+              </div>
+              {drawer.mode === "bluetooth" && (
+                <div className="mt-3 bg-[#FFFFFF] border border-[#DCE4DE] rounded-xl p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-bold text-sm">درج بلوتوث</p>
+                    <span className={`badge ${btState.drawer.connected ? "b-ok" : "b-dim"}`}>{btState.drawer.connected ? "متصل فعلياً" : "غير متصل"}</span>
+                  </div>
+                  {btState.drawer.name && <p className="text-sm mt-1.5"><b>{btState.drawer.name}</b>
+                    {btState.drawer.lastConnected && <span className="block text-xs text-[#68766D]">آخر اتصال: {timeAr(btState.drawer.lastConnected)}</span>}</p>}
+                  {!btState.drawer.connected && savedDrawerName() && (
+                    <p className="text-xs text-[#68766D] mt-1.5">الدرج المحفوظ: «{savedDrawerName()}» — شغّله واجعلها قريباً وسيتصل تلقائياً عند فتحه أو عند الطباعة.</p>
+                  )}
+                  {btState.drawer.error && <p className="text-sm text-[#B3402E] mt-2 leading-relaxed">{btState.drawer.error}</p>}
+                  <div className="flex flex-wrap gap-2 mt-3">
+                    <button type="button" className="btn btn-ink !min-h-[44px]" disabled={!bluetoothSupported() || busy}
+                      onClick={() => pairBt("drawer")}>
+                      <Bluetooth size={17} /> ربط درج الكاشير بلوتوث
+                    </button>
+                    {btState.drawer.connected && (
+                      <button type="button" className="btn btn-danger !min-h-[44px]" onClick={() => disconnectBluetooth("drawer")}>قطع الاتصال</button>
+                    )}
+                  </div>
+                </div>
+              )}
+              {drawer.mode !== "bluetooth" && (
+                <p className="text-xs text-[#68766D] mt-2.5">
+                  {btState.printer.connected
+                    ? `الطابعة متصلة فعلياً («${btState.printer.name}») — الدرج الموصول بسلكها يُفتح عبرها مباشرة.`
+                    : savedPrinterName()
+                      ? `الطابعة المحفوظة: «${savedPrinterName()}» — تُعاد وصلتها تلقائياً عند الطباعة ويُفتح الدرج عبرها.`
+                      : "اربط طابعة البلوتوث أولاً من خانة الطابعة بالأعلى، ووصّل سلك الدرج في منفذ الدرج خلفها."}
+                </p>
+              )}
+              <div className="grid gap-2 mt-3">
+                <label className="!mb-0 flex items-center justify-between gap-3 bg-[#FFFFFF] border border-[#DCE4DE] rounded-xl px-4 py-3 cursor-pointer">
+                  <span>
+                    <span className="font-bold text-[15px] text-[#0E1F18]">فتح درج الكاشير عند طباعة الفاتورة</span>
+                    <span className="block text-xs text-[#68766D] font-normal">مفعّل: يفتح الدرج تلقائياً مع كل طباعة فاتورة. موقّف: يبقى مغلقاً ولا يفتح إلا بزر «فتح الدرج الآن».</span>
+                  </span>
+                  <input type="checkbox" aria-label="فتح درج الكاشير عند طباعة الفاتورة" className="!w-6 !h-6 accent-[#0B5C46]"
+                    checked={!!drawer.openOnPrint} onChange={(e) => updateDrawer({ openOnPrint: e.target.checked })} />
+                </label>
+                <Field label="منفذ الدرج (إن لم يفتح جرّب المنفذ الآخر)">
+                  <select aria-label="منفذ درج الكاشير" value={String(drawer.pin || 2)}
+                    onChange={(e) => updateDrawer({ pin: Number(e.target.value) })}>
+                    <option value="2">منفذ 2 (الأغلب)</option>
+                    <option value="5">منفذ 5</option>
+                  </select>
+                </Field>
+              </div>
+              <button type="button" className="btn btn-gold w-full mt-3" disabled={busy} onClick={async () => {
+                setDrawerMsg("");
+                try {
+                  await openCashDrawer({ ...state.settings, registeredDevices: s.registeredDevices, cashDrawer: drawer });
+                  setDrawerMsg("أُرسل أمر فتح الدرج — تأكد أنه فتح فعلياً. إن لم يفتح، جرّب المنفذ الآخر أو تأكد من سلك الدرج في الطابعة.");
+                } catch (e) { setDrawerMsg(errMsg(e)); }
+              }}>
+                <Banknote size={18} /> فتح الدرج الآن (اختبار)
+              </button>
+              {drawerMsg && <p role="status" className="mt-3 bg-[#FFFFFF] border border-[#DCE4DE] rounded-xl px-3 py-2.5 text-sm font-semibold">{drawerMsg}</p>}
+            </div>
             {remembered.length > 0 && (
               <div className="mt-4">
                 <h4 className="font-bold text-sm">أجهزة مقترنة سابقاً يسمح المتصفح بتذكّرها</h4>
@@ -3005,6 +3162,10 @@ export function SettingsSection({ c }: Any) {
                           try { await reconnectRemembered("scanner", d.id); setPairMsg(`أُعيد الاتصال بـ«${d.name}» كماسح.`); }
                           catch (e) { setPairMsg(errMsg(e)); }
                         }}>اتصال كماسح</button>
+                        <button type="button" className="btn btn-ghost !min-h-[38px]" disabled={busy} onClick={async () => {
+                          try { await reconnectRemembered("drawer", d.id); setPairMsg(`أُعيد الاتصال بـ«${d.name}» كدرج كاشير.`); }
+                          catch (e) { setPairMsg(errMsg(e)); }
+                        }}>اتصال كدرج</button>
                       </span>
                     </li>
                   ))}
@@ -3037,6 +3198,7 @@ export function SettingsSection({ c }: Any) {
                 onChange={(e) => setDeviceForm({ ...deviceForm, name: e.target.value })} />
               <select aria-label="نوع الجهاز" value={deviceForm.type} onChange={(e) => setDeviceForm({ ...deviceForm, type: e.target.value })}>
                 <option value="thermal_printer">طابعة حرارية</option>
+                <option value="cash_drawer">درج كاشير</option>
                 <option value="usb_scanner">ماسح USB</option>
                 <option value="bluetooth_scanner">ماسح Bluetooth</option>
                 <option value="other">جهاز آخر</option>
@@ -3050,22 +3212,22 @@ export function SettingsSection({ c }: Any) {
             </form>
 
             {(s.registeredDevices || []).length === 0
-              ? <p className="text-sm text-[#68766D] mt-4">لا طابعات أو ماسحات مسجلة بعد.</p>
+              ? <p className="text-sm text-[#68766D] mt-4">لا طابعات أو ماسحات أو أدراج مسجلة بعد.</p>
               : <ul className="divide-y divide-[#E4ECE6] mt-3">
                   {(s.registeredDevices || []).map((d: Any) => {
-                    const typeAr: Any = { thermal_printer: "طابعة حرارية", usb_scanner: "ماسح USB", bluetooth_scanner: "ماسح Bluetooth", other: "جهاز آخر" };
+                    const typeAr: Any = { thermal_printer: "طابعة حرارية", cash_drawer: "درج كاشير", usb_scanner: "ماسح USB", bluetooth_scanner: "ماسح Bluetooth", other: "جهاز آخر" };
                     const connAr: Any = { manual: "مسجل يدوياً", webusb: "مقترن WebUSB", webbluetooth: "مقترن Bluetooth" };
                     const isPrinter = d.type === "thermal_printer";
                     return (
                       <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                         <div>
-                          <p className="font-bold">{d.name} {d.isDefault && <span className="badge b-gold">{isPrinter ? "الطابعة الافتراضية" : "الماسح الافتراضي"}</span>}</p>
+                          <p className="font-bold">{d.name} {d.isDefault && <span className="badge b-gold">{isPrinter ? "الطابعة الافتراضية" : d.type === "cash_drawer" ? "الدرج الافتراضي" : "الماسح الافتراضي"}</span>}</p>
                           <p className="text-xs text-[#68766D]">{typeAr[d.type] || d.type} · {connAr[d.connection] || d.connection}{d.lastConnected ? ` · آخر اتصال ${timeAr(d.lastConnected)}` : ""}</p>
                         </div>
                         <div className="flex gap-2">
                           {!d.isDefault && <button type="button" className="btn btn-ghost !min-h-[40px]" onClick={() =>
                             setS({ ...s, registeredDevices: (s.registeredDevices || []).map((x: Any) =>
-                              (x.type === "thermal_printer") === isPrinter ? { ...x, isDefault: x.id === d.id } : x) })}>
+                              x.type === d.type ? { ...x, isDefault: x.id === d.id } : x) })}>
                             تعيين افتراضياً</button>}
                           <button type="button" aria-label={`حذف ${d.name}`} className="btn btn-danger !min-h-[40px] !px-3" onClick={() =>
                             setS({ ...s, registeredDevices: (s.registeredDevices || []).filter((x: Any) => x.id !== d.id) })}>

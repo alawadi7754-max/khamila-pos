@@ -220,6 +220,54 @@ export function ImagePicker({ label, url, onPick, busy, contain }: { label: stri
   );
 }
 
+/* صور متعددة للموديل الواحد: اختيار أكثر من عشر صور دفعة واحدة من الجهاز،
+   الأولى هي الرئيسية (تظهر في البطاقة والفاتورة) وبقيتها معرض الموديل.
+   الحذف والترقية للرئيسية من نفس الخانة، والحد الأقصى 30 صورة للموديل. */
+export const MODEL_IMAGES_MAX = 30;
+export function MultiImagePicker({ label, images, busy, busyText, onPick, onRemove, onMakeMain }: {
+  label: string; images: { key: string; url: string | null }[]; busy?: boolean; busyText?: string;
+  onPick: (files: File[]) => void; onRemove: (index: number) => void; onMakeMain: (index: number) => void;
+}) {
+  const full = images.length >= MODEL_IMAGES_MAX;
+  return (
+    <div>
+      <label>{label} {images.length > 0 && <span className="num font-bold text-[#084A38]">({images.length})</span>}</label>
+      {images.length > 0 && (
+        <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 mb-2">
+          {images.map((img, i) => (
+            <div key={`${img.key}-${i}`} className={`relative rounded-xl overflow-hidden border-2 ${i === 0 ? "border-[#0B5C46]" : "border-[#DCE4DE]"}`}>
+              {img.url
+                ? <a href={img.url} target="_blank" rel="noreferrer" aria-label={`فتح صورة الموديل ${i + 1} بحجمها الكامل`} className="block">
+                    <img src={img.url} alt={`صورة الموديل ${i + 1}`} className="w-full h-20 object-cover" />
+                  </a>
+                : <span className="w-full h-20 grid place-items-center bg-[#EFF3F0] text-xs text-[#68766D]">صورة {i + 1}</span>}
+              {i === 0 && <span className="absolute top-1 right-1 badge b-gold !text-[10px] !px-1.5 !py-0.5 shadow">الرئيسية</span>}
+              <button type="button" aria-label={`حذف صورة الموديل ${i + 1}`} disabled={busy}
+                className="absolute top-1 left-1 w-7 h-7 grid place-items-center rounded-full bg-black/55 text-white cursor-pointer"
+                onClick={() => onRemove(i)}><X size={15} /></button>
+              {i > 0 && (
+                <button type="button" aria-label={`جعل صورة الموديل ${i + 1} هي الرئيسية`} disabled={busy}
+                  className="absolute bottom-1 inset-x-1 rounded-lg bg-black/55 text-white text-[11px] font-bold py-1 cursor-pointer"
+                  onClick={() => onMakeMain(i)}>اجعلها الرئيسية</button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      <label className={`!mb-0 flex items-center justify-center gap-2 bg-white border border-dashed border-[#D8CBB2] rounded-xl p-3 min-h-[52px] ${full || busy ? "opacity-60" : "cursor-pointer"}`}>
+        <span className="text-sm font-semibold text-[#084A38] text-center">
+          {busy ? (busyText || "جارٍ رفع الصور…")
+            : full ? `وصلت للحد الأقصى (${MODEL_IMAGES_MAX} صورة للموديل)`
+            : images.length ? "إضافة صور أخرى للموديل (اختر أكثر من صورة دفعة واحدة)" : "اختيار صور الموديل من الجهاز (أكثر من عشر صور دفعة واحدة)"}
+        </span>
+        <input type="file" accept="image/*" multiple className="hidden" aria-label={label} disabled={full || busy}
+          onChange={(e) => { const files = Array.from(e.target.files || []); if (files.length) onPick(files); e.target.value = ""; }} />
+      </label>
+      <p className="text-xs text-[#68766D] mt-1.5">الصورة الأولى هي الرئيسية وتظهر في بطاقة الموديل والفاتورة، وكل الصور تُحفظ مع الموديل على الجهاز وتظهر في بوابة المتجر وقسم العمال.</p>
+    </div>
+  );
+}
+
 export function SearchBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   return <input aria-label={placeholder} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} className="!rounded-[18px] !py-3.5 !px-4 shadow-[0_10px_24px_-16px_rgba(14,47,36,.45)]" />;
 }
@@ -249,6 +297,11 @@ export const INVOICE_DEFAULTS: Any = {
   fieldOrder: ["customer", "details", "items", "totals", "barcode"],
 };
 export const PRINT_DEFAULTS: Any = { size: "80", sizeTailoring: "", sizeAlteration: "", sizeStore: "", customWidthMm: 80, customHeightMm: 0, marginMm: 4 };
+/* درج الكاشير: mode=printer يعني موصولاً بسلك الدرج (RJ) في الطابعة الحرارية
+   ويُفتح بأمر ESC/POS عبرها، وmode=bluetooth درج مستقل مقترن بالجهاز.
+   openOnPrint يحدده المالك من الإعدادات: يفتح الدرج عند طباعة الفاتورة أو لا. */
+export const DRAWER_DEFAULTS: Any = { mode: "printer", openOnPrint: false, pin: 2 };
+export const drawerCfg = (settings: Any): Any => ({ ...DRAWER_DEFAULTS, ...(settings?.cashDrawer || {}) });
 export const SCANNER_DEFAULTS: Any = {
   cameraEnabled: true, wedgeEnabled: true, suffix: "enter", speedThresholdMs: 50,
   preferredCamera: "environment", beep: true, vibrate: true, confirmAdvance: true,

@@ -11,6 +11,7 @@ import {
 import {
   PackageCheck, FileText, FileSignature, Sparkles, Plus, Printer, Pencil, Trash2, X, CheckCircle2,
 } from "lucide-react";
+import { maybeOpenDrawerOnPrint } from "./bluetooth";
 
 const errMsg = (e: Any) => {
   const m = String(e?.message || "");
@@ -331,7 +332,11 @@ export function WholesaleSection({ c }: Any) {
               <button key={p} type="button" className={`chip ${paper === p ? "on" : ""}`} aria-pressed={paper === p}
                 onClick={() => setPaper(p)}>مقاس {p}</button>
             ))}
-            <button type="button" className="btn btn-gold mr-auto" onClick={() => window.print()}>
+            <button type="button" className="btn btn-gold mr-auto" onClick={async () => {
+              window.print();
+              // فاتورة الجملة فقط: درج الكاشير يفتح بعد الطباعة إن فعّله المالك
+              if (printDoc.kind === "invoice") await maybeOpenDrawerOnPrint(c.state.settings, c.toast);
+            }}>
               <Printer size={17} /> طباعة الآن
             </button>
           </div>

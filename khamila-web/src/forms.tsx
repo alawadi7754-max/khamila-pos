@@ -6,13 +6,13 @@ import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import {
   type Any, fmt, fmtN, dateAr, timeAr, TYPE_AR, MEASURE_FIELDS, MeasureDiagram, MeasureField, Modal, Field, StatusBadges,
-  BarcodeBars, QrImg, download, Empty, invoiceCfg, ColorStripes, NeutralChips, neutralChipCls, PrintDot, KLOSH_OPTIONS, kloshLabel, formCfg, fieldShown, fieldRequired, CustomFields, customTotal, printCfg, scannerCfg, sizeForType, paperWidthPx, PAPER_SIZES, scanFeedback,
+  BarcodeBars, QrImg, download, Empty, invoiceCfg, ColorStripes, NeutralChips, neutralChipCls, PrintDot, KLOSH_OPTIONS, kloshLabel, formCfg, fieldShown, fieldRequired, CustomFields, customTotal, printCfg, scannerCfg, drawerCfg, sizeForType, paperWidthPx, PAPER_SIZES, scanFeedback,
 } from "./ui";
 import {
   Plus, Trash2, Search, Ruler, Scissors, Printer, MessageCircle, Wallet, Camera,
   ScanBarcode, CheckCircle2, HandCoins, XCircle, Pencil, Copy, Sparkles
 } from "lucide-react";
-import { printerConnected, printViaBluetooth, escposForInvoice, onBleScan, ensurePrinterConnected, hasSavedPrinter, bluetoothSupported, PRINTER_SETUP_DIRECTED_KEY } from "./bluetooth";
+import { printerConnected, printViaBluetooth, escposForInvoice, onBleScan, ensurePrinterConnected, hasSavedPrinter, bluetoothSupported, PRINTER_SETUP_DIRECTED_KEY, drawerKickBytes, maybeOpenDrawerOnPrint } from "./bluetooth";
 import atelierImg from "./assets/atelier.jpg";
 import sewingImg from "./assets/sewing.jpg";
 const FIELDS = actionFields<typeof Actions>();
@@ -555,6 +555,18 @@ export function directToPrinterSetup(onNeedPrinter: Any, toast: Any, message: st
   if (!directed) onNeedPrinter?.();
 }
 
+/* درج الكاشير مع الطباعة: إن فعّل المالك «فتح الدرج عند طباعة الفاتورة»
+   وكان الدرج موصولاً بالطابعة، يُلحق أمر الفتح ببايتات النسخة الأولى نفسها
+   فيفتح مع خروج الفاتورة مرة واحدة. الدرج البلوتوث يُفتح بعد الطباعة. */
+function withDrawerKick(state: Any, bytes: Uint8Array): Uint8Array {
+  const cfg = drawerCfg(state.settings);
+  if (!cfg.openOnPrint || cfg.mode === "bluetooth") return bytes;
+  const kick = drawerKickBytes(cfg.pin);
+  const out = new Uint8Array(bytes.length + kick.length);
+  out.set(bytes); out.set(kick, bytes.length);
+  return out;
+}
+
 export function enqueueInvoicePrint({ state, inv, userId, toast, onNeedPrinter }: Any): { position: number; needsPrinter?: boolean } {
   const size = sizeForType(state.settings, inv.type);
   const copies = Math.max(1, Math.min(5, Number(invoiceCfg(state.settings).copies) || 1));
@@ -591,7 +603,10 @@ export function enqueueInvoicePrint({ state, inv, userId, toast, onNeedPrinter }
     },
     run: async (prepared: Any) => {
       if (prepared.kind === "bluetooth") {
-        for (let i = 0; i < copies; i++) await printViaBluetooth(prepared.bytes);
+        for (let i = 0; i < copies; i++)
+          await printViaBluetooth(i === 0 ? withDrawerKick(state, prepared.bytes) : prepared.bytes);
+        if (drawerCfg(state.settings).mode === "bluetooth")
+          await maybeOpenDrawerOnPrint(state.settings, toast);
         return;
       }
       const { iframe, root, win } = prepared;
@@ -606,6 +621,8 @@ export function enqueueInvoicePrint({ state, inv, userId, toast, onNeedPrinter }
       } finally {
         setTimeout(() => { try { root.unmount(); } catch { /* ignore */ } iframe.remove(); }, 600);
       }
+      // طباعة من الجهاز: الدرج يُفتح بعدها إن فعّله المالك في الإعدادات
+      await maybeOpenDrawerOnPrint(state.settings, toast);
     },
     onError: (error) => {
       if (isStore && /طابعة البلوتوث/.test(error)) {
@@ -705,11 +722,16 @@ export function InvoiceDetail({ state, user, inv, can, refresh, toast, onClose, 
             // فاتورة المتجر لا تفتح نافذة نظام أبداً — بلوتوث صامت فقط
             if (inv.type === "store") { enqueueInvoicePrint({ state, inv, userId: user.id, toast, onNeedPrinter }); return; }
             if (printerConnected()) {
-              try { await printViaBluetooth(await escposForInvoice(state, inv, printSize, printCfg(state.settings).customWidthMm)); await markPrintedNow(); toast("طُبعت على طابعة البلوتوث"); return; }
+              try {
+                await printViaBluetooth(withDrawerKick(state, await escposForInvoice(state, inv, printSize, printCfg(state.settings).customWidthMm)));
+                if (drawerCfg(state.settings).mode === "bluetooth") await maybeOpenDrawerOnPrint(state.settings, toast);
+                await markPrintedNow(); toast("طُبعت على طابعة البلوتوث"); return;
+              }
               catch { toast("تعذّرت طباعة البلوتوث — طباعة المتصفح"); }
             }
             await markPrintedNow();
             window.print();
+            await maybeOpenDrawerOnPrint(state.settings, toast);
           }}><Printer size={18} /> طباعة{printerConnected() ? " (بلوتوث)" : ""}</button>
           <button type="button" className="btn btn-ghost flex-1" onClick={() => {
             const el = document.getElementById("kh-print");
